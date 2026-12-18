@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>العلّية: أشياء ضائعة وألغاز</title>
+<meta name="claude:search" content="لعبة عربية: ابحث عن الأشياء الضائعة في علّية قديمة (مفتاح، كرسي، مصباح)، ركّب التروس لتشغيل آلة، ثم افتح الباب بحل ألغاز دينية على عجلة حروف. بلا شخصيات.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="ttl">العلّية</div>
+    <div class="pill" id="count">0/11</div>
+    <button class="ib" id="btnHint" aria-label="تلميح"><svg viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg><span class="cd"></span></button>
+    <button class="ib" id="btnSound" aria-label="الصوت"><svg viewBox="0 0 24 24"><path id="icSound" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg></button>
+    <button class="ib" id="btnMenu" aria-label="القائمة"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+  </header>
+  <div id="goal"></div>
+  <main id="stage"><div id="pan"><svg id="scene" viewBox="0 0 1400 800" role="img" aria-label="غرفة العلّية"></svg></div></main>
+  <footer id="tray" aria-label="الأشياء المطلوبة"></footer>
+</div>
+
+<section class="sheet" id="sheetGears" hidden>
+  <div class="card">
+    <div class="sh-head"><h2>الآلة القديمة</h2><button class="ib" data-close aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M18.3 5.71L12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.29 19.7 2.88 18.3 9.17 12 2.88 5.71 4.29 4.3l6.3 6.3 6.29-6.3z"/></svg></button></div>
+    <div class="sh-body">
+      <svg id="board" viewBox="0 0 400 260" aria-label="لوحة التروس"></svg>
+      <p class="note" id="gearNote"></p>
+      <div class="gtray" id="gearTray"></div>
+      <div class="row">
+        <button class="btn" id="gearHint"><svg viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>تلميح</button>
+        <button class="btn" id="gearReset">إزالة التروس</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sheet" id="sheetLock" hidden>
+  <div class="card">
+    <div class="sh-head"><h2>قفل الباب</h2><button class="ib" data-close aria-label="إغلاق"><svg viewBox="0 0 24 24"><path d="M18.3 5.71L12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.29 19.7 2.88 18.3 9.17 12 2.88 5.71 4.29 4.3l6.3 6.3 6.29-6.3z"/></svg></button></div>
+    <div class="sh-body">
+      <div class="tabs" id="tabs"></div>
+      <div class="rcard"><p class="rq" id="rq"></p><div class="slots" id="slots"></div><p class="rnote" id="rnote"></p></div>
+      <div class="preview" id="preview" aria-live="polite"></div>
+      <div id="wheelBox"></div>
+      <div class="row">
+        <button class="btn main" id="lkOk">تأكيد</button>
+        <button class="btn" id="lkShuffle"><svg viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg>خلط</button>
+        <button class="btn" id="lkHint"><svg viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>تلميح</button>
+        <button class="btn" id="lkBack" aria-label="مسح حرف"><svg viewBox="0 0 24 24"><path d="M22 3H7c-.69 0-1.23.35-1.59.88L0 12l5.41 8.11c.36.53.9.89 1.59.89h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-3 12.59L17.59 17 14 13.41 10.41 17 9 15.59 12.59 12 9 8.41 10.41 7 14 10.59 17.59 7 19 8.41 15.41 12 19 15.59z"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="modal" id="intro" hidden></div>
+<div class="modal" id="ending" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/core/util.js"></script>
+<script src="js/core/geo.js"></script>
+<script src="js/core/gears.js"></script>
+<script src="js/core/wheel.js"></script>
+<script src="js/core/lock.js"></script>
+<script src="js/data/items.js"></script>
+<script src="js/data/board.js"></script>
+<script src="js/data/riddles.js"></script>
+<script src="js/core/game.js"></script>
+<script src="js/art/kit.js"></script>
+<script src="js/art/items.js"></script>
+<script src="js/art/scene-back.js"></script>
+<script src="js/art/scene-mid.js"></script>
+<script src="js/art/scene.js"></script>
+<script src="js/view/audio.js"></script>
+<script src="js/view/stage.js"></script>
+<script src="js/view/hud.js"></script>
+<script src="js/view/gearsheet.js"></script>
+<script src="js/view/locksheet.js"></script>
+<script src="js/view/dialogs.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
