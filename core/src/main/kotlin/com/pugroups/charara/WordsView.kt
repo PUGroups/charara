@@ -156,8 +156,8 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
             var scale = 1f
             if (visible) { val u = ((t - at!!) / 0.45f).coerceIn(0f, 1f); scale = 0.6f + 0.4f * Ease.outBack(u) }
             val g = glowAt[k]
-            if (isFound) { ui.rrect(x, y, w, w, rad, Pal.hex("#f6dc94")); ui.rrect(x + 2f, y + 2f, w - 4f, w - 4f, rad, Pal.hex("#cf9b33")); ui.rrect(x + 2f, y + 2f, w - 4f, (w - 4f) * 0.5f, rad, Pal.hex("#f6d98a"), 0.9f) }
-            else if (hinted) { ui.rrect(x, y, w, w, rad, Pal.hex("#9cefe0")); ui.rrect(x + 2f, y + 2f, w - 4f, w - 4f, rad, Pal.hex("#37a595")); ui.rrect(x + 2f, y + 2f, w - 4f, (w - 4f) * 0.5f, rad, Pal.hex("#8fe6d6"), 0.9f) }
+            if (isFound) { ui.rrect(x, y, w, w, rad, Pal.hex("#f6dc94")); ui.rrectV(x + 1.5f, y + 1.5f, w - 3f, w - 3f, rad, Pal.hex("#f6d98a"), Pal.hex("#cf9b33")) }
+            else if (hinted) { ui.rrect(x, y, w, w, rad, Pal.hex("#9cefe0")); ui.rrectV(x + 1.5f, y + 1.5f, w - 3f, w - 3f, rad, Pal.hex("#8fe6d6"), Pal.hex("#37a595")) }
             else { ui.rrect(x, y, w, w, rad, Pal.hex("#55402a")); ui.rrect(x + 1.5f, y + 1.5f, w - 3f, w - 3f, rad, Pal.hex("#2b1d13")) }
             if (g != null && t - g < 0.9f) ui.ring(x + w / 2f, y + w / 2f, w * (0.6f + 0.5f * ((t - g) / 0.9f)), Pal.hex("#8fe6d6"), 1f - (t - g) / 0.9f)
             if (visible) ui.text(letter!!, x + w / 2f, y + w / 2f + 1f, cell * 0.56f * scale, if (hinted) Pal.hex("#0c2a26") else Pal.hex("#2b1a0f"), Al.C)

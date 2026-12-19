@@ -20,11 +20,13 @@ class WheelWidget(
     var locked = false
     private var active = false
     private var t = 0f
-    private var flashKind: String? = null
-    private var flashText: String? = null
+    var flashKind: String? = null
+        private set
+    var flashText: String? = null
+        private set
     private var flashUntil = 0f
     private var flashFrom = 0f
-    /** Letter indexes that cannot be used (the lock draws them dimmed). */
+    /** Tiles whose letter is not known yet (the attic lock): drawn dimmed with a question mark and not selectable. */
     var dim: BooleanArray? = null
     var showButtons = true
     /** The row of chosen letters above the disc (riddles show them in their own slots instead). */
@@ -79,8 +81,7 @@ class WheelWidget(
             val (lo, hi) = chipColors(fk)
             for ((k, li) in wheel.sel.withIndex()) {
                 val x = cx + shake + total / 2f - (k + 1) * cw - k * gap   // the first letter is on the right
-                ui.rrect(x, py - 33f, cw, 66f, 14f, lo)
-                ui.rrect(x + 2f, py - 31f, cw - 4f, 36f, 12f, hi, 0.85f)
+                ui.rrectV(x, py - 33f, cw, 66f, 14f, hi, lo)
                 ui.text(wheel.letters[li], x + cw / 2f, py + 1f, 40f, if (fk == "bad") Pal.WHITE else if (fk == "good") Pal.hex("#0c2a26") else Pal.hex("#2b1a0f"), Al.C)
             }
         }
@@ -123,7 +124,7 @@ class WheelWidget(
             ui.circle(x, yy, r, dark)
             ui.circle(x, yy, r * 0.93f, mid)
             if (!d) ui.glow(x - r * 0.28f, yy - r * 0.34f, r * 0.62f, lite, 0.9f)
-            ui.text(wheel.letters[li], x, yy + 1f, ts * 0.52f, if (d) Pal.hex("#7f6c52") else if (sel || wrong) Pal.WHITE else Pal.hex("#2b1a0f"), Al.C)
+            ui.text(if (d) "؟" else wheel.letters[li], x, yy + 1f, if (d) ts * 0.42f else ts * 0.52f, if (d) Pal.hex("#7f6c52") else if (sel || wrong) Pal.WHITE else Pal.hex("#2b1a0f"), Al.C)
         }
 
         // ---- buttons ----
@@ -161,7 +162,10 @@ class WheelWidget(
     private fun input(ui: Ui, wx: Float, wy: Float, size: Float, centers: List<com.pugroups.charara.logic.Pt>) {
         val p = ui.ptr
         if (!ui.enabled) return
-        fun hit(px: Float, py: Float) = wheel.tileAt(centers, size.toDouble(), (px - wx).toDouble(), (py - wy).toDouble())
+        fun hit(px: Float, py: Float): Int? {
+            val id = wheel.tileAt(centers, size.toDouble(), (px - wx).toDouble(), (py - wy).toDouble())
+            return if (id != null && dim?.get(id) == true) null else id
+        }
         if (p.pressed && !locked && ui.inside(p.x, p.y, wx - 20f, wy - 20f, size + 40f, size + 40f)) {
             active = true
             val n = wheel.sel.size

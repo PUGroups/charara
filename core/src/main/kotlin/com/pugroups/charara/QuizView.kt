@@ -144,9 +144,8 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
                     val sc = 0.6f + 0.4f * Ease.outBack(pu)
                     val xx = x + sw * (1f - sc) / 2f
                     val yy = sy + sh * (1f - sc) / 2f
-                    ui.rrect(xx, yy, sw * sc, sh * sc, rad, Pal.hex("#f6dc94"))
-                    ui.rrect(xx + 2f, yy + 2f, sw * sc - 4f, sh * sc - 4f, rad, Pal.hex("#cf9b33"))
-                    ui.rrect(xx + 2f, yy + 2f, sw * sc - 4f, (sh * sc - 4f) * 0.5f, rad, Pal.hex("#f6d98a"), 0.9f)
+                    ui.rrect(xx, yy, sw * sc, sh * sc, rad, Pal.hex("#f6dc94"), pu.coerceAtLeast(0.01f))
+                    ui.rrectV(xx + 2f, yy + 2f, sw * sc - 4f, sh * sc - 4f, rad, Pal.hex("#f6d98a"), Pal.hex("#cf9b33"), pu.coerceAtLeast(0.01f))
                     if (pu > 0f) ui.text(a[k], xx + sw * sc / 2f, yy + sh * sc / 2f + 1f, size * sc, Pal.hex("#2b1a0f"), Al.C, a = pu.coerceAtLeast(0.01f))
                 }
                 else -> {

@@ -284,7 +284,7 @@ class MatchView(private val api: GameApi, private val cfg: MatchCfg) : GameView(
         val bw = W * cell
         val bh = H * cell
         val bx = (Ui.DW - bw) / 2f
-        val by = sy + 66f + 22f + (availH - bh) / 2f
+        val by = sy + 66f + 22f + (availH - bh) * 0.4f
         ui.card(bx - 8f, by - 8f, bw + 16f, bh + 16f, 22f, Pal.hex("#120b07"), Pal.hex("#5a4028"), 4f)
 
         // cells and jelly

@@ -26,6 +26,8 @@ abstract class GameView {
     /** Seconds until the hint button works again (0 when ready). */
     open fun hintLeft(): Int = 0
     open fun dispose() {}
+    /** Back key / back button: return true when the game used it (a sheet was closed, say). */
+    open fun onBack(): Boolean = false
     /** Screenshot runs only: makes one scripted move (stage 0, 1, ...) so that the animations and states can be captured. */
     open fun demo(stage: Int) {}
 }
@@ -46,6 +48,7 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
             LevelType.MATCH3 -> MatchView(api, app.data.match[level.ref])
             LevelType.WORDS -> WordsView(api, app.data.words[level.ref])
             LevelType.RIDDLE -> QuizView(api, app.data.quiz[level.ref])
+            LevelType.ATTIC -> AtticView(api, app.data.attic)
             else -> null
         }
     }
@@ -56,7 +59,7 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
         game = null
     }
 
-    override fun back(): Boolean { app.pauseMenu(index); return true }
+    override fun back(): Boolean { if (game?.onBack() != true) app.pauseMenu(index); return true }
 
     fun demo(stage: Int) { game?.demo(stage) }
 
@@ -73,7 +76,7 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
         ui.rect(-ui.ox, 0f, ui.w, HEADER_H, Pal.PANEL)
         ui.rect(-ui.ox, HEADER_H - 2f, ui.w, 2f, Pal.LINE)
         var x = Ui.DW - 14f - 64f
-        if (ui.iconButton("back", x, 16f)) app.pauseMenu(index)
+        if (ui.iconButton("back", x, 16f)) back()
         x -= 18f
         ui.text(title, x, HEADER_H / 2f, 38f, Pal.GOLD, Al.R)
         // left side: sound, hint

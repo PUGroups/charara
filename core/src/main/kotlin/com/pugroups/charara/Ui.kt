@@ -97,6 +97,7 @@ class Ui : InputAdapter(), Disposable {
     private lateinit var ringR: TextureRegion
     private lateinit var softR: TextureRegion
     private lateinit var rr: NinePatch
+    private lateinit var rrTex: Texture
     private val textures = ArrayList<Texture>()
     private val gl = GlyphLayout()
     private val visCache = HashMap<String, String>()
@@ -117,6 +118,7 @@ class Ui : InputAdapter(), Disposable {
             }
         })
         val rt = tex(128, 128) { pm, n -> shape(pm, n) { x, y -> sdRound(x, y, 63f, 63f, 60f) } }
+        rrTex = rt
         rr = NinePatch(TextureRegion(rt), 60, 60, 60, 60)
         Gdx.input.inputProcessor = this
         Gdx.input.setCatchKey(Input.Keys.BACK, true)
@@ -249,6 +251,29 @@ class Ui : InputAdapter(), Disposable {
         rr.draw(batch, ox + x, h - y - ht, wd, ht)
     }
 
+    /** A rounded rectangle whose colour runs from `top` to `bottom` (nine slices, each with its own corner colours). */
+    fun rrectV(x: Float, y: Float, wd: Float, ht: Float, r: Float, top: Color, bottom: Color, a: Float = 1f) {
+        val rad = min(r, min(wd, ht) / 2f)
+        val xs = floatArrayOf(x, x + rad, x + wd - rad, x + wd)
+        val ys = floatArrayOf(y, y + rad, y + ht - rad, y + ht)
+        val us = floatArrayOf(0f, 60f / 128f, 68f / 128f, 1f)
+        val vs = us
+        fun at(yy: Float): Float {
+            val k = if (ht <= 0f) 0f else ((yy - y) / ht).coerceIn(0f, 1f)
+            return Color.toFloatBits(top.r + (bottom.r - top.r) * k, top.g + (bottom.g - top.g) * k, top.b + (bottom.b - top.b) * k, (top.a + (bottom.a - top.a) * k) * a)
+        }
+        val v = quadV
+        for (j in 0 until 3) for (i in 0 until 3) {
+            val ct = at(ys[j])
+            val cb = at(ys[j + 1])
+            v[0] = ox + xs[i]; v[1] = h - ys[j]; v[2] = ct; v[3] = us[i]; v[4] = vs[j]
+            v[5] = ox + xs[i + 1]; v[6] = h - ys[j]; v[7] = ct; v[8] = us[i + 1]; v[9] = vs[j]
+            v[10] = ox + xs[i + 1]; v[11] = h - ys[j + 1]; v[12] = cb; v[13] = us[i + 1]; v[14] = vs[j + 1]
+            v[15] = ox + xs[i]; v[16] = h - ys[j + 1]; v[17] = cb; v[18] = us[i]; v[19] = vs[j + 1]
+            batch.draw(rrTex, v, 0, 20)
+        }
+    }
+
     /** A rounded rectangle with a border of `bw` units (the fill must be opaque for this to look right). */
     fun card(x: Float, y: Float, wd: Float, ht: Float, r: Float, fill: Color, border: Color, bw: Float = 2f, a: Float = 1f) {
         rrect(x, y, wd, ht, r, border, a)
@@ -257,6 +282,10 @@ class Ui : InputAdapter(), Disposable {
 
     fun circle(cx: Float, cy: Float, r: Float, c: Color, a: Float = 1f) {
         col(c, a); batch.draw(circleR, ox + cx - r, h - cy - r, 2 * r, 2 * r)
+    }
+
+    fun ellipse(cx: Float, cy: Float, rx: Float, ry: Float, c: Color, a: Float = 1f) {
+        col(c, a); batch.draw(circleR, ox + cx - rx, h - cy - ry, 2 * rx, 2 * ry)
     }
 
     /** A ring whose thickness is 6/64 of the radius. */
@@ -362,7 +391,10 @@ class Ui : InputAdapter(), Disposable {
         val down = held(x, y, wd, ht) && enabled
         val dy = if (down) 2f else 0f
         if (main) {
-            card(x, y + dy, wd, ht, 16f, if (enabled) Pal.GOLD else Pal.hex("#6a5a3a"), if (enabled) Pal.GOLD2 else Pal.hex("#4a3d27"), 2f)
+            if (enabled) {
+                rrect(x, y + dy, wd, ht, 16f, Pal.hex("#f6dc94"))
+                rrectV(x + 2f, y + dy + 2f, wd - 4f, ht - 4f, 14f, Pal.hex("#f0cb78"), Pal.hex("#c8952e"))
+            } else card(x, y + dy, wd, ht, 16f, Pal.hex("#6a5a3a"), Pal.hex("#4a3d27"), 2f)
             text(label, x + wd / 2f, y + ht / 2f + dy, size, Pal.hex("#2b1a0f"), Al.C)
         } else {
             card(x, y + dy, wd, ht, 16f, Pal.PANEL2, Pal.hex("#6b4a2a"), 2f)

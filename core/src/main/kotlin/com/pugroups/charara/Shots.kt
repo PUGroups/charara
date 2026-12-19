@@ -40,6 +40,15 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("riddle", 20) { val i = firstOf(LevelType.RIDDLE); unlockTo(i); app.startLevel(i) }
         step("riddle_typing", 6) { demo(0) }
         step("riddle_solved", 70) { demo(1) }
+        step("attic_intro", 15) { val i = firstOf(LevelType.ATTIC); unlockTo(i); app.restartLevel(i) }
+        step("attic", 20) { demo(0) }
+        step("attic_found", 14) { demo(1) }
+        step("attic_stage", 40) { demo(2) }
+        step("attic_gears", 15) { demo(3) }
+        step("attic_power", 60) { demo(4) }
+        step("attic_lock", 25) { demo(5) }
+        step("attic_riddle", 35) { demo(6) }
+        step("attic_open", 100) { demo(7) }
         step("hidden", 40) { val i = firstOf(LevelType.HIDDEN); unlockTo(i); app.startLevel(i) }
         step("pause", 10) { app.pauseMenu(firstOf(LevelType.HIDDEN)) }
         step("hub", 30) { app.goHub() }

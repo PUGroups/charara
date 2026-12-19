@@ -70,6 +70,18 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     }
 
     // ---------- saving ----------
+    /** The attic level keeps its own saved game (found things, gears, lock), apart from the campaign store. */
+    fun loadAttic(): String? = prefs.getString("attic", null)
+    fun saveAttic(json: String?) {
+        if (json == null) prefs.remove("attic") else prefs.putString("attic", json)
+        prefs.flush()
+    }
+
+    fun restartLevel(i: Int) {
+        if (data.levels.getOrNull(i)?.type == LevelType.ATTIC) saveAttic(null)
+        startLevel(i)
+    }
+
     fun save() {
         store.mute = sfx.muted
         prefs.putString("store", store.toJson())
@@ -163,7 +175,7 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     }
 
     fun pauseMenu(i: Int) {
-        openModal(MenuModal("العودة إلى الخريطة", { goMap() }, "إعادة المرحلة من البداية", { startLevel(i) }))
+        openModal(MenuModal("العودة إلى الخريطة", { goMap() }, "إعادة المرحلة من البداية", { restartLevel(i) }))
     }
 
     fun homeMenu() {
