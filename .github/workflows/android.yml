@@ -1,0 +1,72 @@
+name: Android build
+
+on:
+  push:
+    branches: [main, kotlin-port]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Test the game rules
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :logic:test 2>&1 | tee logic-test.log
+
+      - name: Build the debug APK
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :android:assembleDebug 2>&1 | tee apk-build.log
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: qasr-sharara-debug-apk
+          path: android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      # Development aid: on the kotlin-port branch the outcome is also written to a branch named ci-logs,
+      # so the build can be read without a GitHub API token. Removed before merging into main.
+      - name: Publish the build report
+        if: always() && github.ref == 'refs/heads/kotlin-port'
+        run: |
+          mkdir -p /tmp/report && cd /tmp/report
+          {
+            echo "sha: ${GITHUB_SHA}"
+            echo "run: ${GITHUB_RUN_ID}"
+            echo "status: ${{ job.status }}"
+          } > report.md
+          for f in logic-test apk-build; do
+            if [ -f "$GITHUB_WORKSPACE/$f.log" ]; then
+              grep -E "^(e|w): |error:|FAILED|BUILD |What went wrong|Caused by|Execution failed|Could not|Unresolved|AAPT|Exception" "$GITHUB_WORKSPACE/$f.log" | head -300 > "$f.errors.txt" || true
+              tail -n 200 "$GITHUB_WORKSPACE/$f.log" > "$f.tail.txt"
+            fi
+          done
+          git init -q -b ci-logs
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "build report for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-logs
