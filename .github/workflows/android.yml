@@ -6,17 +6,54 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # The normal build: game-rule tests, then the debug APK as a downloadable artifact.
+  # Runs on main, on pull requests and on manual runs of any other branch. Needs read access only.
   build:
+    if: github.ref != 'refs/heads/kotlin-port'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Test the game rules
+        run: ./gradlew --no-daemon --console=plain :logic:test
+
+      - name: Build the debug APK
+        run: ./gradlew --no-daemon --console=plain :android:assembleDebug
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: qasr-sharara-debug-apk
+          path: android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  # Development branch only: the same build, plus a scripted run of the game's screens under a virtual display
+  # (see core/.../Shots.kt). The outcome (build errors, log tails, screenshots) is written to a branch named ci-logs,
+  # so it can be read without a GitHub API token. Needs write access for that push.
+  dev:
+    if: github.ref == 'refs/heads/kotlin-port'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -47,9 +84,8 @@ jobs:
           path: android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
-      # Development aid: plays a script of screens under a virtual display and keeps the screenshots (see Shots.kt).
       - name: Take screenshots of the game
-        if: always() && github.ref == 'refs/heads/kotlin-port'
+        if: always()
         continue-on-error: true
         run: |
           set -o pipefail
@@ -59,10 +95,8 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           xvfb-run -a -s "-screen 0 1280x1700x24" ./gradlew --no-daemon --console=plain :desktop:run --args="--shots /tmp/shots 720 1280" 2>&1 | tee shots.log
 
-      # Development aid: on the kotlin-port branch the outcome is also written to a branch named ci-logs,
-      # so the build can be read without a GitHub API token. Removed before merging into main.
       - name: Publish the build report
-        if: always() && github.ref == 'refs/heads/kotlin-port'
+        if: always()
         run: |
           mkdir -p /tmp/report && cd /tmp/report
           {
