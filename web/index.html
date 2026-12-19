@@ -22,9 +22,11 @@
     <button class="ib" id="hubMenu" aria-label="القائمة"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
   </header>
   <div id="palace">
-    <canvas id="pc" aria-label="غرفة القصر بثلاثة أبعاد، اسحب لتدويرها"></canvas>
+    <canvas id="pc" aria-label="القصر في حديقته بثلاثة أبعاد، اسحب لتدويره والمس غرفة لتدخلها"></canvas>
     <div id="pcMsg" hidden></div>
     <div id="roomTitle"></div>
+    <div id="rlabels" hidden></div>
+    <button class="ib house" id="btnHouse" aria-label="عرض القصر كله" hidden><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
   </div>
   <div id="hubRooms" class="rooms"></div>
   <div id="hubSlots" class="slotbar"></div>
@@ -127,6 +129,7 @@
 <script src="js/data/board.js"></script>
 <script src="js/data/riddles.js"></script>
 <script src="js/data/furn.js"></script>
+<script src="js/data/garden.js"></script>
 <script src="js/data/rooms.js"></script>
 <script src="js/data/match-levels.js"></script>
 <script src="js/data/words-data.js"></script>

@@ -1,6 +1,6 @@
 /* The whole campaign: level list, star economy, palace data. Run: node tests/campaign.test.js (Node, no dependencies) */
 const assert = require("assert");
-require("./load.js")(["core/util", "core/geo", "core/store", "core/campaign", "core/hidden", "data/riddles", "data/match-levels", "data/words-data", "data/quiz-data", "data/hidden-data", "data/levels", "data/furn", "data/rooms"]);
+require("./load.js")(["core/util", "core/geo", "core/store", "core/campaign", "core/hidden", "data/riddles", "data/match-levels", "data/words-data", "data/quiz-data", "data/hidden-data", "data/levels", "data/furn", "data/rooms", "data/garden"]);
 let n = 0;
 function test(name, fn) { fn(); n++; console.log("ok  " + name); }
 const LV = AL.Data.LEVELS, ROOMS = AL.Data.ROOMS;
@@ -70,43 +70,69 @@ test("campaign: a level opens after one star on the one before; rooms open with 
   assert.strictEqual(AL.Store.earned(s), 96);
 });
 
-test("palace data: four rooms, six places each, three looks per place, ids unique", function () {
-  const slotIds = {};
+test("palace data: four rooms, eight places each, three or four looks per place, ids unique", function () {
+  const slotIds = {}, origins = {};
   ROOMS.forEach(function (r, ri) {
-    assert(r.name && r.slots.length === 6, "room " + ri + " has " + r.slots.length + " places");
+    assert(r.name && r.slots.length === 8, "room " + ri + " has " + r.slots.length + " places");
+    assert(Array.isArray(r.origin) && r.origin.length === 2 && r.origin.every(isFinite), "room " + ri + " origin");
+    assert(!origins[r.origin.join()], "two rooms share the origin " + r.origin); origins[r.origin.join()] = 1;
+    assert.strictEqual(r.slots.filter(function (sl) { return sl.type === "walls"; }).length, 1, "room " + ri + " has one set of walls");
     r.slots.forEach(function (sl) {
       assert(!slotIds[sl.id], "slot id " + sl.id); slotIds[sl.id] = 1;
       assert(sl.cost >= 1 && sl.cost <= 6, sl.id + " cost " + sl.cost);
-      assert.strictEqual(sl.variants.length, 3, sl.id + " looks");
-      assert.strictEqual(new Set(sl.variants.map(function (v) { return v.id; })).size, 3);
-      assert.strictEqual(new Set(sl.variants.map(function (v) { return v.name; })).size, 3, sl.id + " look names");
+      assert(sl.variants.length >= 3 && sl.variants.length <= 4, sl.id + " looks " + sl.variants.length);
+      assert.strictEqual(new Set(sl.variants.map(function (v) { return v.id; })).size, sl.variants.length);
+      assert.strictEqual(new Set(sl.variants.map(function (v) { return v.name; })).size, sl.variants.length, sl.id + " look names");
       assert(AL.Furn.types.indexOf(sl.type) >= 0, sl.id + ": unknown type " + sl.type);
+      assert(sl.pos.length === 2 && sl.pos.every(function (x) { return isFinite(x) && Math.abs(x) <= 3.2; }), sl.id + " is inside the room");
+      if (sl.type === "walls" || sl.type === "window") assert(sl.base, sl.id + " needs the look it has before it is bought");
+      if (sl.base) assert(!sl.variants.some(function (v) { return v.id === sl.base.id; }), sl.id + ": the base look is not for sale");
     });
   });
+  // the room that is in the garden itself has a pergola, the others a window
+  assert(ROOMS[2].outdoor && ROOMS[2].slots.some(function (s) { return s.type === "pergola"; }));
+  [0, 1, 3].forEach(function (i) { assert(ROOMS[i].slots.some(function (s) { return s.type === "window"; }), "room " + i + " has a window"); });
 });
 
-test("every look builds geometry that is well-formed", function () {
+test("every look builds geometry that is well-formed (and wall pieces are tagged)", function () {
   const SH = { box: 1, cyl: 1, sph: 1 }, M = { matte: 1, gloss: 1, metal: 1, glow: 1, water: 1, glass: 1 };
   let parts = 0;
+  const check = function (id, out) {
+    assert(out.parts.length > 0, id + " has no parts");
+    out.parts.forEach(function (p) {
+      assert(SH[p.sh], "shape " + p.sh);
+      assert(M[p.m], "material " + p.m);
+      assert(Array.isArray(p.p) && p.p.length === 3 && p.p.every(isFinite), id + " position");
+      assert(/^#[0-9a-fA-F]{6}$/.test(p.c), id + " colour " + p.c);
+      assert(p.t === undefined || p.t === "tall" || p.t === "low", id + " tag " + p.t);
+      if (p.sh === "box") assert(p.s.length === 3 && p.s.every(function (x) { return x > 0; }), id + " box size");
+      if (p.sh === "cyl") assert(p.h > 0 && p.r.every(function (x) { return x >= 0; }), id + " cylinder");
+      if (p.sh === "sph") assert(p.r > 0, id + " sphere");
+      parts++;
+    });
+  };
   ROOMS.forEach(function (r) {
     r.slots.forEach(function (sl) {
-      sl.variants.forEach(function (v) {
-        const out = AL.Furn.build(sl, v);
-        assert(out.parts.length > 0, sl.id + "/" + v.id + " has no parts");
-        out.parts.forEach(function (p) {
-          assert(SH[p.sh], "shape " + p.sh);
-          assert(M[p.m], "material " + p.m);
-          assert(Array.isArray(p.p) && p.p.length === 3 && p.p.every(isFinite), sl.id + " position");
-          assert(/^#[0-9a-fA-F]{6}$/.test(p.c), sl.id + "/" + v.id + " colour " + p.c);
-          if (p.sh === "box") assert(p.s.length === 3 && p.s.every(function (x) { return x > 0; }), sl.id + " box size");
-          if (p.sh === "cyl") assert(p.h > 0 && p.r.every(function (x) { return x >= 0; }), sl.id + " cylinder");
-          if (p.sh === "sph") assert(p.r > 0, sl.id + " sphere");
-          parts++;
-        });
+      sl.variants.forEach(function (v) { check(sl.id + "/" + v.id, AL.Furn.build(sl, v)); });
+      if (sl.base) check(sl.id + "/base", AL.Furn.build(sl, sl.base));
+      if (sl.type === "walls") sl.variants.concat(sl.base).forEach(function (v) {
+        const out = AL.Furn.build(sl, v), tall = out.parts.filter(function (p) { return p.t === "tall"; }).length, low = out.parts.filter(function (p) { return p.t === "low"; }).length;
+        if (v.outdoor) assert(tall === 0 && low === 0, sl.id + "/" + v.id + ": garden walls are always the same");
+        else assert(tall >= 8 && low >= 6, sl.id + "/" + v.id + " has tall walls (" + tall + ") and low walls (" + low + ")");
       });
     });
+    check(r.id + "/shell", { parts: AL.Furn.shell(r) });
   });
-  assert(parts > 500, "parts " + parts);
+  assert(parts > 2000, "parts " + parts);
+});
+
+test("the garden: lawn, terrace, paths, trees; nothing tall stands in front of a room", function () {
+  const W = AL.Data.WORLD, g = AL.Garden.build();
+  assert(W.lawn.y < W.terrace.y && W.terrace.half >= 8.5 && W.sky.horizon && W.light.sun);
+  assert(g.parts.length > 800, "garden parts " + g.parts.length);
+  g.parts.forEach(function (p) { assert(p.p.every(isFinite) && /^#[0-9a-fA-F]{6}$/.test(p.c) && p.m, "garden part"); });
+  assert(AL.Garden.hides(10, 10, 5) && !AL.Garden.hides(-20, -20, 5) && !AL.Garden.hides(12, 12, 0.7), "the view-shadow rule");
+  ROOMS.forEach(function (r) { assert(Math.abs(r.origin[0]) <= 4.3 + 1e-9 && Math.abs(r.origin[1]) <= 4.3 + 1e-9, "rooms stay on the terrace"); });
 });
 
 test("economy: the palace can be furnished from the stars earned so far, but not for free", function () {
@@ -116,7 +142,7 @@ test("economy: the palace can be furnished from the stars earned so far, but not
     stars += 24;
     assert(cost <= stars, "rooms up to " + ri + " cost " + cost + " but a perfect player has earned only " + stars);
   });
-  assert(cost >= 40, "the palace is too cheap: " + cost);
+  assert(cost >= 60, "the palace is too cheap: " + cost);
   // a player who only manages one star per level still gets to furnish a good part of it
   const onlyOne = LV.length;
   assert(onlyOne >= cost * 0.45, "one star per level covers only " + Math.round(onlyOne / cost * 100) + "% of the palace");
@@ -131,7 +157,7 @@ test("economy: the palace can be furnished from the stars earned so far, but not
   const poor = AL.Store.create();
   const r = AL.Store.buy(poor, slot, "a");
   assert.strictEqual(r.ok, false); assert.strictEqual(r.reason, "stars"); assert.strictEqual(r.need, slot.cost);
-  assert.deepStrictEqual(AL.Store.roomProgress(s, ROOMS[0]), { owned: 1, total: 6 });
+  assert.deepStrictEqual(AL.Store.roomProgress(s, ROOMS[0]), { owned: 1, total: 8 });
 });
 
 console.log(n + " test groups passed");
