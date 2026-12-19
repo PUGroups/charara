@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>scenes</title>
+<style>body{margin:0;background:#111;display:flex;gap:8px;padding:8px;direction:ltr}svg{width:350px;height:450px;background:#000;display:block}</style>
+<body>
+<script src="../js/core/util.js"></script><script src="../js/core/geo.js"></script><script src="../js/core/hidden.js"></script>
+<script src="../js/data/hidden-data.js"></script>
+<script src="../js/art/kit.js"></script><script src="../js/art/items.js"></script><script src="../js/art/hidden-items.js"></script><script src="../js/art/hidden-scenes.js"></script>
+<script>
+document.body.innerHTML = AL.Data.HIDDEN.map(function (def) {
+  const sc = AL.Art.hiddenScene(def);
+  return '<svg viewBox="0 0 700 900">' + sc.back + sc.items + sc.front + "</svg>";
+}).join("");
+AL.Art.mountDefs();
+</script></body>

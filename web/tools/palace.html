@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#1a1109}canvas{width:100vw;height:100vh;display:block;touch-action:none}</style></head><body>
+<canvas id="c"></canvas>
+<script src="../vendor/three.min.js"></script>
+<script src="../js/core/util.js"></script><script src="../js/data/furn.js"></script><script src="../js/data/rooms.js"></script><script src="../js/view/palace3d.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+window.__ok = AL.Palace3D.init(document.getElementById("c"));
+const r = AL.Data.ROOMS[+(q.get("room") || 0)], v = q.get("v") || "a", n = q.get("n") == null ? 99 : +q.get("n");
+const own = {}; r.slots.forEach(function (s, i) { if (i < n) own[s.id] = v; });
+AL.Palace3D.show(r, own);
+if (q.get("az")) AL.Palace3D.az = +q.get("az");
+setTimeout(function () { AL.Palace3D.draw(); window.__done = true; }, 400);
+</script></body></html>

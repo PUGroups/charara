@@ -51,6 +51,13 @@ AL.Sfx = (function () {
     letter() { tone(520, 0.07, "sine", 0.08); },
     right() { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.3, "triangle", 0.13, i * 0.08); }); },
     wrong() { tone(200, 0.22, "sawtooth", 0.07, 0, 120); },
+    swap() { tone(420, 0.06, "triangle", 0.06, 0, 560); },
+    pop(chain) { const b = 520 * Math.pow(1.122, Math.min(8, chain || 1) - 1); tone(b, 0.1, "triangle", 0.1, 0, b * 1.5); noise(0.05, 0.05, 0, 3000); },
+    combo() { [392, 523, 659, 880].forEach(function (f, i) { tone(f, 0.18, "square", 0.05, i * 0.05); }); noise(0.25, 0.08, 0, 2200); },
+    chime() { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.5, "sine", 0.1, i * 0.09); }); },
+    star(i) { tone(700 + i * 160, 0.35, "triangle", 0.12, 0); tone(1400 + i * 320, 0.3, "sine", 0.05, 0.03); },
+    win() { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.45, "triangle", 0.11, i * 0.1); }); },
+    lose() { [330, 262, 196].forEach(function (f, i) { tone(f, 0.4, "sawtooth", 0.05, i * 0.14); }); },
     open() { noise(1.4, 0.12, 0, 380); tone(80, 1.4, "sawtooth", 0.07, 0, 150); [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.7, "triangle", 0.11, 0.9 + i * 0.12); }); }
   };
 })();

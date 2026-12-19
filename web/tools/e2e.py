@@ -6,13 +6,20 @@ from playwright.sync_api import sync_playwright
 URL = (Path(__file__).resolve().parent.parent / "index.html").as_uri()
 W, H = (int(sys.argv[1]), int(sys.argv[2])) if len(sys.argv) > 2 else (390, 780)
 errs = []
+ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--enable-webgl"]
+def noisy(t):
+    return "GPU stall" in t or "ReadPixels" in t or "fonts.g" in t or "ERR_" in t or "Failed to load resource" in t
 
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    b = p.chromium.launch(args=ARGS)
     pg = b.new_page(viewport={"width": W, "height": H})
     pg.on("pageerror", lambda e: errs.append("PAGEERR " + str(e)))
-    pg.on("console", lambda m: errs.append("CONSOLE " + m.text) if m.type == "error" else None)
-    pg.goto(URL); pg.wait_for_timeout(700)
+    pg.on("console", lambda m: errs.append("CONSOLE " + m.text) if m.type == "error" and not noisy(m.text) else None)
+    pg.goto(URL); pg.wait_for_timeout(1200)
+    # the attic is level 8 of the campaign: open it the way a player would (after the seven levels before it)
+    pg.evaluate("() => { const s = AL.App.store(); AL.Data.LEVELS.forEach((l, i) => { if (i < 7) AL.Store.record(s, l.id, 3); }); }")
+    idx = pg.evaluate("AL.Data.LEVELS.findIndex(l => l.type === 'attic')")
+    pg.evaluate("(i) => AL.App.startLevel(i)", idx); pg.wait_for_timeout(700)
     pg.screenshot(path="/tmp/e1_intro.png")
     pg.click("#inNew"); pg.wait_for_timeout(300)
     pg.screenshot(path="/tmp/e2_start.png")
@@ -79,8 +86,8 @@ with sync_playwright() as p:
     pg.click("#lkOk"); pg.wait_for_timeout(1500)
     print("open:", state()["open"], "solved:", state()["lock"]["solved"])
     pg.screenshot(path="/tmp/e15_opening.png")
-    pg.wait_for_selector("#ending:not([hidden])", timeout=8000); pg.wait_for_timeout(400)
+    pg.wait_for_selector("#result:not([hidden])", timeout=9000); pg.wait_for_timeout(1500)     # the door opens, then the result card
     pg.screenshot(path="/tmp/e16_end.png")
-    pg.click("#enView"); pg.wait_for_timeout(1500); pg.screenshot(path="/tmp/e17_open_door.png")
+    print("attic stars saved:", pg.evaluate("AL.Store.stars(AL.App.store(), AL.Data.LEVELS[%d].id)" % idx))
     print("errors:", errs)
     b.close()

@@ -12,6 +12,7 @@ AL.Wheel = class Wheel {
     this.sel = [];                         // selected letter indexes, in order
     this.tap = false;                      // true after a single tap: taps now add letters
     this.drag = false;
+    this.max = 99;                         // longest selection allowed (a riddle's answer length, for instance)
   }
   word() { return this.sel.map(i => this.letters[i]).join(""); }
   clear() { this.sel = []; this.tap = false; this.drag = false; }
@@ -23,7 +24,7 @@ AL.Wheel = class Wheel {
       if (id == null) return false;
       const i = this.sel.indexOf(id);
       if (i === this.sel.length - 1) { this.sel.pop(); if (!this.sel.length) this.tap = false; }
-      else if (i < 0) this.sel.push(id);
+      else if (i < 0 && this.sel.length < this.max) this.sel.push(id);
       return false;
     }
     if (id == null) return false;
@@ -35,7 +36,7 @@ AL.Wheel = class Wheel {
   move(id) {
     if (!this.drag || id == null) return false;
     const i = this.sel.indexOf(id);
-    if (i < 0) { this.sel.push(id); return true; }
+    if (i < 0) { if (this.sel.length >= this.max) return false; this.sel.push(id); return true; }
     if (i === this.sel.length - 2) { this.sel.pop(); return true; }
     return false;
   }
@@ -48,6 +49,7 @@ AL.Wheel = class Wheel {
   }
   /** keyboard: add the first unused tile showing this letter (ok(i) can veto a tile, e.g. a locked one) */
   key(ch, ok) {
+    if (this.sel.length >= this.max) return false;
     const i = this.letters.findIndex((c, j) => c === ch && !this.sel.includes(j) && (!ok || ok(j)));
     if (i < 0) return false;
     this.tap = true;

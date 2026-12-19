@@ -3,16 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>العلّية: أشياء ضائعة وألغاز</title>
-<meta name="claude:search" content="لعبة عربية: ابحث عن الأشياء الضائعة في علّية قديمة (مفتاح، كرسي، مصباح)، ركّب التروس لتشغيل آلة، ثم افتح الباب بحل ألغاز دينية على عجلة حروف. بلا شخصيات.">
+<title>قصر شرارة</title>
+<meta name="claude:search" content="لعبة عربية: مراحل متنوعة (مطابقة الجواهر، عجلة الكلمات، ألغاز دينية، البحث عن الأشياء الضائعة) تكسب منها نجومًا لتجهيز قصر ثلاثي الأبعاد بالأثاث. بلا شخصيات.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/meta.css">
 </head>
 <body>
-<div id="app">
+
+<!-- ===== the palace (home) ===== -->
+<section id="hub" class="screen" hidden>
+  <header class="mh">
+    <div class="sp" id="hubStars" aria-label="النجوم"></div>
+    <div class="ttl">قصر شرارة</div>
+    <button class="ib" id="hubSound" aria-label="الصوت"><svg viewBox="0 0 24 24"><path id="hubSoundIc" d=""/></svg></button>
+    <button class="ib" id="hubMenu" aria-label="القائمة"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+  </header>
+  <div id="palace">
+    <canvas id="pc" aria-label="غرفة القصر بثلاثة أبعاد، اسحب لتدويرها"></canvas>
+    <div id="pcMsg" hidden></div>
+    <div id="roomTitle"></div>
+  </div>
+  <div id="hubRooms" class="rooms"></div>
+  <div id="hubSlots" class="slotbar"></div>
+  <div class="hubbar">
+    <button class="btn main big" id="btnPlay"></button>
+    <button class="btn" id="btnMap"></button>
+  </div>
+  <div id="decor" class="decor" hidden></div>
+</section>
+
+<!-- ===== level map ===== -->
+<section id="map" class="screen" hidden>
+  <header class="mh">
+    <button class="ib" id="mapBack" aria-label="رجوع"></button>
+    <div class="ttl">المراحل</div>
+    <div class="sp" id="mapStars"></div>
+  </header>
+  <div id="mapBody"></div>
+</section>
+
+<!-- ===== a level (every game except the attic is mounted into #plBody) ===== -->
+<section id="play" class="screen" hidden>
+  <header class="mh">
+    <button class="ib" id="plBack" aria-label="رجوع"></button>
+    <div class="ttl" id="plTitle"></div>
+    <div class="pill" id="plPill"></div>
+    <button class="ib" id="plHint" aria-label="تلميح"><span class="cd"></span></button>
+    <button class="ib" id="plSound" aria-label="الصوت"><svg viewBox="0 0 24 24"><path id="plSoundIc" d=""/></svg></button>
+  </header>
+  <div id="plGoal"></div>
+  <div id="plBody"></div>
+</section>
+
+<!-- ===== the attic level (the first game of the project, unchanged inside) ===== -->
+<div id="app" class="screen" hidden>
   <header id="top">
+    <button class="ib" id="atBack" aria-label="رجوع"></button>
     <div class="ttl">العلّية</div>
     <div class="pill" id="count">0/11</div>
     <button class="ib" id="btnHint" aria-label="تلميح"><svg viewBox="0 0 24 24"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg><span class="cd"></span></button>
@@ -59,28 +108,56 @@
 
 <div class="modal" id="intro" hidden></div>
 <div class="modal" id="ending" hidden></div>
+<div class="modal" id="result" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="vendor/three.min.js"></script>
 <script src="js/core/util.js"></script>
 <script src="js/core/geo.js"></script>
 <script src="js/core/gears.js"></script>
 <script src="js/core/wheel.js"></script>
 <script src="js/core/lock.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/core/campaign.js"></script>
+<script src="js/core/match.js"></script>
+<script src="js/core/words.js"></script>
+<script src="js/core/quiz.js"></script>
+<script src="js/core/hidden.js"></script>
 <script src="js/data/items.js"></script>
 <script src="js/data/board.js"></script>
 <script src="js/data/riddles.js"></script>
+<script src="js/data/furn.js"></script>
+<script src="js/data/rooms.js"></script>
+<script src="js/data/match-levels.js"></script>
+<script src="js/data/words-data.js"></script>
+<script src="js/data/quiz-data.js"></script>
+<script src="js/data/hidden-data.js"></script>
+<script src="js/data/levels.js"></script>
 <script src="js/core/game.js"></script>
 <script src="js/art/kit.js"></script>
 <script src="js/art/items.js"></script>
+<script src="js/art/hidden-items.js"></script>
+<script src="js/art/hidden-scenes.js"></script>
 <script src="js/art/scene-back.js"></script>
 <script src="js/art/scene-mid.js"></script>
 <script src="js/art/scene.js"></script>
+<script src="js/art/gems.js"></script>
 <script src="js/view/audio.js"></script>
+<script src="js/view/ui.js"></script>
 <script src="js/view/stage.js"></script>
 <script src="js/view/hud.js"></script>
 <script src="js/view/gearsheet.js"></script>
 <script src="js/view/locksheet.js"></script>
 <script src="js/view/dialogs.js"></script>
-<script src="js/main.js"></script>
+<script src="js/view/palace3d.js"></script>
+<script src="js/view/hub.js"></script>
+<script src="js/view/map.js"></script>
+<script src="js/view/matchview.js"></script>
+<script src="js/view/wheelview.js"></script>
+<script src="js/view/wordsview.js"></script>
+<script src="js/view/quizview.js"></script>
+<script src="js/view/hiddenview.js"></script>
+<script src="js/attic.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

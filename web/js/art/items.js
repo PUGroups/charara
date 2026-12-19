@@ -73,7 +73,9 @@ AL.Art = AL.Art || {};
     }
   };
 
-  /** @param it an entry of AL.Data.ITEMS @returns {string} SVG fragment at 0,0 */
+  /** The drawings by id: hidden-items.js adds the things of the "lost things" levels here. */
+  A.drawings = draw;
+  /** @param it an entry of AL.Data.ITEMS (or {id}) @returns {string} SVG fragment at 0,0 */
   A.item = function (it) { return it.kind === "gear" ? draw.gear(it.r) : draw[it.id](); };
   /** Fragment at its scene position (used by the scene layer). */
   A.itemInScene = function (it) {

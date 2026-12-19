@@ -24,12 +24,13 @@ AL.Dialogs = (function () {
     menu: function (o) {
       const m = $("intro");
       m.innerHTML = '<div class="mcard"><h1 class="big" style="font-size:36px">القائمة</h1><p class="sub">يُحفظ تقدّمك تلقائيًا على هذا الجهاز.</p>' +
-        '<div class="col"><button class="btn main" id="mnBack">متابعة اللعب</button><button class="btn" id="mnNew">إعادة اللعبة من البداية</button></div></div>';
+        '<div class="col"><button class="btn main" id="mnBack">متابعة اللعب</button>' + (o.onExit ? '<button class="btn" id="mnExit">' + (o.exitLabel || "العودة إلى الخريطة") + "</button>" : "") + '<button class="btn" id="mnNew">' + (o.newLabel || "إعادة المرحلة من البداية") + '</button></div></div>';
       m.hidden = false;
       on("mnBack", function () { m.hidden = true; });
+      on("mnExit", function () { m.hidden = true; o.onExit(); });
       on("mnNew", function () {
         const b = $("mnNew");
-        if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "اضغط مرة أخرى لتأكيد البدء من جديد"; return; }
+        if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "اضغط مرة أخرى للتأكيد"; return; }
         m.hidden = true; o.onNew();
       });
     },
