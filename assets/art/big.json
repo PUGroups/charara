@@ -1,0 +1,62 @@
+{
+"at_back_0": {
+"h": 1200,
+"w": 1050
+},
+"at_back_1": {
+"h": 1200,
+"w": 1050
+},
+"at_front_0": {
+"h": 1200,
+"w": 1050
+},
+"at_front_1": {
+"h": 1200,
+"w": 1050
+},
+"at_leaf": {
+"h": 660,
+"sceneX": 1210,
+"sceneY": 210,
+"w": 255
+},
+"at_mid": {
+"h": 870,
+"sceneX": 900,
+"sceneY": 100,
+"w": 840
+},
+"hs_courtyard_back": {
+"h": 1350,
+"w": 1050
+},
+"hs_courtyard_front": {
+"h": 1350,
+"w": 1050
+},
+"hs_kitchen_back": {
+"h": 1350,
+"w": 1050
+},
+"hs_kitchen_front": {
+"h": 1350,
+"w": 1050
+},
+"hs_library_back": {
+"h": 1350,
+"w": 1050
+},
+"hs_library_front": {
+"h": 1350,
+"w": 1050
+},
+"hs_roof_back": {
+"h": 1350,
+"w": 1050
+},
+"hs_roof_front": {
+"h": 1350,
+"w": 1050
+}
+}
