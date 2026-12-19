@@ -1,0 +1,406 @@
+package com.pugroups.charara
+
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.Input
+import com.badlogic.gdx.InputAdapter
+import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.OrthographicCamera
+import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.g2d.GlyphLayout
+import com.badlogic.gdx.graphics.g2d.NinePatch
+import com.badlogic.gdx.graphics.g2d.SpriteBatch
+import com.badlogic.gdx.graphics.g2d.TextureRegion
+import com.badlogic.gdx.math.MathUtils
+import com.badlogic.gdx.math.Vector2
+import com.badlogic.gdx.utils.Disposable
+import com.badlogic.gdx.utils.viewport.ExtendViewport
+import com.pugroups.charara.logic.Arabic
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sqrt
+
+enum class Al { L, C, R }
+
+/** The game's colours: the dark attic palette of the web version. */
+object Pal {
+    private val cache = HashMap<String, Color>()
+    /** Shared colour objects: never modify one. */
+    fun hex(s: String): Color = cache.getOrPut(s) { Color.valueOf(s) }
+    val BG = hex("#140d08")
+    val PANEL = hex("#22160e")
+    val PANEL2 = hex("#2e1f14")
+    val LINE = hex("#432e1d")
+    val INK = hex("#f4e7c9")
+    val MUTED = hex("#b8a583")
+    val GOLD = hex("#e9bb62")
+    val GOLD2 = hex("#c8952e")
+    val TEAL = hex("#43bdae")
+    val RED = hex("#e0644d")
+    val BLACK = hex("#000000")
+    val WHITE = hex("#ffffff")
+    val STAGE = hex("#0d0805")
+}
+
+/** One finger, in design units (x from the left of the 720-wide column, y from the top). */
+class Pointer {
+    var down = false
+    var x = 0f
+    var y = 0f
+    var downX = 0f
+    var downY = 0f
+    var downAt = 0L
+    /** Set for exactly one frame. */
+    var pressed = false
+    var released = false
+    var tap = false
+    var tapX = 0f
+    var tapY = 0f
+    /** Movement since the previous frame. */
+    var dx = 0f
+    var dy = 0f
+    var lastX = 0f
+    var lastY = 0f
+    var travel = 0f
+    var wheel = 0f
+    /** Second finger (pinch). */
+    var down2 = false
+    var x2 = 0f
+    var y2 = 0f
+}
+
+/**
+ * Immediate-mode drawing on a 720-wide design column (more height on tall phones, more width on wide screens).
+ * y grows downwards like the web version's layout; every primitive converts to libGDX's y-up world.
+ */
+class Ui : InputAdapter(), Disposable {
+    val camera = OrthographicCamera()
+    val viewport = ExtendViewport(DW, DH, camera)
+    lateinit var batch: SpriteBatch
+    val art = Art()
+    val fonts = Fonts()
+    val ptr = Pointer()
+    /** Width and height of the whole visible area in design units; the column is `ox` from the left. */
+    var w = DW
+    var h = DH
+    var ox = 0f
+    /** While false, taps do not hit anything (a modal is above). */
+    var enabled = true
+    var time = 0f
+    var onBack: (() -> Unit)? = null
+
+    private lateinit var white: TextureRegion
+    private lateinit var circleR: TextureRegion
+    private lateinit var ringR: TextureRegion
+    private lateinit var softR: TextureRegion
+    private lateinit var rr: NinePatch
+    private val textures = ArrayList<Texture>()
+    private val gl = GlyphLayout()
+    private val visCache = HashMap<String, String>()
+    private val tmp = Vector2()
+    private val quadV = FloatArray(20)
+
+    fun create() {
+        batch = SpriteBatch()
+        art.load()
+        white = TextureRegion(tex(1, 1) { pm, _ -> pm.setColor(Color.WHITE); pm.fill() })
+        circleR = TextureRegion(tex(128, 128) { pm, n -> shape(pm, n) { x, y -> sdCircle(x, y, 63.2f) } })
+        ringR = TextureRegion(tex(128, 128) { pm, n -> shape(pm, n) { x, y -> maxOf(sdCircle(x, y, 63.2f), -(sdCircle(x, y, 63.2f - 6f))) } })
+        softR = TextureRegion(tex(128, 128) { pm, n ->
+            for (j in 0 until n) for (i in 0 until n) {
+                val d = hypot(i + 0.5f - n / 2f, j + 0.5f - n / 2f) / (n / 2f)
+                val a = (1f - d).coerceIn(0f, 1f)
+                pm.setColor(1f, 1f, 1f, a * a * (3f - 2f * a)); pm.drawPixel(i, j)
+            }
+        })
+        val rt = tex(128, 128) { pm, n -> shape(pm, n) { x, y -> sdRound(x, y, 63f, 63f, 60f) } }
+        rr = NinePatch(TextureRegion(rt), 60, 60, 60, 60)
+        Gdx.input.inputProcessor = this
+        Gdx.input.setCatchKey(Input.Keys.BACK, true)
+    }
+
+    // ---------- generated textures ----------
+    private fun tex(w: Int, h: Int, fill: (Pixmap, Int) -> Unit): Texture {
+        val pm = Pixmap(w, h, Pixmap.Format.RGBA8888)
+        pm.blending = Pixmap.Blending.None
+        fill(pm, w)
+        val t = Texture(pm)
+        t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+        pm.dispose()
+        textures.add(t)
+        return t
+    }
+    private fun sdCircle(x: Float, y: Float, r: Float) = hypot(x, y) - r
+    /** Signed distance to a rounded box centred at the origin (half sizes hx, hy, corner radius r). */
+    private fun sdRound(x: Float, y: Float, hx: Float, hy: Float, r: Float): Float {
+        val qx = abs(x) - hx + r
+        val qy = abs(y) - hy + r
+        return hypot(maxOf(qx, 0f), maxOf(qy, 0f)) + minOf(maxOf(qx, qy), 0f) - r
+    }
+    private fun shape(pm: Pixmap, n: Int, sd: (Float, Float) -> Float) {
+        for (j in 0 until n) for (i in 0 until n) {
+            val d = sd(i + 0.5f - n / 2f, j + 0.5f - n / 2f)
+            pm.setColor(1f, 1f, 1f, (0.5f - d).coerceIn(0f, 1f)); pm.drawPixel(i, j)
+        }
+    }
+
+    // ---------- frame ----------
+    fun resize(width: Int, height: Int) {
+        viewport.update(width, height, true)
+        w = viewport.worldWidth
+        h = viewport.worldHeight
+        ox = (w - DW) / 2f
+        fonts.pxPerUnit = viewport.screenWidth.toFloat() / w
+    }
+
+    fun begin(dt: Float) {
+        time += dt
+        Gdx.gl.glClearColor(Pal.BG.r, Pal.BG.g, Pal.BG.b, 1f)
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
+        viewport.apply()
+        batch.projectionMatrix = camera.combined
+        batch.begin()
+        enabled = true
+        val p = ptr
+        p.dx = 0f; p.dy = 0f
+        if (p.down) {
+            p.dx = p.x - p.lastX; p.dy = p.y - p.lastY
+            p.lastX = p.x; p.lastY = p.y
+            p.travel = maxOf(p.travel, hypot(p.x - p.downX, p.y - p.downY))
+        }
+    }
+
+    fun end() {
+        batch.end()
+        val p = ptr
+        p.pressed = false; p.released = false; p.tap = false; p.wheel = 0f
+    }
+
+    // ---------- input ----------
+    private fun design(sx: Int, sy: Int, out: Pointer, second: Boolean) {
+        tmp.set(sx.toFloat(), sy.toFloat())
+        viewport.unproject(tmp)
+        val x = tmp.x - ox
+        val y = h - tmp.y
+        if (second) { out.x2 = x; out.y2 = y } else { out.x = x; out.y = y }
+    }
+
+    override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        val p = ptr
+        if (pointer == 0) {
+            design(screenX, screenY, p, false)
+            p.down = true; p.pressed = true
+            p.downX = p.x; p.downY = p.y; p.lastX = p.x; p.lastY = p.y; p.travel = 0f
+            p.downAt = System.currentTimeMillis()
+        } else if (pointer == 1) {
+            design(screenX, screenY, p, true); p.down2 = true
+        }
+        return true
+    }
+
+    override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+        if (pointer == 0) design(screenX, screenY, ptr, false) else if (pointer == 1) design(screenX, screenY, ptr, true)
+        return true
+    }
+
+    override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+        val p = ptr
+        if (pointer == 0) {
+            design(screenX, screenY, p, false)
+            p.travel = maxOf(p.travel, hypot(p.x - p.downX, p.y - p.downY))
+            p.released = true
+            if (p.travel < 26f && System.currentTimeMillis() - p.downAt < 700) { p.tap = true; p.tapX = p.x; p.tapY = p.y }
+            p.down = false
+        } else if (pointer == 1) p.down2 = false
+        return true
+    }
+
+    override fun scrolled(amountX: Float, amountY: Float): Boolean { ptr.wheel += amountY; return true }
+
+    override fun keyDown(keycode: Int): Boolean {
+        if (keycode == Input.Keys.BACK || keycode == Input.Keys.ESCAPE) { onBack?.invoke(); return true }
+        return false
+    }
+
+    fun inside(px: Float, py: Float, x: Float, y: Float, w: Float, h: Float) = px >= x && px <= x + w && py >= y && py <= y + h
+
+    /** True on the frame a tap lands inside the rectangle. */
+    fun tapped(x: Float, y: Float, w: Float, h: Float) = enabled && ptr.tap && inside(ptr.tapX, ptr.tapY, x, y, w, h)
+
+    /** True while a finger that started inside the rectangle is still on it. */
+    fun held(x: Float, y: Float, w: Float, h: Float) = enabled && ptr.down && inside(ptr.downX, ptr.downY, x, y, w, h) && inside(ptr.x, ptr.y, x, y, w, h)
+
+    // ---------- shapes ----------
+    private fun col(c: Color, a: Float) { batch.setColor(c.r, c.g, c.b, c.a * a) }
+
+    fun fillScreen(c: Color, a: Float = 1f) { col(c, a); batch.draw(white, 0f, 0f, w, h) }
+
+    fun rect(x: Float, y: Float, wd: Float, ht: Float, c: Color, a: Float = 1f) {
+        col(c, a); batch.draw(white, ox + x, h - y - ht, wd, ht)
+    }
+
+    fun rrect(x: Float, y: Float, wd: Float, ht: Float, r: Float, c: Color, a: Float = 1f) {
+        col(c, a)
+        val rad = min(r, min(wd, ht) / 2f)
+        rr.leftWidth = rad; rr.rightWidth = rad; rr.topHeight = rad; rr.bottomHeight = rad
+        rr.draw(batch, ox + x, h - y - ht, wd, ht)
+    }
+
+    /** A rounded rectangle with a border of `bw` units (the fill must be opaque for this to look right). */
+    fun card(x: Float, y: Float, wd: Float, ht: Float, r: Float, fill: Color, border: Color, bw: Float = 2f, a: Float = 1f) {
+        rrect(x, y, wd, ht, r, border, a)
+        rrect(x + bw, y + bw, wd - 2 * bw, ht - 2 * bw, maxOf(0f, r - bw), fill, a)
+    }
+
+    fun circle(cx: Float, cy: Float, r: Float, c: Color, a: Float = 1f) {
+        col(c, a); batch.draw(circleR, ox + cx - r, h - cy - r, 2 * r, 2 * r)
+    }
+
+    /** A ring whose thickness is 6/64 of the radius. */
+    fun ring(cx: Float, cy: Float, r: Float, c: Color, a: Float = 1f) {
+        col(c, a); batch.draw(ringR, ox + cx - r, h - cy - r, 2 * r, 2 * r)
+    }
+
+    /** A soft round glow (alpha falls off smoothly to the edge). */
+    fun glow(cx: Float, cy: Float, r: Float, c: Color, a: Float = 1f) {
+        col(c, a); batch.draw(softR, ox + cx - r, h - cy - r, 2 * r, 2 * r)
+    }
+
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float, width: Float, c: Color, a: Float = 1f) {
+        col(c, a)
+        val len = hypot(x2 - x1, y2 - y1)
+        if (len < 0.01f) return
+        val ang = atan2(-(y2 - y1), x2 - x1) * MathUtils.radiansToDegrees
+        // y-up world: the segment starts at (x1, h - y1)
+        batch.draw(white, ox + x1, h - y1 - width / 2f, 0f, width / 2f, len, width, 1f, 1f, ang)
+    }
+
+    /** A four-cornered shape with a colour per corner (clockwise from the top left, design coordinates). */
+    fun quad(x1: Float, y1: Float, x2: Float, y2: Float, x3: Float, y3: Float, x4: Float, y4: Float,
+             c1: Color, c2: Color, c3: Color, c4: Color, a: Float = 1f) {
+        val v = quadV
+        val u = (white.u + white.u2) / 2f
+        val t = (white.v + white.v2) / 2f
+        fun put(i: Int, x: Float, y: Float, c: Color) {
+            v[i] = ox + x; v[i + 1] = h - y
+            v[i + 2] = Color.toFloatBits(c.r, c.g, c.b, c.a * a)
+            v[i + 3] = u; v[i + 4] = t
+        }
+        put(0, x1, y1, c1); put(5, x2, y2, c2); put(10, x3, y3, c3); put(15, x4, y4, c4)
+        batch.draw(white.texture, v, 0, 20)
+    }
+
+    fun gradV(x: Float, y: Float, wd: Float, ht: Float, top: Color, bottom: Color, a: Float = 1f) =
+        quad(x, y, x + wd, y, x + wd, y + ht, x, y + ht, top, top, bottom, bottom, a)
+
+    // ---------- sprites ----------
+    /** A sprite of the atlas, centred at (cx, cy), `wd` x `ht` units, turned clockwise by `rot` degrees. */
+    fun sprite(name: String, cx: Float, cy: Float, wd: Float, ht: Float = wd, rot: Float = 0f, c: Color = Pal.WHITE, a: Float = 1f, sx: Float = 1f, sy: Float = 1f) {
+        col(c, a)
+        batch.draw(art.r(name), ox + cx - wd / 2f, h - cy - ht / 2f, wd / 2f, ht / 2f, wd, ht, sx, sy, -rot)
+    }
+
+    /** A white icon tinted with `c`, centred at (cx, cy). */
+    fun icon(name: String, cx: Float, cy: Float, size: Float, c: Color = Pal.GOLD, a: Float = 1f) = sprite("icon_$name", cx, cy, size, size, 0f, c, a)
+
+    fun region(r: TextureRegion, x: Float, y: Float, wd: Float, ht: Float, c: Color = Pal.WHITE, a: Float = 1f) {
+        col(c, a); batch.draw(r, ox + x, h - y - ht, wd, ht)
+    }
+
+    fun image(t: Texture, x: Float, y: Float, wd: Float, ht: Float, c: Color = Pal.WHITE, a: Float = 1f, u: Float = 0f, v: Float = 0f, u2: Float = 1f, v2: Float = 1f) {
+        col(c, a)
+        batch.draw(t, ox + x, h - y - ht, wd, ht, u, v, u2, v2)
+    }
+
+    // ---------- text ----------
+    private fun vis(s: String): String = visCache.getOrPut(s) { if (Arabic.hasArabic(s)) Arabic.visual(s) else s }
+
+    fun textW(s: String, size: Float, weight: Int = Fonts.BOLD): Float {
+        val f = fonts.get(weight, size)
+        gl.setText(f, vis(s))
+        return gl.width
+    }
+
+    /** One line. (x, y) is the anchor: the left, centre or right edge, and the vertical middle of the letters. */
+    fun text(s: String, x: Float, y: Float, size: Float, c: Color = Pal.INK, al: Al = Al.R, weight: Int = Fonts.BOLD, a: Float = 1f) {
+        if (s.isEmpty()) return
+        val f = fonts.get(weight, size)
+        f.setColor(c.r, c.g, c.b, c.a * a)
+        gl.setText(f, vis(s))
+        val tx = when (al) { Al.L -> x; Al.C -> x - gl.width / 2f; Al.R -> x - gl.width }
+        f.draw(batch, gl, ox + tx, h - y + f.capHeight / 2f)
+    }
+
+    /** Breaks `s` into lines no wider than `maxW`, at spaces and at '\n'. */
+    fun wrap(s: String, size: Float, maxW: Float, weight: Int = Fonts.BOLD): List<String> {
+        val out = ArrayList<String>()
+        for (para in s.split('\n')) {
+            var line = ""
+            for (word in para.split(' ')) {
+                if (word.isEmpty()) continue
+                val t = if (line.isEmpty()) word else "$line $word"
+                if (line.isNotEmpty() && textW(t, size, weight) > maxW) { out.add(line); line = word } else line = t
+            }
+            out.add(line)
+        }
+        return out
+    }
+
+    /** Wrapped text whose first line is centred on y. Returns the height used. */
+    fun paragraph(s: String, x: Float, y: Float, maxW: Float, size: Float, c: Color = Pal.INK, al: Al = Al.R, weight: Int = Fonts.MED, lineH: Float = size * 1.5f, a: Float = 1f): Float {
+        val lines = wrap(s, size, maxW, weight)
+        for ((i, ln) in lines.withIndex()) text(ln, x, y + i * lineH, size, c, al, weight, a)
+        return lines.size * lineH
+    }
+
+    // ---------- widgets ----------
+    /** A pill button. Returns true when tapped. */
+    fun button(x: Float, y: Float, wd: Float, ht: Float, label: String, main: Boolean = false, enabled: Boolean = true, size: Float = 26f): Boolean {
+        val down = held(x, y, wd, ht) && enabled
+        val dy = if (down) 2f else 0f
+        if (main) {
+            card(x, y + dy, wd, ht, 16f, if (enabled) Pal.GOLD else Pal.hex("#6a5a3a"), if (enabled) Pal.GOLD2 else Pal.hex("#4a3d27"), 2f)
+            text(label, x + wd / 2f, y + ht / 2f + dy, size, Pal.hex("#2b1a0f"), Al.C)
+        } else {
+            card(x, y + dy, wd, ht, 16f, Pal.PANEL2, Pal.hex("#6b4a2a"), 2f)
+            text(label, x + wd / 2f, y + ht / 2f + dy, size, if (enabled) Pal.INK else Pal.MUTED, Al.C)
+        }
+        return enabled && tapped(x, y, wd, ht)
+    }
+
+    /** A square icon button as in the web header. */
+    fun iconButton(name: String, x: Float, y: Float, size: Float = 64f, tint: Color = Pal.GOLD): Boolean {
+        val down = held(x, y, size, size)
+        card(x, y + (if (down) 2f else 0f), size, size, 18f, Pal.PANEL2, Pal.LINE, 2f)
+        icon(name, x + size / 2f, y + size / 2f + (if (down) 2f else 0f), size * 0.55f, tint)
+        return tapped(x, y, size, size)
+    }
+
+    /** Stars of a result: `on` of `total` lit. */
+    fun stars(on: Int, total: Int, cx: Float, cy: Float, size: Float, gap: Float = size * 0.1f, litScale: Float = 1f) {
+        val tw = total * size + (total - 1) * gap
+        for (i in 0 until total) {
+            val x = cx - tw / 2f + size / 2f + i * (size + gap)
+            icon("star", x, cy, size, if (i < on) Pal.GOLD else Pal.hex("#4a3a28"), 1f)
+            if (i < on && litScale != 1f) icon("star", x, cy, size * litScale, Pal.hex("#fff3c4"), 0.0f)
+        }
+    }
+
+    /** The dark scrim behind a modal card. */
+    fun scrim(a: Float = 0.72f) = fillScreen(Pal.BLACK, a)
+
+    override fun dispose() {
+        batch.dispose()
+        art.dispose()
+        fonts.dispose()
+        for (t in textures) t.dispose()
+    }
+
+    companion object {
+        const val DW = 720f
+        const val DH = 1280f
+    }
+}

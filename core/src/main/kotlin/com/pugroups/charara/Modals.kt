@@ -1,0 +1,134 @@
+package com.pugroups.charara
+
+import com.badlogic.gdx.graphics.Color
+
+/** A card above the game that takes all taps. */
+abstract class Modal {
+    abstract fun draw(app: CharaApp, ui: Ui, dt: Float)
+    /** The system back button. */
+    open fun back(app: CharaApp) { app.closeModal() }
+}
+
+/** Lays out rows (title, text, stars, buttons) in a centred card and draws them. */
+class CardLayout(private val width: Float = 600f) {
+    private class Row(val h: Float, val draw: (Ui, Float, Float, Float) -> Unit)
+    private val rows = ArrayList<Row>()
+    private var pad = 34f
+    private var gap = 14f
+
+    fun title(ui: Ui, text: String, size: Float = 48f, c: Color = Pal.GOLD) {
+        rows.add(Row(size * 1.35f) { u, x, y, w -> u.text(text, x + w / 2f, y + size * 0.65f, size, c, Al.C) })
+    }
+
+    fun para(ui: Ui, text: String, size: Float = 26f, c: Color = Pal.INK, weight: Int = Fonts.MED) {
+        val n = ui.wrap(text, size, width - 2 * pad, weight).size
+        rows.add(Row(n * size * 1.55f) { u, x, y, w -> u.paragraph(text, x + w / 2f, y + size * 0.78f, w, size, c, Al.C, weight, size * 1.55f) })
+    }
+
+    fun space(h: Float) { rows.add(Row(h) { _, _, _, _ -> }) }
+
+    fun custom(h: Float, draw: (Ui, Float, Float, Float) -> Unit) { rows.add(Row(h, draw)) }
+
+    fun button(label: String, main: Boolean = false, enabled: Boolean = true, onTap: () -> Unit) {
+        rows.add(Row(72f) { u, x, y, w -> if (u.button(x, y, w, 72f, label, main, enabled)) onTap() })
+    }
+
+    fun buttons2(l1: String, a1: () -> Unit, l2: String, a2: () -> Unit) {
+        rows.add(Row(72f) { u, x, y, w ->
+            val bw = (w - 14f) / 2f
+            if (u.button(x + bw + 14f, y, bw, 72f, l1)) a1()
+            if (u.button(x, y, bw, 72f, l2)) a2()
+        })
+    }
+
+    fun draw(ui: Ui) {
+        var total = pad * 2
+        for (r in rows) total += r.h + gap
+        total -= gap
+        val x = (Ui.DW - width) / 2f
+        val y = maxOf(60f, (ui.h - total) / 2f - 20f)
+        ui.card(x, y, width, total, 30f, Pal.PANEL, Pal.hex("#6b4a2a"), 3f)
+        var cy = y + pad
+        for (r in rows) {
+            r.draw(ui, x + pad, cy, width - 2 * pad)
+            cy += r.h + gap
+        }
+    }
+}
+
+/** "You won": stars, what was earned, and where to go next. */
+class ResultModal(
+    private val level: Int, private val next: Int, private val stars: Int, private val gain: Int, private val best: Int,
+    private val note: String, private val extra: String
+) : Modal() {
+    private var t = 0f
+    private var sounded = 0
+
+    override fun back(app: CharaApp) { app.goMap() }
+
+    override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        t += dt
+        for (k in sounded until stars) if (t > 0.3f + k * 0.33f) { app.sfx.star(k); sounded = k + 1 }
+        val card = CardLayout(600f)
+        val head = if (stars >= 3) "ممتاز!" else if (stars == 2) "أحسنت!" else "نجحتَ!"
+        card.title(ui, head, 56f)
+        if (note.isNotEmpty()) card.para(ui, note, 25f, Pal.MUTED)
+        card.custom(96f) { u, x, y, w ->
+            for (k in 0 until 3) {
+                val s = ((t - 0.3f - k * 0.33f) / 0.3f).coerceIn(0f, 1f)
+                val pop = if (s < 1f) 0.4f + 0.6f * Ease.outBack(s) else 1f
+                val cx = x + w / 2f + (k - 1) * 104f
+                u.icon("star", cx, y + 48f, 90f * pop, if (k < stars && s > 0f) Pal.GOLD else Pal.hex("#4a3a28"))
+            }
+        }
+        if (gain > 0) card.custom(48f) { u, x, y, w ->
+            val tw = u.textW("+$gain", 40f)
+            u.text("+$gain", x + w / 2f + 22f, y + 24f, 40f, Pal.GOLD, Al.C)
+            u.icon("star", x + w / 2f - tw / 2f - 14f, y + 24f, 36f, Pal.GOLD)
+        } else card.para(ui, "لا نجوم جديدة. أفضل نتيجة لك: $best", 24f, Pal.MUTED)
+        if (extra.isNotEmpty()) card.para(ui, extra, 24f, Pal.INK)
+        card.space(4f)
+        if (next >= 0) card.button("المرحلة التالية", true) { app.startLevel(next) }
+        if (stars < 3) card.button("أعد المحاولة لنجوم أكثر") { app.startLevel(level) }
+        card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
+        card.draw(ui)
+    }
+}
+
+class FailModal(private val level: Int, private val note: String) : Modal() {
+    override fun back(app: CharaApp) { app.goMap() }
+    override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        val card = CardLayout(600f)
+        card.title(ui, "لم تنجح هذه المرة", 44f, Pal.RED)
+        card.para(ui, note, 26f, Pal.MUTED)
+        card.space(6f)
+        card.button("حاول مرة أخرى", true) { app.startLevel(level) }
+        card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
+        card.draw(ui)
+    }
+}
+
+/** The pause / home menu. The "start over" button asks twice, like the web version. */
+class MenuModal(
+    private val exitLabel: String?, private val onExit: (() -> Unit)?,
+    private val newLabel: String, private val onNew: () -> Unit
+) : Modal() {
+    private var sure = false
+    override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        val card = CardLayout(600f)
+        card.title(ui, "القائمة", 44f)
+        card.para(ui, "يُحفظ تقدّمك تلقائيًا على هذا الجهاز.", 24f, Pal.MUTED)
+        card.space(6f)
+        card.button("متابعة اللعب", true) { app.closeModal() }
+        if (exitLabel != null && onExit != null) card.button(exitLabel) { onExit.invoke() }
+        card.button(if (sure) "اضغط مرة أخرى للتأكيد" else newLabel) { if (!sure) sure = true else onNew() }
+        card.draw(ui)
+    }
+}
+
+object Ease {
+    fun outCubic(t: Float): Float { val u = 1f - t; return 1f - u * u * u }
+    fun inOutCubic(t: Float): Float = if (t < 0.5f) 4f * t * t * t else 1f - Math.pow((-2.0 * t + 2.0), 3.0).toFloat() / 2f
+    fun outBack(t: Float): Float { val c = 1.70158f; val u = t - 1f; return 1f + (c + 1f) * u * u * u + c * u * u }
+    fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+}

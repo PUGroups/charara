@@ -2,40 +2,187 @@ package com.pugroups.charara
 
 import com.badlogic.gdx.ApplicationAdapter
 import com.badlogic.gdx.Gdx
-import com.badlogic.gdx.graphics.GL20
-import com.badlogic.gdx.graphics.g2d.BitmapFont
-import com.badlogic.gdx.graphics.g2d.SpriteBatch
-import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator
-import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter
+import com.badlogic.gdx.Preferences
+import com.pugroups.charara.logic.Campaign
 import com.pugroups.charara.logic.GameData
+import com.pugroups.charara.logic.Level
+import com.pugroups.charara.logic.LevelType
+import com.pugroups.charara.logic.Store
 
-class CharaApp : ApplicationAdapter() {
-    private lateinit var batch: SpriteBatch
-    private lateinit var font: BitmapFont
-    private lateinit var data: GameData
+/** A full-screen page of the game. */
+interface Screen {
+    fun show() {}
+    fun hide() {}
+    fun draw(ui: Ui, dt: Float)
+    /** The system back button; true when handled. */
+    fun back(): Boolean = false
+}
+
+/** The game: owns the data, the save, the sounds and the current screen. Kotlin twin of the web version's AL.App. */
+class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
+    lateinit var ui: Ui
+    lateinit var sfx: Sfx
+    lateinit var data: GameData
+    lateinit var campaign: Campaign
+    lateinit var store: Store
+    private lateinit var prefs: Preferences
+
+    var screen: Screen? = null
+        private set
+    var modal: Modal? = null
+        private set
+    private var toastText = ""
+    private var toastLeft = 0f
+    private var shotRunner: ShotRunner? = null
 
     override fun create() {
-        batch = SpriteBatch()
+        ui = Ui()
+        ui.create()
+        ui.onBack = { back() }
+        sfx = Sfx()
         data = GameData.load { Gdx.files.internal("data/$it.json").readString("UTF-8") }
-        val generator = FreeTypeFontGenerator(Gdx.files.internal("fonts/Tajawal-Bold.ttf"))
-        val parameter = FreeTypeFontParameter()
-        parameter.size = 64
-        parameter.characters = FreeTypeFontGenerator.DEFAULT_CHARS + "\u0629\u0631\u0627\uFEAE\uFEB7"
-        font = generator.generateFont(parameter)
-        generator.dispose()
+        campaign = Campaign(data.levels)
+        prefs = Gdx.app.getPreferences("qasr.v1")
+        store = Store.restore(prefs.getString("store", null))
+        sfx.muted = store.mute
+        goHub()
+        if (shots != null) shotRunner = ShotRunner(this, shots)
+    }
+
+    override fun resize(width: Int, height: Int) {
+        if (width > 0 && height > 0) ui.resize(width, height)
     }
 
     override fun render() {
-        Gdx.gl.glClearColor(0.10f, 0.06f, 0.03f, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        batch.begin()
-        font.draw(batch, "\u0629\u0631\u0627\uFEAE\uFEB7", 40f, 400f)
-        font.draw(batch, "levels " + data.levels.size, 40f, 300f)
-        batch.end()
+        val dt = minOf(Gdx.graphics.deltaTime, 0.05f)
+        ui.begin(dt)
+        val m = modal
+        ui.enabled = m == null
+        screen?.draw(ui, dt)
+        if (m != null) {
+            ui.enabled = true
+            ui.scrim()
+            m.draw(this, ui, dt)
+        }
+        drawToast(dt)
+        ui.end()
+        shotRunner?.frame()
     }
 
+    // ---------- saving ----------
+    fun save() {
+        store.mute = sfx.muted
+        prefs.putString("store", store.toJson())
+        prefs.flush()
+    }
+
+    override fun pause() { if (::store.isInitialized) save() }
+
+    fun setMuted(m: Boolean) { sfx.muted = m; save() }
+
+    // ---------- navigation ----------
+    fun go(s: Screen) {
+        screen?.hide()
+        modal = null
+        toastLeft = 0f
+        screen = s
+        s.show()
+    }
+
+    fun goHub(bump: Boolean = false) = go(HubScreen(this, bump))
+    fun goMap() = go(MapScreen(this))
+
+    fun playCurrent() {
+        val i = campaign.current(store)
+        if (i < 0) goMap() else startLevel(i)
+    }
+
+    fun startLevel(i: Int) {
+        if (data.levels.getOrNull(i) == null || !campaign.unlocked(store, i)) return
+        go(PlayScreen(this, i))
+    }
+
+    fun back() {
+        val m = modal
+        if (m != null) { m.back(this); return }
+        val s = screen
+        if (s != null && s.back()) return
+        if (s !is HubScreen) goHub()
+    }
+
+    // ---------- modal and toast ----------
+    fun openModal(m: Modal) { modal = m }
+    fun closeModal() { modal = null }
+
+    fun toast(text: String, sec: Float = 2.6f) { toastText = text; toastLeft = sec }
+
+    private fun drawToast(dt: Float) {
+        if (toastLeft <= 0f) return
+        toastLeft -= dt
+        val a = (toastLeft / 0.3f).coerceIn(0f, 1f)
+        val lines = ui.wrap(toastText, 26f, 560f, Fonts.MED)
+        val hh = lines.size * 38f + 28f
+        var ww = 0f
+        for (l in lines) ww = maxOf(ww, ui.textW(l, 26f, Fonts.MED))
+        ww += 44f
+        val x = (Ui.DW - ww) / 2f
+        val y = 124f
+        ui.card(x, y, ww, hh, 22f, Pal.hex("#140c07"), Pal.GOLD2, 2f, a)
+        for ((i, l) in lines.withIndex()) ui.text(l, Ui.DW / 2f, y + 14f + 19f + i * 38f, 26f, Pal.INK, Al.C, Fonts.MED, a)
+    }
+
+    // ---------- finishing a level ----------
+    fun affordable(): Boolean {
+        val bal = store.balance()
+        return data.rooms.withIndex().any { (ri, r) ->
+            campaign.roomOpen(store, ri) && r.slots.any { !store.owns(it.id) && it.cost <= bal }
+        }
+    }
+
+    fun finish(i: Int, stars: Int, note: String?) {
+        val lv = data.levels[i]
+        val best0 = store.stars(lv.id)
+        val r = store.record(lv.id, stars)
+        save()
+        val next = if (i + 1 < data.levels.size) i + 1 else -1
+        val last = next < 0
+        val newRoom = !last && data.levels[next].ch != lv.ch
+        val extra = when {
+            newRoom -> "فُتحت غرفة جديدة في القصر: «" + data.rooms[data.levels[next].ch].name + "»."
+            r.gain > 0 && affordable() -> "رصيدك " + store.balance() + " ★ يكفي لتجهيز شيء جديد في القصر."
+            last -> "أنهيتَ كل المراحل. يمكنك إعادة أي مرحلة لتكسب نجومًا أكثر."
+            else -> ""
+        }
+        sfx.win()
+        openModal(ResultModal(i, next, stars, r.gain, maxOf(best0, stars), note ?: "", extra))
+    }
+
+    fun failed(i: Int, note: String?) {
+        sfx.lose()
+        openModal(FailModal(i, note ?: "حاول مرة أخرى، ستنجح."))
+    }
+
+    fun pauseMenu(i: Int) {
+        openModal(MenuModal("العودة إلى الخريطة", { goMap() }, "إعادة المرحلة من البداية", { startLevel(i) }))
+    }
+
+    fun homeMenu() {
+        openModal(MenuModal(null, null, "مسح كل التقدّم والبدء من جديد", {
+            store = Store()
+            sfx.muted = false
+            save()
+            goHub()
+        }))
+    }
+
+    fun typeLabel(t: LevelType): String = data.typeLabels[t] ?: ""
+
+    fun levelLabel(lv: Level): String = typeLabel(lv.type)
+
     override fun dispose() {
-        batch.dispose()
-        font.dispose()
+        if (::store.isInitialized) save()
+        screen?.hide()
+        ui.dispose()
+        sfx.dispose()
     }
 }

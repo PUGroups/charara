@@ -1,0 +1,65 @@
+package com.pugroups.charara
+
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.files.FileHandle
+import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.PixmapIO
+import com.badlogic.gdx.utils.BufferUtils
+import com.badlogic.gdx.utils.ScreenUtils
+import com.pugroups.charara.logic.LevelType
+
+/** What the CI screenshot run should capture, and where to write the PNG files. */
+class ShotPlan(val dir: String)
+
+/**
+ * Drives the game through a fixed script and writes a PNG after each step. CI runs this under a virtual display with
+ * software OpenGL; it is how the screens are checked without a phone. Nothing here runs in the normal game.
+ */
+class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
+    private class Step(val name: String, val wait: Int, val act: () -> Unit)
+
+    private val steps = ArrayList<Step>()
+    private var n = 0
+    private var frames = 0
+    private var started = false
+    private var shotIndex = 0
+
+    init {
+        FileHandle(plan.dir).mkdirs()
+        val d = app.data
+        fun firstOf(t: LevelType) = d.levels.indexOfFirst { it.type == t }
+        fun unlockTo(i: Int) { for (k in 0 until i) app.store.record(d.levels[k].id, 3) }
+        step("map", 8) { unlockTo(10); app.goMap() }
+        step("hidden", 40) { val i = firstOf(LevelType.HIDDEN); unlockTo(i); app.startLevel(i) }
+        step("pause", 10) { app.pauseMenu(firstOf(LevelType.HIDDEN)) }
+        step("hub", 30) { app.goHub() }
+    }
+
+    private fun step(name: String, wait: Int, act: () -> Unit) { steps.add(Step(name, wait, act)) }
+
+    /** Called after every rendered frame. */
+    fun frame() {
+        if (n >= steps.size) { Gdx.app.exit(); return }
+        val s = steps[n]
+        if (!started) { started = true; frames = 0; try { s.act() } catch (e: Throwable) { Gdx.app.error("shots", "step ${s.name} failed", e) } ; return }
+        frames++
+        if (frames >= s.wait) {
+            capture(s.name)
+            n++
+            started = false
+        }
+    }
+
+    private fun capture(name: String) {
+        val w = Gdx.graphics.backBufferWidth
+        val h = Gdx.graphics.backBufferHeight
+        val px = ScreenUtils.getFrameBufferPixels(0, 0, w, h, true)
+        var i = 3
+        while (i < px.size) { px[i] = -1; i += 4 }
+        val pm = Pixmap(w, h, Pixmap.Format.RGBA8888)
+        BufferUtils.copy(px, 0, pm.pixels, px.size)
+        shotIndex++
+        PixmapIO.writePNG(FileHandle(plan.dir + "/" + String.format("%02d", shotIndex) + "_" + name + ".png"), pm)
+        pm.dispose()
+    }
+}

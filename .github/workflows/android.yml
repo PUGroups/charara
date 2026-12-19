@@ -47,6 +47,18 @@ jobs:
           path: android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+      # Development aid: plays a script of screens under a virtual display and keeps the screenshots (see Shots.kt).
+      - name: Take screenshots of the game
+        if: always() && github.ref == 'refs/heads/kotlin-port'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa libxrandr2 libxcursor1 libxi6 libxinerama1 libxxf86vm1
+          mkdir -p /tmp/shots
+          export LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a -s "-screen 0 1280x1700x24" ./gradlew --no-daemon --console=plain :desktop:run --args="--shots /tmp/shots 720 1280" 2>&1 | tee shots.log
+
       # Development aid: on the kotlin-port branch the outcome is also written to a branch named ci-logs,
       # so the build can be read without a GitHub API token. Removed before merging into main.
       - name: Publish the build report
@@ -58,12 +70,13 @@ jobs:
             echo "run: ${GITHUB_RUN_ID}"
             echo "status: ${{ job.status }}"
           } > report.md
-          for f in logic-test apk-build; do
+          for f in logic-test apk-build shots; do
             if [ -f "$GITHUB_WORKSPACE/$f.log" ]; then
               grep -E "^(e|w): |error:|FAILED|BUILD |What went wrong|Caused by|Execution failed|Could not|Unresolved|AAPT|Exception" "$GITHUB_WORKSPACE/$f.log" | head -300 > "$f.errors.txt" || true
               tail -n 200 "$GITHUB_WORKSPACE/$f.log" > "$f.tail.txt"
             fi
           done
+          if [ -d /tmp/shots ]; then mkdir -p shots && cp /tmp/shots/*.png shots/ 2>/dev/null || true; fi
           git init -q -b ci-logs
           git config user.name "ci"
           git config user.email "ci@users.noreply.github.com"
