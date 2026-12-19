@@ -447,12 +447,26 @@ object Cases {
         d.eq("match levels", g.match.size, 13)
         d.eq("rooms", g.rooms.size, 4)
         for (r in g.rooms) {
-            d.eq("room ${r.id} slots", r.slots.size, 6)
+            d.eq("room ${r.id} slots", r.slots.size, 8)
+            d.eq("room ${r.id} origin", r.origin.size, 2)
+            d.eq("room ${r.id} has a shell", r.shell.isNotEmpty(), true)
+            d.eq("room ${r.id} walls", r.slots.count { it.type == "walls" }, 1)
             for (s in r.slots) {
-                d.eq("${s.id} variants", s.variants.size, 3)
+                if (s.variants.size !in 3..4) d.note("${s.id} has ${s.variants.size} looks")
+                if ((s.type == "walls" || s.type == "window") && s.base == null) d.note("${s.id} has no base look")
                 for (v in s.variants) if (v.parts.isEmpty()) d.note("${s.id}/${v.id} has no parts")
+                s.base?.let { b -> if (b.parts.isEmpty()) d.note("${s.id}/base has no parts") }
+            }
+            val walls = r.slots.first { it.type == "walls" }
+            for (v in walls.variants + listOfNotNull(walls.base)) {
+                val tall = v.parts.count { it.t == "tall" }
+                val low = v.parts.count { it.t == "low" }
+                if (r.outdoor) { if (tall + low != 0) d.note("${walls.id}/${v.id}: garden walls must not be tagged") }
+                else if (tall < 8 || low < 6) d.note("${walls.id}/${v.id}: tall $tall low $low")
             }
         }
+        d.eq("garden parts", g.garden.size > 800, true)
+        d.eq("lawn below terrace", g.world.lawnY < g.world.terraceY, true)
         return d.list
     }
 

@@ -72,10 +72,13 @@ class AtticData(
 )
 
 // ---------- the palace ----------
-/** One piece of furniture geometry (metres, y up, +z towards the viewer): a box, a cylinder (r = top, bottom radius) or a sphere. */
+/**
+ * One piece of geometry (metres, y up, +z towards the viewer): a box, a cylinder (r = top, bottom radius) or a sphere.
+ * `t` marks a piece of wall that is only drawn while its room is open ("tall") or closed ("low"); `seg` is the number of segments (0 = the default).
+ */
 class Part(
     val sh: String, val s: FloatArray, val r: FloatArray, val h: Float, val seg: Int,
-    val p: FloatArray, val ro: FloatArray?, val c: String, val m: String, val cut: Boolean
+    val p: FloatArray, val ro: FloatArray?, val c: String, val m: String, val cut: Boolean, val t: String?
 )
 
 class Light(val p: FloatArray, val c: String, val i: Float, val d: Float)
@@ -91,25 +94,37 @@ class Variant(val id: String, val name: String, val fields: Map<String, Any?>, v
     }
 }
 
+/**
+ * A place in a room that can be furnished. `tall` = it hangs on a wall (only drawn while the room is open), `base` = the look it has before
+ * anything is bought (walls and windows are part of the room anyway), `mk` = where the gold marker floats, if not above the place itself.
+ */
 class Slot(
     val id: String, val name: String, val type: String, val x: Double, val z: Double, val rot: Double,
-    val y: Double?, val cost: Int, val variants: List<Variant>
+    val y: Double?, val cost: Int, val variants: List<Variant>, val tall: Boolean, val base: Variant?, val mk: FloatArray?
 )
 
-class Window(val x: Double, val w: Double, val y: Double, val h: Double)
 class Floor(val a: String, val b: String, val c: String, val pat: String)
 
+/** A room of the palace: it stands at `origin` (x, z) in the garden; `shell` = floor body, plinth and trim. */
 class Room(
     val id: String, val name: String, val sub: String, val outdoor: Boolean, val wallH: Double?,
-    val wall: String, val band: String, val trim: String, val sky: String, val window: Window?, val floor: Floor,
-    val slots: List<Slot>
+    val wall: String, val band: String, val trim: String, val sky: String, val floor: Floor,
+    val origin: FloatArray, val shell: List<Part>, val slots: List<Slot>
+)
+
+/** The garden around the palace: lawn, terrace, sky and light. */
+class World(
+    val lawnY: Float, val lawnR: Float, val lawnA: String, val lawnB: String, val lawnStripe: Float,
+    val terraceHalf: Float, val terraceY: Float, val terraceH: Float, val terraceA: String, val terraceB: String, val terraceC: String,
+    val skyTop: String, val skyHorizon: String, val lightSky: String, val lightGround: String, val lightSun: String
 )
 
 /** Everything the game reads from its data files. */
 class GameData(
     val levels: List<Level>, val typeLabels: Map<LevelType, String>,
     val match: List<MatchCfg>, val words: List<WordsLevel>, val quiz: List<QuizLevel>,
-    val things: Map<String, Thing>, val hidden: List<HiddenScene>, val attic: AtticData, val rooms: List<Room>
+    val things: Map<String, Thing>, val hidden: List<HiddenScene>, val attic: AtticData, val rooms: List<Room>,
+    val garden: List<Part>, val world: World
 ) {
     val chapters: Int get() = (levels.maxOfOrNull { it.ch } ?: -1) + 1
 
@@ -183,38 +198,47 @@ class GameData(
             )
 
             fun floats(j: J): FloatArray = j.list.map { it.dbl.toFloat() }.toFloatArray()
-            val rooms = J(Json.parse(read("palace")))["rooms"].list.map { r ->
+            fun part(p: J) = Part(
+                p["sh"].str, if (p.has("s")) floats(p["s"]) else FloatArray(0), if (p["r"].raw is Number) floatArrayOf(p["r"].dbl.toFloat()) else if (p.has("r")) floats(p["r"]) else FloatArray(0),
+                p["h"].dbl(0.0).toFloat(), p["seg"].int(0),
+                floats(p["p"]), if (p.has("ro")) floats(p["ro"]) else null,
+                p["c"].str, p["m"].str("matte"), p["cut"].int(0) != 0, if (p.has("t")) p["t"].str else null
+            )
+            fun look(v: J): Variant {
+                @Suppress("UNCHECKED_CAST")
+                val fields = (v["fields"].raw as? Map<String, Any?>) ?: emptyMap()
+                return Variant(
+                    v["id"].str, v["name"].str, fields, v["parts"].list.map { part(it) },
+                    v["lights"].list.map { l -> Light(floats(l["p"]), l["c"].str, l["i"].dbl.toFloat(), l["d"].dbl.toFloat()) }
+                )
+            }
+            val pj = J(Json.parse(read("palace")))
+            val rooms = pj["rooms"].list.map { r ->
                 Room(
                     r["id"].str, r["name"].str, r["sub"].str(""), r["outdoor"].bool(false),
                     if (r.has("wallH")) r["wallH"].dbl else null,
                     r["wall"].str, r["band"].str, r["trim"].str, r["sky"].str,
-                    if (r.has("window")) Window(r["window"]["x"].dbl, r["window"]["w"].dbl, r["window"]["y"].dbl, r["window"]["h"].dbl) else null,
                     Floor(r["floor"]["a"].str, r["floor"]["b"].str, r["floor"]["c"].str, r["floor"]["pat"].str),
+                    floats(r["origin"]), r["shell"].list.map { part(it) },
                     r["slots"].list.map { s ->
                         Slot(
                             s["id"].str, s["name"].str, s["type"].str, s["pos"][0].dbl, s["pos"][1].dbl, s["rot"].dbl(0.0),
                             if (s.has("y")) s["y"].dbl else null, s["cost"].int,
-                            s["variants"].list.map { v ->
-                                @Suppress("UNCHECKED_CAST")
-                                val fields = (v["fields"].raw as? Map<String, Any?>) ?: emptyMap()
-                                Variant(
-                                    v["id"].str, v["name"].str, fields,
-                                    v["parts"].list.map { p ->
-                                        Part(
-                                            p["sh"].str, floats(p["s"]), if (p["r"].raw is Number) floatArrayOf(p["r"].dbl.toFloat()) else floats(p["r"]),
-                                            p["h"].dbl(0.0).toFloat(), p["seg"].int(12),
-                                            floats(p["p"]), if (p.has("ro")) floats(p["ro"]) else null,
-                                            p["c"].str, p["m"].str("matte"), p["cut"].int(0) != 0
-                                        )
-                                    },
-                                    v["lights"].list.map { l -> Light(floats(l["p"]), l["c"].str, l["i"].dbl.toFloat(), l["d"].dbl.toFloat()) }
-                                )
-                            }
+                            s["variants"].list.map { look(it) }, s["tall"].bool(false),
+                            if (s.has("base")) look(s["base"]) else null, if (s.has("mk")) floats(s["mk"]) else null
                         )
                     }
                 )
             }
-            return GameData(levels, labels, match, words, quiz, things, hidden, attic, rooms)
+            val wj = pj["world"]
+            val world = World(
+                wj["lawn"]["y"].dbl.toFloat(), wj["lawn"]["r"].dbl.toFloat(), wj["lawn"]["a"].str, wj["lawn"]["b"].str, wj["lawn"]["stripe"].dbl.toFloat(),
+                wj["terrace"]["half"].dbl.toFloat(), wj["terrace"]["y"].dbl.toFloat(), wj["terrace"]["h"].dbl.toFloat(),
+                wj["terrace"]["a"].str, wj["terrace"]["b"].str, wj["terrace"]["c"].str,
+                wj["sky"]["top"].str, wj["sky"]["horizon"].str, wj["light"]["sky"].str, wj["light"]["ground"].str, wj["light"]["sun"].str
+            )
+            val garden = pj["garden"].list.map { part(it) }
+            return GameData(levels, labels, match, words, quiz, things, hidden, attic, rooms, garden, world)
         }
     }
 }

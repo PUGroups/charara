@@ -2,7 +2,10 @@ package com.pugroups.charara
 
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.LevelType
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
 import kotlin.math.sin
 
 /** Vertical drag-to-scroll with a little inertia. */
@@ -29,111 +32,181 @@ class Scroller {
         if (offset > max) { offset = max; vel = 0f }
     }
 
+    /** Stops any glide (before moving the view by hand). */
+    fun stop() { vel = 0f }
+
     val isDragging get() = dragging
 }
 
-/** The 32 levels in four chapters, one per room of the palace. */
+/**
+ * The 32 levels as a winding road over a sea with four islands, one chapter (one room of the palace) each: the map of a casual
+ * word game. Level 1 is at the bottom; a cloud bank hides what comes after level 32. The picture is `MapArt`.
+ */
 class MapScreen(private val app: CharaApp) : Screen {
     private val sc = Scroller()
+    private val layout = MapLayout.shared
+    private val art = MapArt(layout)
+    private var painter: UiPainter? = null
     private var placed = false
+    private var goal = -1f
+    private lateinit var state: MapState
 
-    private fun chapterIndexes(ch: Int) = app.data.levels.withIndex().filter { it.value.ch == ch }.map { it.index }
+    override fun show() {
+        val d = app.data
+        val st = app.store
+        val n = d.levels.size
+        val chapters = d.chapters
+        val done = BooleanArray(n) { st.done(d.levels[it].id) }
+        val stars = IntArray(n) { st.stars(d.levels[it].id) }
+        val chStars = IntArray(chapters)
+        for (i in 0 until n) { val ch = d.levels[i].ch; if (ch in 0 until chapters) chStars[ch] += stars[i] }
+        val open = BooleanArray(chapters) { c -> val i = app.campaign.chapterStart(c); i >= 0 && app.campaign.unlocked(st, i) }
+        val names = Array(chapters) { d.rooms[it].name }
+        state = MapState(Array(n) { d.levels[it].type }, stars, done, app.campaign.current(st), chStars, open, names)
+    }
+
+    override fun back(): Boolean { app.goHub(); return true }
+
+    private fun nodeY(i: Int) = layout.nodes[i][1]
+
+    private fun focusOn(i: Int, ui: Ui) = (nodeY(i) - ui.h * 0.58f).coerceIn(0f, maxOf(0f, layout.h - ui.h))
+
+    /** Screenshot runs only: scrolls the map to a fixed place. */
+    fun demo(stage: Int) {
+        sc.stop()
+        goal = -1f
+        sc.offset = when (stage) { 1 -> 0f; 2 -> 900f; 3 -> 1700f; 4 -> 2600f; else -> sc.offset }
+    }
 
     override fun draw(ui: Ui, dt: Float) {
         val store = app.store
         val levels = app.data.levels
-        val cur = app.campaign.current(store)
-        val chapters = app.data.chapters
-        val blockH = HEAD_H + 2 * (NODE_H + GAP) + 30f
-        val content = TOP + chapters * blockH + 40f
+        val st = state
+        val cur = st.current
         if (!placed) {
             placed = true
-            if (cur >= 0) {
-                val ch = levels[cur].ch
-                val idx = chapterIndexes(ch).indexOf(cur)
-                val y = TOP + ch * blockH + HEAD_H + (idx / 4) * (NODE_H + GAP) + NODE_H / 2f
-                sc.offset = (y - ui.h / 2f).coerceAtLeast(0f)
+            sc.offset = focusOn(if (cur >= 0) cur else levels.size - 1, ui)
+        }
+        // the glide of the "where am I" button
+        if (goal >= 0f) {
+            if (sc.isDragging) goal = -1f
+            else {
+                sc.stop()
+                sc.offset += (goal - sc.offset) * min(1f, dt * 6f)
+                if (abs(goal - sc.offset) < 1.5f) { sc.offset = goal; goal = -1f }
             }
         }
-        sc.update(ui, dt, content, ui.h)
+        sc.update(ui, dt, layout.h, ui.h)
 
-        // chapters
-        for (ch in 0 until chapters) {
-            val y0 = TOP + ch * blockH - sc.offset
-            if (y0 > ui.h || y0 + blockH < 0f) continue
-            val idx = chapterIndexes(ch)
-            val got = idx.sumOf { store.stars(levels[it].id) }
-            val open = app.campaign.unlocked(store, idx[0])
-            val a = if (open) 1f else 0.55f
-            ui.card(20f, y0, 680f, blockH - 16f, 26f, Pal.hex("#1f140d"), Pal.LINE, 2f)
-            ui.text(app.data.rooms[ch].name, 690f, y0 + 40f, 34f, Pal.GOLD, Al.R, Fonts.BOLD, a)
-            val tw = ui.textW("$got/${idx.size * 3}", 24f, Fonts.MED)
-            ui.text("$got/${idx.size * 3}", 56f + tw, y0 + 40f, 24f, Pal.MUTED, Al.R, Fonts.MED, a)
-            ui.icon("star", 44f, y0 + 40f, 26f, Pal.GOLD, a)
-            for ((k, i) in idx.withIndex()) {
-                val col = k % 4
-                val row = k / 4
-                val x = 36f + (3 - col) * (NODE_W + GAP)
-                val y = y0 + HEAD_H + row * (NODE_H + GAP)
-                if (node(ui, i, x, y, cur)) {
-                    if (!app.campaign.unlocked(store, i)) { app.sfx.miss(); app.toast("أنهِ المرحلة السابقة أولًا.") }
-                    else { app.sfx.tick(); app.startLevel(i) }
-                }
+        // taps on the buttons are looked at first, so that a button over the map does not also touch a level under it
+        val gearBox = floatArrayOf(14f, 14f, 78f, 78f)
+        val palBox = floatArrayOf(14f, ui.h - 98f, 214f, 84f)
+        val curY = if (cur >= 0) nodeY(cur) - sc.offset else -1000f
+        val curOff = cur >= 0 && (curY < 120f || curY > ui.h - 120f)
+        val locBox = floatArrayOf(Ui.DW - 14f - 82f, ui.h - 98f, 82f, 82f)
+        val tapGear = ui.tapped(gearBox[0], gearBox[1], gearBox[2], gearBox[3])
+        val tapPal = ui.tapped(palBox[0], palBox[1], palBox[2], palBox[3])
+        val tapLoc = curOff && ui.tapped(locBox[0], locBox[1], locBox[2], locBox[3])
+
+        // the map
+        var pp = painter
+        if (pp == null) { pp = UiPainter(ui); painter = pp }
+        pp.oy = -sc.offset
+        art.draw(pp, st)
+
+        // level taps
+        if (!tapGear && !tapPal && !tapLoc) for (i in levels.indices) {
+            val y = nodeY(i) - sc.offset
+            if (y < -60f || y > ui.h + 60f) continue
+            val x = layout.nodes[i][0]
+            if (ui.tapped(x - 46f, y - 46f, 92f, 92f)) {
+                if (!app.campaign.unlocked(store, i)) { app.sfx.miss(); app.toast("أنهِ المرحلة السابقة أولًا.") }
+                else { app.sfx.tick(); app.startLevel(i) }
+                break
             }
         }
 
-        // header
-        ui.rect(-ui.ox, 0f, ui.w, TOP, Pal.PANEL)
-        ui.rect(-ui.ox, TOP - 2f, ui.w, 2f, Pal.LINE)
-        if (ui.iconButton("back", Ui.DW - 14f - 64f, 16f)) app.goHub()
-        ui.text("المراحل", Ui.DW - 14f - 64f - 18f, TOP / 2f, 38f, Pal.GOLD, Al.R)
-        val bal = store.earned().toString()
-        val bw = ui.textW(bal, 30f) + 78f
-        ui.rrect(16f, 24f, bw, 48f, 24f, Pal.hex("#3a2a1c"))
-        ui.icon("star", 16f + 28f, 48f, 30f, Pal.GOLD)
-        ui.text(bal, 16f + 50f, 48f, 30f, Pal.INK, Al.L)
+        hud(ui, dt, gearBox, palBox, locBox, curOff, curY)
+        if (tapGear) { app.sfx.tick(); app.homeMenu() }
+        if (tapPal) { app.sfx.tick(); app.goHub() }
+        if (tapLoc) { app.sfx.tick(); goal = focusOn(cur, ui) }
     }
 
-    /** One level node. Returns true when tapped. */
-    private fun node(ui: Ui, i: Int, x: Float, y: Float, cur: Int): Boolean {
-        val lv = app.data.levels[i]
-        val st = app.store.stars(lv.id)
-        val un = app.campaign.unlocked(app.store, i)
-        val a = if (un) 1f else 0.45f
-        val down = ui.held(x, y, NODE_W, NODE_H)
-        val yy = y + if (down) 2f else 0f
-        val border: Color = when {
-            i == cur -> Pal.TEAL
-            st > 0 -> Pal.GOLD2
-            else -> Pal.hex("#46321f")
-        }
-        if (i == cur) {
-            val pulse = 0.5f + 0.5f * sin(ui.time * 3.4f)
-            ui.rrect(x - 7f, yy - 7f, NODE_W + 14f, NODE_H + 14f, 26f, Pal.TEAL, 0.18f + 0.16f * pulse)
-        }
-        ui.card(x, yy, NODE_W, NODE_H, 20f, if (st > 0) Pal.hex("#34241a") else Pal.PANEL2, border, 3f, a)
-        if (un) ui.text((i + 1).toString(), x + NODE_W - 14f, yy + 26f, 26f, if (st > 0) Pal.GOLD else Pal.MUTED, Al.R)
-        else ui.icon("lock", x + NODE_W / 2f, yy + NODE_H / 2f - 6f, 40f, Pal.MUTED, a)
-        if (un) glyph(ui, lv.type, x + NODE_W / 2f, yy + NODE_H / 2f - 2f)
-        for (k in 0 until 3) ui.icon("star", x + NODE_W / 2f + (k - 1) * 30f, yy + NODE_H - 24f, 26f, if (k < st) Pal.GOLD else Pal.hex("#4a3826"), a)
-        return ui.tapped(x, y, NODE_W, NODE_H)
-    }
-
-    private fun glyph(ui: Ui, type: LevelType, cx: Float, cy: Float) {
-        when (type) {
-            LevelType.MATCH3 -> ui.sprite("gem0", cx, cy, 56f, 56f, 0f, Pal.WHITE, 0.9f)
-            LevelType.WORDS -> ui.text("أ", cx, cy, 54f, Pal.TEAL, Al.C)
-            LevelType.RIDDLE -> ui.text("؟", cx, cy, 54f, Pal.hex("#c9a0f0"), Al.C)
-            LevelType.HIDDEN -> ui.icon("search", cx, cy, 52f, Pal.INK, 0.85f)
-            LevelType.ATTIC -> ui.icon("house", cx, cy, 52f, Pal.INK, 0.85f)
+    // ---------- the buttons over the map ----------
+    private fun hud(ui: Ui, dt: Float, gear: FloatArray, pal: FloatArray, loc: FloatArray, curOff: Boolean, curY: Float) {
+        // a soft shade at the top and the bottom so that the buttons read on any sea
+        ui.gradV(-ui.ox, 0f, ui.w, 150f, SHADE_TOP, SHADE_NONE)
+        ui.gradV(-ui.ox, ui.h - 150f, ui.w, 150f, SHADE_NONE, SHADE_TOP)
+        // the gear
+        gear(ui, gear[0] + gear[2] / 2f, gear[1] + gear[3] / 2f, 36f, ui.held(gear[0], gear[1], gear[2], gear[3]))
+        // the stars to spend
+        val bal = app.store.balance().toString()
+        val cw = ui.textW(bal, 32f) + 92f
+        val cx = Ui.DW - 16f - cw
+        ui.rrect(cx, 30f + 3f, cw, 54f, 27f, Pal.hex("#07384d"), 0.55f)
+        ui.rrect(cx, 30f, cw, 54f, 27f, Pal.hex("#0d6b8c"))
+        ui.rrect(cx + 3f, 33f, cw - 6f, 48f, 24f, Pal.hex("#0a5675"))
+        ui.icon("star", cx + 36f, 57f, 36f, Pal.hex("#ffd34e"))
+        ui.text(bal, cx + cw - 22f, 57f, 32f, Pal.WHITE, Al.R)
+        // the palace ribbon
+        palaceRibbon(ui, pal, ui.held(pal[0], pal[1], pal[2], pal[3]))
+        // "where am I"
+        if (curOff) {
+            val down = ui.held(loc[0], loc[1], loc[2], loc[3])
+            val cx2 = loc[0] + loc[2] / 2f
+            val cy2 = loc[1] + loc[3] / 2f + (if (down) 3f else 0f)
+            val up = curY < ui.h / 2f
+            val bob = sin(ui.time * 5f) * 3f
+            ui.circle(cx2, cy2 + 5f, 38f, Pal.BLACK, 0.25f)
+            ui.circle(cx2, cy2, 39f, Pal.hex("#b9741a"))
+            ui.circle(cx2, cy2, 35f, Pal.hex("#ffcf3f"))
+            ui.ellipse(cx2, cy2 - 14f, 24f, 12f, Pal.hex("#fff1a6"), 0.5f)
+            val d = if (up) -1f else 1f
+            val ay = cy2 + bob * d
+            ui.quad(cx2 - 15f, ay - 8f * d, cx2 + 15f, ay - 8f * d, cx2, ay + 11f * d, cx2, ay + 11f * d,
+                Pal.hex("#6b3f12"), Pal.hex("#6b3f12"), Pal.hex("#6b3f12"), Pal.hex("#6b3f12"))
         }
     }
 
-    companion object {
-        const val TOP = 96f
-        const val HEAD_H = 76f
-        const val NODE_W = 152f
-        const val NODE_H = 160f
-        const val GAP = 14f
+    private val SHADE_TOP = Color(0.04f, 0.30f, 0.40f, 0.55f)
+    private val SHADE_NONE = Color(0.04f, 0.30f, 0.40f, 0f)
+
+    private fun gear(ui: Ui, cx: Float, cy: Float, r: Float, down: Boolean) {
+        val y = cy + (if (down) 3f else 0f)
+        val gold = Pal.hex("#ffc531"); val dark = Pal.hex("#b9741a"); val light = Pal.hex("#ffe58a")
+        ui.circle(cx, y + 5f, r, Pal.BLACK, 0.25f)
+        for (k in 0 until 8) {
+            val a = k * PI.toFloat() / 4f
+            ui.line(cx + cos(a) * r * 0.6f, y + sin(a) * r * 0.6f, cx + cos(a) * r * 1.0f, y + sin(a) * r * 1.0f, r * 0.36f, dark)
+        }
+        ui.circle(cx, y + 2f, r * 0.82f, dark)
+        for (k in 0 until 8) {
+            val a = k * PI.toFloat() / 4f
+            ui.line(cx + cos(a) * r * 0.6f, y + sin(a) * r * 0.6f, cx + cos(a) * r * 0.94f, y + sin(a) * r * 0.94f, r * 0.28f, gold)
+        }
+        ui.circle(cx, y, r * 0.8f, gold)
+        ui.ellipse(cx - 2f, y - r * 0.32f, r * 0.55f, r * 0.26f, light, 0.55f)
+        ui.circle(cx, y, r * 0.40f, dark)
+        ui.circle(cx, y, r * 0.32f, Pal.hex("#0d6b8c"))
+    }
+
+    private fun palaceRibbon(ui: Ui, b: FloatArray, down: Boolean) {
+        val x = b[0]; val y = b[1] + (if (down) 3f else 0f); val w = b[2]; val h = 64f
+        val red = Pal.hex("#e0453a"); val redD = Pal.hex("#a82a26"); val redL = Pal.hex("#ff7a63")
+        // the folded tails of the ribbon
+        ui.quad(x + 6f, y + 18f, x + 36f, y + 18f, x + 36f, y + h + 8f, x + 6f, y + h + 8f, redD, redD, redD, redD)
+        ui.quad(x + w - 36f, y + 18f, x + w - 6f, y + 18f, x + w - 6f, y + h + 8f, x + w - 36f, y + h + 8f, redD, redD, redD, redD)
+        ui.rrect(x, y + 4f, w, h, 14f, Pal.BLACK, 0.25f)
+        ui.rrect(x, y, w, h, 14f, redD)
+        ui.rrectV(x + 2f, y + 2f, w - 4f, h - 6f, 12f, redL, red)
+        // a little house and the word
+        ui.icon("house", x + 44f, y + h / 2f - 3f, 40f, Pal.WHITE)
+        ui.text("القصر", x + w - 28f, y + h / 2f - 3f, 32f, Pal.WHITE, Al.R)
+        if (app.affordable()) {
+            val pulse = 0.5f + 0.5f * sin(ui.time * 4f)
+            ui.circle(x + w - 8f, y + 4f, 16f + 2f * pulse, Pal.hex("#ffd34e"))
+            ui.circle(x + w - 8f, y + 4f, 13f, Pal.hex("#e8a010"))
+            ui.text("!", x + w - 8f, y + 4f, 20f, Pal.WHITE, Al.C)
+        }
     }
 }

@@ -17,78 +17,101 @@ import com.pugroups.charara.logic.Part
 import com.pugroups.charara.logic.Room
 import com.pugroups.charara.logic.Slot
 import com.pugroups.charara.logic.Variant
+import com.pugroups.charara.logic.World
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.math.tan
 
+/** What a tap landed on: a room and, inside the open room, one of its places (`slot` is null for the floor or the room as a whole). */
+class PalaceHit(val room: Int, val slot: String?)
+
 /**
- * The palace in real 3D: one room at a time, cut away like a diorama (the Kotlin twin of the web version's palace3d.js).
- * What stands in the room comes from the data (parts: boxes, cylinders, spheres); this file turns it into meshes, lights and a camera.
+ * The palace in real 3D: a garden with four rooms on a terrace (the Kotlin twin of the web version's palace3d.js).
+ * Everything that stands in it comes from the data (parts: boxes, cylinders, spheres); this file turns it into meshes, lights and a camera.
+ *  - A room is open (tall walls, wall pieces, gold markers) or closed (low walls); in the overview all rooms are closed.
+ *  - A room the player has not reached yet is drawn in grey, without markers.
  */
 class Palace3D : Disposable {
     private val g = Gfx3D()
     val ok: Boolean get() = g.ok
     private val cam = PerspectiveCamera(32f, 720f, 800f)
     private val lights = Lights()
-    private val none = Color(0f, 0f, 0f, 1f)
+    private val haze = Color(1f, 1f, 1f, 1f)
+    private val ident = Matrix4()
 
     // ---------- camera ----------
     var az = 0.72f
-    var el = 0.58f
-    var dist = 12f
-    private val look = Vector3(0f, 1.15f, 0f)
-    private val home = Vector3()
-    private val goalLook = Vector3()
-    private var goalDist = 12f
-    private var mode = Mode.HOME
-    private var focusId: String? = null
+    private var el = OVER_EL
+    private var dist = 50f
+    private val look = Vector3(0f, 0.6f, 0f)
+
+    private class Goal(val x: Float, val y: Float, val z: Float, val dist: Float, val el: Float)
+
+    private var target: Goal? = null
+    private var snapNext = true
     private var aspect = 1f
-    private var goalAspect = -1f
-    private var snap = true
+    private var fitAspect = -1f
     private var pinchD = 0f
     private var dragging = false
 
-    private enum class Mode { NONE, HOME, SLOT }
+    /** The open room, or -1 while the whole palace is in view. */
+    var selected = -1
+        private set
+    private var viewRoom = -1
+    private var focusSlot: String? = null
+    private var ready = false
 
     // ---------- what is in the scene ----------
-    private var room: Room? = null
-    private var shell: List<Mesh> = emptyList()
-    private var floorTop: List<Mesh> = emptyList()
-    private var floorTex: Texture? = null
-    private val ident = Matrix4()
+    private class Built(val opaque: List<Mesh>, val alpha: List<Mesh>, val boxes: List<BoundingBox>)
 
-    private class Placed(
-        val slot: Slot, val variant: Variant, val opaque: List<Mesh>, val alpha: List<Mesh>,
-        val boxes: List<BoundingBox>, val lights: List<Light>
-    ) {
+    private class Placed(val slot: Slot, val look: Variant, val b: Built) {
         val model = Matrix4()
         var popAt = -1f
     }
 
-    private class Marker(val slot: Slot, val disc: List<Mesh>, val gem: List<Mesh>, val box: BoundingBox)
+    /** The gold gem (and, on the floor, a disc) that says "this place is still empty". Positions are in the room's own coordinates. */
+    private class Marker(val slot: Slot, val disc: List<Mesh>, val gem: List<Mesh>, val gx: Float, val gy: Float, val gz: Float, val box: BoundingBox)
 
-    private val placed = LinkedHashMap<String, Placed>()
-    private val markers = LinkedHashMap<String, Marker>()
-    private val cache = HashMap<String, Built>()
-    private var t = 0f
-
-    private class Built(val opaque: List<Mesh>, val alpha: List<Mesh>, val boxes: List<BoundingBox>)
+    private class RV(val i: Int, val data: Room) {
+        val origin = Vector3(data.origin[0], 0f, data.origin[1])
+        val model = Matrix4().setToTranslation(origin)
+        var owned: Map<String, String> = emptyMap()
+        var locked = false
+        var shell: List<Mesh> = emptyList()
+        var floor: List<Mesh> = emptyList()
+        var floorTex: Texture? = null
+        val walls = LinkedHashMap<String, Built>()
+        val slots = LinkedHashMap<String, Placed>()
+        val markers = LinkedHashMap<String, Marker>()
+        val cache = HashMap<String, Built>()
+        val wallsSlot: Slot = data.slots.first { it.type == "walls" }
+    }
 
     private class Spark(val pos: Vector3, val vx: Float, val vy: Float, val vz: Float, val t0: Float)
 
+    private var world: World? = null
+    private val rooms = ArrayList<RV>()
+    private var lawn: List<Mesh> = emptyList()
+    private var lawnTex: Texture? = null
+    private var terraceSlab: List<Mesh> = emptyList()
+    private var terraceTop: List<Mesh> = emptyList()
+    private var terraceTex: Texture? = null
+    private var garden: Built? = null
+    private var treeShadows: List<Mesh> = emptyList()
+    private val floorTexCache = HashMap<String, Texture>()
     private val sparks = ArrayList<Spark>()
+    private var t = 0f
 
-    /** Set during `draw`: the place under the finger that tapped inside the view (null: the tap landed on nothing). */
-    var tapSlot: String? = null
-        private set
+    /** Set during `draw`: true on the frame a tap landed inside the view, and what was under the finger (null: the garden or the sky). */
     var tapped = false
+        private set
+    var tapHit: PalaceHit? = null
         private set
 
     // scratch objects
@@ -97,20 +120,8 @@ class Palace3D : Disposable {
     private val ray = Ray()
     private val tmpBox = BoundingBox()
     private val m4 = Matrix4()
-    private val hit = Vector3()
-
-    init {
-        lights.sky[0] = srgbToLinear(1f) * 0.95f
-        lights.sky[1] = srgbToLinear(0xf1 / 255f) * 0.95f
-        lights.sky[2] = srgbToLinear(0xd6 / 255f) * 0.95f
-        lights.ground[0] = srgbToLinear(0x8a / 255f) * 0.95f
-        lights.ground[1] = srgbToLinear(0x6a / 255f) * 0.95f
-        lights.ground[2] = srgbToLinear(0x46 / 255f) * 0.95f
-        lights.sunDir.set(5f, 9f, 6f).nor()
-        lights.sunCol[0] = 1.05f
-        lights.sunCol[1] = srgbToLinear(0xe3 / 255f) * 1.05f
-        lights.sunCol[2] = srgbToLinear(0xb8 / 255f) * 1.05f
-    }
+    private val m5 = Matrix4()
+    private val hitV = Vector3()
 
     // ---------- building ----------
     private fun partMatrix(p: Part): Matrix4 {
@@ -121,12 +132,12 @@ class Palace3D : Disposable {
     }
 
     private fun addPart(mb: MeshBuf, p: Part) {
-        mb.material(p.c, p.m)
+        mb.material(p.c, if (p.m == "glass") "glow" else p.m)
         val m = partMatrix(p)
         when (p.sh) {
             "box" -> mb.box(p.s[0], p.s[1], p.s[2], m)
             "cyl" -> mb.cylinder(p.r[0], if (p.r.size > 1) p.r[1] else p.r[0], p.h, if (p.seg <= 0) 20 else p.seg, m)
-            else -> mb.sphere(p.r[0], p.cut, m)
+            else -> mb.sphere(p.r[0], p.cut, m, p.seg)
         }
     }
 
@@ -146,29 +157,36 @@ class Palace3D : Disposable {
         }
     }
 
-    private fun build(key: String, parts: List<Part>, shadow: Boolean): Built {
-        cache[key]?.let { return it }
+    /** Parts -> meshes (solid ones, and the see-through ones for water) plus, when asked, a box per part for picking and a soft floor shadow. */
+    private fun buildParts(parts: List<Part>, shadow: Boolean, boxes: Boolean): Built {
         val solid = MeshBuf()
         val glass = MeshBuf()
-        val boxes = ArrayList<BoundingBox>()
+        val bl = ArrayList<BoundingBox>()
         var x0 = 1e9f; var x1 = -1e9f; var z0 = 1e9f; var z1 = -1e9f; var low = false
+        val b = BoundingBox()
         for (p in parts) {
             addPart(if (p.m == "water") glass else solid, p)
-            val b = BoundingBox()
-            partBox(p, b)
-            boxes.add(b)
-            if (b.min.y < 0.25f) {
-                low = true
-                x0 = min(x0, b.min.x); x1 = max(x1, b.max.x); z0 = min(z0, b.min.z); z1 = max(z1, b.max.z)
+            if (boxes || shadow) {
+                partBox(p, b)
+                if (boxes) bl.add(BoundingBox(b))
+                if (shadow && b.min.y < 0.25f) {
+                    low = true
+                    x0 = min(x0, b.min.x); x1 = max(x1, b.max.x); z0 = min(z0, b.min.z); z1 = max(z1, b.max.z)
+                }
             }
         }
         if (shadow && low) {
-            // a soft shadow on the floor, a little larger than the footprint
             glass.blob((x0 + x1) / 2f, 0.085f, (z0 + z1) / 2f, (x1 - x0) / 2f * 1.18f + 0.1f, (z1 - z0) / 2f * 1.18f + 0.1f, 0.34f)
         }
-        val b = Built(solid.build(), glass.build(), boxes)
-        cache[key] = b
-        return b
+        return Built(solid.build(), glass.build(), bl)
+    }
+
+    private fun built(rv: RV, key: String, parts: List<Part>, shadow: Boolean): Built =
+        rv.cache.getOrPut(key) { buildParts(parts, shadow, true) }
+
+    private fun free(b: Built) {
+        b.opaque.forEach { it.dispose() }
+        b.alpha.forEach { it.dispose() }
     }
 
     private fun slotMatrix(s: Slot, out: Matrix4, scale: Float = 1f): Matrix4 {
@@ -178,7 +196,16 @@ class Palace3D : Disposable {
         return out
     }
 
+    /** Where a place stands in the world: the room's corner of the garden, then the place in the room. */
+    private fun placeModel(rv: RV, s: Slot, out: Matrix4, scale: Float = 1f) {
+        slotMatrix(s, m5, scale)
+        out.set(rv.model).mul(m5)
+    }
+
+    // ---------- textures ----------
     private fun floorTexture(f: Floor): Texture {
+        val key = f.a + f.b + f.c + f.pat
+        floorTexCache[key]?.let { return it }
         val n = 1024
         val big = Pixmap(n, n, Pixmap.Format.RGBA8888)
         val tiles = 4
@@ -208,10 +235,17 @@ class Palace3D : Disposable {
                 big.fillTriangle(cx - d, cy, cx + d, cy, cx, cy + d)
             }
         }
-        val small = Pixmap(n / 2, n / 2, Pixmap.Format.RGBA8888)
+        val tex = downsample(big, n / 2)
+        floorTexCache[key] = tex
+        return tex
+    }
+
+    /** Shrinks a pixmap (and disposes it) into a mip-mapped, repeating texture. */
+    private fun downsample(big: Pixmap, size: Int): Texture {
+        val small = Pixmap(size, size, Pixmap.Format.RGBA8888)
         small.blending = Pixmap.Blending.None
         small.setFilter(Pixmap.Filter.BiLinear)
-        small.drawPixmap(big, 0, 0, n, n, 0, 0, n / 2, n / 2)
+        small.drawPixmap(big, 0, 0, big.width, big.height, 0, 0, size, size)
         big.dispose()
         val tex = Texture(small, Pixmap.Format.RGBA8888, true)
         small.dispose()
@@ -220,174 +254,271 @@ class Palace3D : Disposable {
         return tex
     }
 
-    private fun bx(mb: MeshBuf, w: Float, h: Float, d: Float, x: Float, y: Float, z: Float, c: String, m: String = "matte") {
-        mb.material(c, m)
-        mb.box(w, h, d, m4.setToTranslation(x, y + h / 2f, z))
-    }
-
-    private fun cy(mb: MeshBuf, rt: Float, rb: Float, h: Float, x: Float, y: Float, z: Float, c: String, m: String, seg: Int, rx: Float = 0f) {
-        mb.material(c, m)
-        m4.setToTranslation(x, y, z)
-        if (rx != 0f) m4.rotate(Vector3.X, rx)
-        mb.cylinder(rt, rb, h, seg, m4)
-    }
-
-    /** Floor, base, walls and window: the cut-away box the room stands in. */
-    private fun buildShell(r: Room) {
-        val mb = MeshBuf()
-        val h = if (r.outdoor) (r.wallH ?: 1.25).toFloat() else 3.2f
-        mb.material("#6b4a2a", "matte")
-        mb.box(6.4f, 0.297f, 6.4f, m4.setToTranslation(0f, -0.1515f, 0f))
-        bx(mb, 7.0f, 0.32f, 7.0f, 0f, -0.62f, 0f, "#3a2616")
-        bx(mb, 6.8f, 0.06f, 6.8f, 0f, -0.32f, 0f, r.trim, "metal")
-        bx(mb, 6.4f, h, 0.3f, 0f, 0f, -3.15f, r.wall)
-        bx(mb, 0.3f, h, 6.4f, -3.15f, 0f, 0f, r.wall)
-        bx(mb, 6.0f, 0.95f, 0.06f, 0f, 0f, -2.98f, r.band)
-        bx(mb, 0.06f, 0.95f, 6.0f, -2.98f, 0f, 0f, r.band)
-        bx(mb, 6.0f, 0.05f, 0.08f, 0f, 0.95f, -2.97f, r.trim, "metal")
-        bx(mb, 0.08f, 0.05f, 6.0f, -2.97f, 0.95f, 0f, r.trim, "metal")
-        bx(mb, 6.5f, 0.1f, 0.38f, 0f, h, -3.15f, r.trim, "metal")
-        bx(mb, 0.38f, 0.1f, 6.5f, -3.15f, h, 0f, r.trim, "metal")
-        val w = r.window
-        if (r.outdoor) {
-            for (i in -3..3) {
-                bx(mb, 0.34f, 0.26f, 0.34f, i * 0.95f, h + 0.1f, -3.15f, r.wall)
-                bx(mb, 0.34f, 0.26f, 0.34f, -3.15f, h + 0.1f, i * 0.95f, r.wall)
-            }
-            for (sg in intArrayOf(-1, 1)) bx(mb, 0.7f, 1.6f, 0.7f, sg * 3.15f, 0f, -3.15f, r.trim)
-        } else if (w != null) {
-            val wx = w.x.toFloat(); val ww = w.w.toFloat(); val y0 = w.y.toFloat(); val wh = w.h.toFloat(); val cz = -2.96f
-            bx(mb, ww + 0.3f, wh + 0.3f, 0.08f, wx, y0 - 0.15f, cz, r.trim, "metal")
-            cy(mb, (ww + 0.3f) / 2f, (ww + 0.3f) / 2f, 0.08f, wx, y0 + wh - 0.15f, cz, r.trim, "metal", 24, 90f)
-            bx(mb, ww, wh, 0.1f, wx, y0, cz + 0.01f, r.sky, "glow")
-            cy(mb, ww / 2f, ww / 2f, 0.1f, wx, y0 + wh, cz + 0.01f, r.sky, "glow", 24, 90f)
-            bx(mb, 0.05f, wh + ww / 2f, 0.12f, wx, y0, cz + 0.03f, r.trim, "metal")
-            bx(mb, ww, 0.05f, 0.12f, wx, y0 + wh * 0.45f, cz + 0.03f, r.trim, "metal")
+    /** Two stripes of mown grass, with a little speckle. */
+    private fun lawnTexture(w: World): Texture {
+        val n = 256
+        val pm = Pixmap(n, n, Pixmap.Format.RGBA8888)
+        pm.setColor(Pal.hex(w.lawnA)); pm.fillRectangle(0, 0, n / 2, n)
+        pm.setColor(Pal.hex(w.lawnB)); pm.fillRectangle(n / 2, 0, n / 2, n)
+        var s = 7L
+        fun rnd(): Float { s = (s * 16807L) % 2147483647L; return s / 2147483647f }
+        for (i in 0 until 900) {
+            if (rnd() < 0.5f) pm.setColor(1f, 1f, 0.86f, 0.05f) else pm.setColor(0f, 0.157f, 0f, 0.06f)
+            pm.fillRectangle((rnd() * n).toInt(), (rnd() * n).toInt(), 2 + (rnd() * 3).toInt(), 2 + (rnd() * 3).toInt())
         }
-        shell.forEach { it.dispose() }
-        shell = mb.build()
-        val top = MeshBuf()
-        top.material("#ffffff", "matte")
-        top.quadUp(3.2f, 3.2f, 0f, 2f)
-        floorTop.forEach { it.dispose() }
-        floorTop = top.build()
-        floorTex?.dispose()
-        floorTex = floorTexture(r.floor)
+        return downsample(pm, n)
     }
 
-    private fun clearSlots() {
-        placed.clear()
-        markers.values.forEach { m -> m.disc.forEach { it.dispose() }; m.gem.forEach { it.dispose() } }
-        markers.clear()
-        for (b in cache.values) { b.opaque.forEach { it.dispose() }; b.alpha.forEach { it.dispose() } }
-        cache.clear()
-    }
+    // ---------- the garden ----------
+    private fun buildWorld(parts: List<Part>) {
+        val w = world ?: return
+        val lm = MeshBuf()
+        lm.material("#ffffff", "matte")
+        lm.quadUp(w.lawnR, w.lawnR, w.lawnY, w.lawnR / w.lawnStripe, w.lawnR / w.lawnStripe / 2f)
+        lawn = lm.build()
+        lawnTex = lawnTexture(w)
 
-    private fun makeMarker(s: Slot): Marker {
-        val d = MeshBuf()
-        d.material("#f3cf72", "glow")
-        d.cylinder(0.32f, 0.32f, 0.03f, 28, m4.setToTranslation(0f, 0.02f, 0f))
-        val gm = MeshBuf()
-        gm.material("#ffd666", "glow")
-        gm.octahedron(0.2f, m4.idt())
-        val y = (s.y ?: 0.0).toFloat()
-        val bb = BoundingBox(Vector3(s.x.toFloat() - 0.42f, y, s.z.toFloat() - 0.42f), Vector3(s.x.toFloat() + 0.42f, y + 1.3f, s.z.toFloat() + 0.42f))
-        return Marker(s, d.build(), gm.build(), bb)
-    }
+        val th = w.terraceH - 0.004f
+        val tm = MeshBuf()
+        tm.material(w.terraceC, "matte")
+        tm.box(w.terraceHalf * 2f, th, w.terraceHalf * 2f, m4.setToTranslation(0f, w.lawnY + th / 2f, 0f))
+        terraceSlab = tm.build()
+        val tt = MeshBuf()
+        tt.material("#ffffff", "matte")
+        tt.quadUp(w.terraceHalf, w.terraceHalf, w.terraceY, w.terraceHalf * 2f / 3.2f)
+        terraceTop = tt.build()
+        terraceTex = floorTexture(Floor(w.terraceA, w.terraceB, w.terraceC, "check"))
 
-    // ---------- the public side ----------
-    /** Builds a room. `owned` = slot id -> look id. */
-    fun showRoom(r: Room, owned: Map<String, String>) {
-        clearSlots()
-        room = r
-        buildShell(r)
-        for (s in r.slots) setSlot(s.id, owned[s.id], false, false)
-        focusId = null
-        mode = Mode.HOME
-        goalAspect = -1f
-        snap = true
-    }
-
-    /** Puts a look on a place (or the gold marker when `variantId` is null and `noMarker` is false). */
-    fun setSlot(slotId: String, variantId: String?, noMarker: Boolean = false, pop: Boolean = false) {
-        val r = room ?: return
-        val s = r.slots.firstOrNull { it.id == slotId } ?: return
-        placed.remove(slotId)
-        markers.remove(slotId)?.let { m -> m.disc.forEach { it.dispose() }; m.gem.forEach { it.dispose() } }
-        val v = if (variantId != null) s.variants.firstOrNull { it.id == variantId } else null
-        if (v != null) {
-            val b = build(s.id + "/" + v.id, v.parts, s.type != "rug" && s.y == null)
-            val p = Placed(s, v, b.opaque, b.alpha, b.boxes, v.lights)
-            if (pop) {
-                p.popAt = t
-                spark(s)
+        garden = buildParts(parts, false, false)
+        // soft shadows under the big round crowns of trees (the sun stands in the +x +z corner of the sky, so they fall to -x -z)
+        val sh = MeshBuf()
+        for (p in parts) {
+            if (p.sh == "sph" && !p.cut && p.r[0] >= 0.7f && p.p[1] > 1f) {
+                val h = p.p[1] - w.lawnY
+                sh.blob(p.p[0] - h * 0.5f, w.lawnY + 0.015f, p.p[2] - h * 0.55f, p.r[0] * 1.05f, p.r[0] * 0.9f, 0.15f)
             }
-            slotMatrix(s, p.model, if (pop) 0.01f else 1f)
-            placed[slotId] = p
-        } else if (!noMarker) {
-            markers[slotId] = makeMarker(s)
         }
+        treeShadows = sh.build()
+    }
+
+    // ---------- rooms ----------
+    private fun lookOf(s: Slot, variantId: String?): Variant? =
+        if (variantId != null) s.variants.firstOrNull { it.id == variantId } else s.base
+
+    private fun clearRoom(rv: RV) {
+        for (b in rv.cache.values) free(b)
+        rv.cache.clear()
+        rv.walls.clear()
+        rv.slots.clear()
+        for (m in rv.markers.values) { m.disc.forEach { it.dispose() }; m.gem.forEach { it.dispose() } }
+        rv.markers.clear()
+        rv.shell.forEach { it.dispose() }
+        rv.shell = emptyList()
+        rv.floor.forEach { it.dispose() }
+        rv.floor = emptyList()
+    }
+
+    private fun buildRoom(rv: RV) {
+        clearRoom(rv)
+        val r = rv.data
+        val sm = MeshBuf()
+        for (p in r.shell) addPart(sm, p)
+        rv.shell = sm.build()
+        val fm = MeshBuf()
+        fm.material("#ffffff", "matte")
+        fm.quadUp(3.2f, 3.2f, 0f, 2f)
+        rv.floor = fm.build()
+        rv.floorTex = floorTexture(r.floor)
+        buildWalls(rv, rv.owned[rv.wallsSlot.id])
+        if (rv.owned[rv.wallsSlot.id] == null && !rv.locked) addMarker(rv, rv.wallsSlot)
+        for (s in r.slots) if (s.type != "walls") buildSlot(rv, s, rv.owned[s.id], false, false)
         assignLights()
     }
 
-    private fun spark(s: Slot) {
-        val rnd = java.util.Random(s.id.hashCode().toLong() + (t * 1000).toLong())
+    private fun buildWalls(rv: RV, variantId: String?) {
+        rv.walls.clear()
+        val s = rv.wallsSlot
+        val look = lookOf(s, variantId) ?: return
+        for (tag in arrayOf("fixed", "tall", "low")) {
+            val parts = look.parts.filter { (it.t ?: "fixed") == tag }
+            if (parts.isNotEmpty()) rv.walls[tag] = built(rv, s.id + "/" + look.id + "/" + tag, parts, false)
+        }
+    }
+
+    private fun addMarker(rv: RV, s: Slot) {
+        rv.markers.remove(s.id)?.let { m -> m.disc.forEach { it.dispose() }; m.gem.forEach { it.dispose() } }
+        var gx = s.x.toFloat(); var gy = 0.95f; var gz = s.z.toFloat()
+        var disc = false
+        val mk = s.mk
+        if (mk != null) { gx = mk[0]; gy = mk[1]; gz = mk[2] }
+        else if (s.tall) { gy = (s.y ?: 0.0).toFloat() + 0.7f; gz += 0.55f }
+        else disc = true
+        val gm = MeshBuf()
+        gm.material("#ffd666", "glow")
+        gm.octahedron(0.2f, m4.idt())
+        var dm: List<Mesh> = emptyList()
+        if (disc) {
+            val d = MeshBuf()
+            d.material("#f3cf72", "glow")
+            d.cylinder(0.32f, 0.32f, 0.03f, 28, m4.setToTranslation(s.x.toFloat(), 0.02f, s.z.toFloat()))
+            dm = d.build()
+        }
+        val box = if (disc) BoundingBox(Vector3(gx - 0.42f, 0f, gz - 0.42f), Vector3(gx + 0.42f, 1.3f, gz + 0.42f))
+        else BoundingBox(Vector3(gx - 0.45f, gy - 0.45f, gz - 0.45f), Vector3(gx + 0.45f, gy + 0.45f, gz + 0.45f))
+        rv.markers[s.id] = Marker(s, dm, gm.build(), gx, gy, gz, box)
+    }
+
+    private fun buildSlot(rv: RV, s: Slot, variantId: String?, noMarker: Boolean, pop: Boolean) {
+        rv.slots.remove(s.id)
+        rv.markers.remove(s.id)?.let { m -> m.disc.forEach { it.dispose() }; m.gem.forEach { it.dispose() } }
+        val look = lookOf(s, variantId)
+        if (look != null) {
+            val b = built(rv, s.id + "/" + look.id, look.parts, s.type != "rug" && s.y == null)
+            val p = Placed(s, look, b)
+            if (pop) { p.popAt = t; spark(rv, s) }
+            placeModel(rv, s, p.model, if (pop) 0.01f else 1f)
+            rv.slots[s.id] = p
+        }
+        if (variantId == null && !noMarker && !rv.locked) addMarker(rv, s)
+    }
+
+    private fun spark(rv: RV, s: Slot) = sparkAt(rv.origin.x + s.x.toFloat(), (s.y ?: 0.0).toFloat() + 0.4f, rv.origin.z + s.z.toFloat(), s.id.hashCode().toLong())
+
+    private fun sparkAt(x: Float, y: Float, z: Float, seed: Long) {
+        val rnd = java.util.Random(seed + (t * 1000).toLong())
         for (i in 0 until 36) {
-            sparks.add(Spark(Vector3(s.x.toFloat(), (s.y ?: 0.0).toFloat() + 0.4f, s.z.toFloat()),
-                (rnd.nextFloat() - 0.5f) * 2.2f, 1f + rnd.nextFloat() * 2.2f, (rnd.nextFloat() - 0.5f) * 2.2f, t))
+            sparks.add(Spark(Vector3(x, y, z), (rnd.nextFloat() - 0.5f) * 2.2f, 1f + rnd.nextFloat() * 2.2f, (rnd.nextFloat() - 0.5f) * 2.2f, t))
         }
     }
 
     private fun assignLights() {
         var i = 0
-        for (p in placed.values) {
-            for (l in p.lights) {
-                if (i >= 3) break
-                slotMatrix(p.slot, m4)
-                lights.pos[i].set(l.p[0], l.p[1], l.p[2]).mul(m4)
-                val c = Pal.hex(l.c)
-                lights.col[i][0] = srgbToLinear(c.r) * l.i
-                lights.col[i][1] = srgbToLinear(c.g) * l.i
-                lights.col[i][2] = srgbToLinear(c.b) * l.i
-                lights.col[i][3] = l.d
-                i++
+        val rv = rooms.getOrNull(selected)
+        if (rv != null) {
+            for (p in rv.slots.values) {
+                for (l in p.look.lights) {
+                    if (i >= 3) break
+                    placeModel(rv, p.slot, m4)
+                    lights.pos[i].set(l.p[0], l.p[1], l.p[2]).mul(m4)
+                    val c = Pal.hex(l.c)
+                    lights.col[i][0] = srgbToLinear(c.r) * l.i
+                    lights.col[i][1] = srgbToLinear(c.g) * l.i
+                    lights.col[i][2] = srgbToLinear(c.b) * l.i
+                    lights.col[i][3] = l.d
+                    i++
+                }
             }
         }
         while (i < 3) { lights.col[i][3] = 0f; lights.col[i][0] = 0f; lights.col[i][1] = 0f; lights.col[i][2] = 0f; i++ }
     }
 
-    /** Moves the camera close to a place (or back to the whole room when `slotId` is null). */
-    fun focus(slotId: String?) {
-        focusId = slotId
-        mode = Mode.HOME
-        if (slotId != null && room?.slots?.any { it.id == slotId } == true) mode = Mode.SLOT
-        goalAspect = -1f
+    // ---------- the public side ----------
+    /** Builds the garden and the four (empty, closed) rooms. Called once. */
+    fun setup(data: List<Room>, parts: List<Part>, w: World) {
+        if (ready || !g.ok) return
+        world = w
+        haze.set(Pal.hex(w.skyHorizon))
+        val sky = Pal.hex(w.lightSky); val gr = Pal.hex(w.lightGround); val sn = Pal.hex(w.lightSun)
+        lights.sky[0] = srgbToLinear(sky.r) * 0.9f; lights.sky[1] = srgbToLinear(sky.g) * 0.9f; lights.sky[2] = srgbToLinear(sky.b) * 0.9f
+        lights.ground[0] = srgbToLinear(gr.r) * 0.9f; lights.ground[1] = srgbToLinear(gr.g) * 0.9f; lights.ground[2] = srgbToLinear(gr.b) * 0.9f
+        lights.sunDir.set(11f, 19f, 13f).nor()
+        lights.sunCol[0] = srgbToLinear(sn.r); lights.sunCol[1] = srgbToLinear(sn.g); lights.sunCol[2] = srgbToLinear(sn.b)
+        buildWorld(parts)
+        for ((i, r) in data.withIndex()) { val rv = RV(i, r); rooms.add(rv); buildRoom(rv) }
+        ready = true
+        snapNext = true
+        fitAspect = -1f
+    }
+
+    /** A room's state: `owned` = place id -> look id; `locked` = not reached yet (grey, no markers). */
+    fun setRoom(i: Int, owned: Map<String, String>, locked: Boolean) {
+        val rv = rooms.getOrNull(i) ?: return
+        rv.owned = owned
+        rv.locked = locked
+        buildRoom(rv)
+    }
+
+    /** Puts a look on a place of a room, or the place's own (empty / base) state when `variantId` is null; `pop` = the little bounce of a purchase. */
+    fun setSlot(i: Int, slotId: String, variantId: String?, noMarker: Boolean = false, pop: Boolean = false) {
+        val rv = rooms.getOrNull(i) ?: return
+        val s = rv.data.slots.firstOrNull { it.id == slotId } ?: return
+        if (s.type == "walls") {
+            buildWalls(rv, variantId)
+            rv.markers.remove(s.id)?.let { m -> m.disc.forEach { it.dispose() }; m.gem.forEach { it.dispose() } }
+            if (variantId == null && !noMarker && !rv.locked) addMarker(rv, s)
+            if (pop) {
+                val mk = s.mk
+                sparkAt(rv.origin.x + (mk?.get(0) ?: 0f), 1.6f, rv.origin.z + (mk?.get(2) ?: -2.5f), s.id.hashCode().toLong())
+            }
+        } else buildSlot(rv, s, variantId, noMarker, pop)
+        assignLights()
+    }
+
+    /** Opens a room (tall walls, markers) or, with -1, shows the whole palace again. */
+    fun select(i: Int) {
+        selected = if (i in rooms.indices) i else -1
+        assignLights()
+    }
+
+    /** Moves the camera: to the whole palace (room -1), to a room, or close to one of its places. */
+    fun focus(i: Int, slotId: String?, instant: Boolean = false) {
+        viewRoom = i
+        focusSlot = slotId
+        snapNext = instant
+        target = if (fitAspect > 0f && ready) goalFor(i, slotId) else null
+        if (target == null) fitAspect = -1f   // computed at the next frame, when the shape of the view is known
+    }
+
+    /** Design-column position of a world point (valid after a draw); false when it is behind the camera. */
+    fun project(v: Vector3, rx: Float, ry: Float, rw: Float, rh: Float, out: FloatArray): Boolean {
+        v2.set(v).prj(cam.combined)
+        out[0] = rx + (v2.x + 1f) / 2f * rw
+        out[1] = ry + (1f - v2.y) / 2f * rh
+        return v2.z in -1f..1f
+    }
+
+    /** Where the label of a room belongs (design column), or false when it is off the view. */
+    fun labelPos(i: Int, rx: Float, ry: Float, rw: Float, rh: Float, out: FloatArray): Boolean {
+        val rv = rooms.getOrNull(i) ?: return false
+        if (!ready) return false
+        v1.set(rv.origin.x, 2.2f, rv.origin.z)
+        return project(v1, rx, ry, rw, rh, out)
     }
 
     // ---------- the camera ----------
-    // The cut-away room seen from outside: a 7 x 7 base slab and walls 3.4 high at the back and on the left.
-    private val hull = arrayOf(
-        floatArrayOf(-3.5f, -0.8f, -3.5f), floatArrayOf(3.5f, -0.8f, -3.5f), floatArrayOf(-3.5f, -0.8f, 3.5f), floatArrayOf(3.5f, -0.8f, 3.5f),
-        floatArrayOf(-3.5f, 3.4f, -3.5f), floatArrayOf(3.5f, 3.4f, -3.5f), floatArrayOf(-3.5f, 3.4f, 3.5f)
-    )
+    private fun hullPoints(i: Int, c: FloatArray): List<FloatArray> {
+        val w = world!!
+        if (i < 0) {
+            val h = w.terraceHalf + 0.3f
+            c[0] = 0f; c[1] = 0.6f; c[2] = 0f
+            return listOf(
+                floatArrayOf(-h, -0.8f, -h), floatArrayOf(h, -0.8f, -h), floatArrayOf(-h, -0.8f, h), floatArrayOf(h, -0.8f, h),
+                floatArrayOf(-h, 3.0f, -h), floatArrayOf(h, 3.0f, -h), floatArrayOf(-h, 3.0f, h), floatArrayOf(h, 3.0f, h)
+            )
+        }
+        val o = rooms[i].data.origin
+        c[0] = o[0]; c[1] = 1.15f; c[2] = o[1]
+        return listOf(
+            floatArrayOf(-3.5f, -0.8f, -3.5f), floatArrayOf(3.5f, -0.8f, -3.5f), floatArrayOf(-3.5f, -0.8f, 3.5f), floatArrayOf(3.5f, -0.8f, 3.5f),
+            floatArrayOf(-3.5f, 3.4f, -3.5f), floatArrayOf(3.5f, 3.4f, -3.5f), floatArrayOf(-3.5f, 3.4f, 3.5f)
+        ).map { floatArrayOf(it[0] + o[0], it[1], it[2] + o[1]) }
+    }
 
-    /**
-     * Camera distance and look target that put the whole room inside the view, whatever its shape (phone, tablet, desktop).
-     * Leaves a little more room at the top for the room's name label. Sets `home` (the look target) as a side effect.
-     */
-    private fun fit(): Float {
+    /** The camera distance and look target that put a whole hull inside the view, whatever its shape (phone, tablet, desktop). */
+    private fun fit(i: Int, elv: Float): Goal {
+        val c = FloatArray(3)
+        val hull = hullPoints(i, c)
         val tv = tan(16f * PI.toFloat() / 180f)
         val th = tv * aspect
-        val xb = 0.96f; val yt = 0.80f; val yb = -0.95f
-        val ca = cos(el)
-        val f = floatArrayOf(-(ca * sin(az)), -sin(el), -(ca * cos(az)))
+        val xb = 0.94f; val yt = 0.78f; val yb = -0.93f
+        val ca = cos(elv)
+        val f = floatArrayOf(-(ca * sin(az)), -sin(elv), -(ca * cos(az)))
         var rx = -f[2]; var rz = f[0]
         val rl = hypot(rx, rz); rx /= rl; rz /= rl
         val r = floatArrayOf(rx, 0f, rz)
         val u = floatArrayOf(r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0])
-        val l0 = floatArrayOf(0f, 1.15f, 0f)
         fun dot(a: FloatArray, b: FloatArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-        val pts = hull.map { p -> val q = floatArrayOf(p[0] - l0[0], p[1] - l0[1], p[2] - l0[2]); floatArrayOf(dot(q, r), dot(q, u), dot(q, f)) }
+        val pts = hull.map { p -> val q = floatArrayOf(p[0] - c[0], p[1] - c[1], p[2] - c[2]); floatArrayOf(dot(q, r), dot(q, u), dot(q, f)) }
         fun box(d: Float, ox: Float, oy: Float): FloatArray {
             var x0 = 9f; var x1 = -9f; var y0 = 9f; var y1 = -9f
             for (p in pts) {
@@ -399,8 +530,8 @@ class Palace3D : Disposable {
         }
         var d = 12f; var ox = 0f; var oy = 0f
         for (it in 0 until 5) {
-            var lo = 5f; var hi = 40f
-            for (k in 0 until 28) {
+            var lo = 5f; var hi = 120f
+            for (k in 0 until 30) {
                 d = (lo + hi) / 2f
                 val b = box(d, ox, oy)
                 if (b[0] >= -xb && b[1] <= xb && b[2] >= yb && b[3] <= yt) hi = d else lo = d
@@ -410,21 +541,35 @@ class Palace3D : Disposable {
             ox -= (0f - (b[0] + b[1]) / 2f) * d * th
             oy -= ((yt + yb) / 2f - (b[2] + b[3]) / 2f) * d * tv
         }
-        home.set(l0[0] + r[0] * ox + u[0] * oy, l0[1] + r[1] * ox + u[1] * oy, l0[2] + r[2] * ox + u[2] * oy)
-        return d
+        if (i < 0) d *= 1.04f   // a border of garden around the palace
+        return Goal(c[0] + r[0] * ox + u[0] * oy, c[1] + r[1] * ox + u[1] * oy, c[2] + r[2] * ox + u[2] * oy, d, elv)
     }
 
-    private fun computeGoal() {
-        goalAspect = aspect
-        val fd = fit()
-        val s = focusId?.let { id -> room?.slots?.firstOrNull { it.id == id } }
-        if (mode == Mode.SLOT && s != null) {
-            goalLook.set(s.x.toFloat() * 0.8f, (s.y ?: 0.0).toFloat() + 0.9f, s.z.toFloat() * 0.8f)
-            goalDist = max(7.2f, fd * 0.66f)
-        } else {
-            goalLook.set(home)
-            goalDist = fd
+    private fun goalFor(i: Int, slotId: String?): Goal {
+        val f = fit(i, if (i < 0) OVER_EL else ROOM_EL)
+        val rv = rooms.getOrNull(i)
+        val s = if (rv != null && slotId != null) rv.data.slots.firstOrNull { it.id == slotId } else null
+        if (rv == null || s == null) return f
+        val o = rv.data.origin
+        val wallView = s.type == "walls" && s.mk != null
+        val ax = if (wallView) 0f else s.x.toFloat()
+        val az0 = if (wallView) 0f else s.z.toFloat()
+        return Goal(o[0] + ax * 0.8f, (s.y ?: 0.0).toFloat() + 0.9f, o[1] + az0 * 0.8f, max(7.2f, f.dist * 0.66f), ROOM_EL)
+    }
+
+    private fun stepCamera(dt: Float) {
+        val tg = target ?: return
+        if (snapNext) {
+            look.set(tg.x, tg.y, tg.z); dist = tg.dist; el = tg.el
+            snapNext = false
+            return
         }
+        val k = 1f - 0.86f.pow(dt * 33f)
+        look.x += (tg.x - look.x) * k
+        look.y += (tg.y - look.y) * k
+        look.z += (tg.z - look.z) * k
+        dist += (tg.dist - dist) * k
+        el += (tg.el - el) * k
     }
 
     private fun placeCamera(w: Float, h: Float) {
@@ -433,57 +578,67 @@ class Palace3D : Disposable {
         cam.position.set(look.x + dist * cos(el) * sin(az), look.y + dist * sin(el), look.z + dist * cos(el) * cos(az))
         cam.up.set(0f, 1f, 0f)
         cam.lookAt(look)
-        cam.near = max(0.5f, dist - 7f)
-        cam.far = dist + 14f
+        cam.near = max(0.4f, 0.4f * (dist - 8f))
+        cam.far = dist + 90f
         cam.update()
     }
 
-    // ---------- frame ----------
-    /** Which place is under a point of the design column (a marker or a piece of furniture), or null. */
-    private fun pickAt(x: Float, y: Float, rx: Float, ry: Float, rw: Float, rh: Float): String? {
+    // ---------- touching ----------
+    private fun pickAt(x: Float, y: Float, rx: Float, ry: Float, rw: Float, rh: Float): PalaceHit? {
         val nx = (x - rx) / rw * 2f - 1f
         val ny = 1f - (y - ry) / rh * 2f
         v1.set(nx, ny, -1f).prj(cam.invProjectionView)
         v2.set(nx, ny, 1f).prj(cam.invProjectionView)
         ray.origin.set(v1)
         ray.direction.set(v2).sub(v1).nor()
-        var best: String? = null
+        var best: PalaceHit? = null
         var bestD = Float.MAX_VALUE
-        for ((id, p) in placed) {
-            slotMatrix(p.slot, m4)
-            for (b in p.boxes) {
-                tmpBox.set(b)
-                tmpBox.mul(m4)
-                if (Intersector.intersectRayBounds(ray, tmpBox, hit)) {
-                    val d = ray.origin.dst2(hit)
-                    if (d < bestD) { bestD = d; best = id }
-                }
+        fun consider(b: BoundingBox, hit: PalaceHit) {
+            if (Intersector.intersectRayBounds(ray, b, hitV)) {
+                val d = ray.origin.dst2(hitV)
+                if (d < bestD) { bestD = d; best = hit }
             }
         }
-        for ((id, m) in markers) {
-            if (Intersector.intersectRayBounds(ray, m.box, hit)) {
-                val d = ray.origin.dst2(hit)
-                if (d < bestD) { bestD = d; best = id }
+        for (rv in rooms) {
+            val o = rv.origin
+            val open = rv.i == selected && !rv.locked
+            if (open) {
+                consider(tmpBox.set(Vector3(o.x - 3.5f, -0.8f, o.z - 3.5f), Vector3(o.x + 3.5f, 0.05f, o.z + 3.5f)), PalaceHit(rv.i, null))
+                if (rv.data.outdoor) {
+                    val hh = (rv.data.wallH ?: 1.25).toFloat()
+                    consider(tmpBox.set(Vector3(o.x - 3.5f, -0.8f, o.z - 3.5f), Vector3(o.x + 3.5f, hh, o.z - 2.8f)), PalaceHit(rv.i, rv.wallsSlot.id))
+                    consider(tmpBox.set(Vector3(o.x - 3.5f, -0.8f, o.z - 3.5f), Vector3(o.x - 2.8f, hh, o.z + 3.5f)), PalaceHit(rv.i, rv.wallsSlot.id))
+                } else {
+                    consider(tmpBox.set(Vector3(o.x - 3.5f, -0.8f, o.z - 3.5f), Vector3(o.x + 3.5f, 3.4f, o.z - 2.8f)), PalaceHit(rv.i, rv.wallsSlot.id))
+                    consider(tmpBox.set(Vector3(o.x - 3.5f, -0.8f, o.z - 3.5f), Vector3(o.x - 2.8f, 3.4f, o.z + 3.5f)), PalaceHit(rv.i, rv.wallsSlot.id))
+                }
+                for (p in rv.slots.values) for (b in p.b.boxes) {
+                    tmpBox.set(b)
+                    tmpBox.mul(p.model)
+                    consider(tmpBox, PalaceHit(rv.i, p.slot.id))
+                }
+                for ((id, m) in rv.markers) {
+                    tmpBox.set(m.box)
+                    tmpBox.mul(rv.model)
+                    consider(tmpBox, PalaceHit(rv.i, id))
+                }
+            } else {
+                consider(tmpBox.set(Vector3(o.x - 3.5f, -0.8f, o.z - 3.5f), Vector3(o.x + 3.5f, 0.9f, o.z + 3.5f)), PalaceHit(rv.i, null))
             }
         }
         return best
     }
 
-    /** Design-column position of a world point (valid after a draw). */
-    fun project(v: Vector3, rx: Float, ry: Float, rw: Float, rh: Float, out: FloatArray) {
-        v2.set(v).prj(cam.combined)
-        out[0] = rx + (v2.x + 1f) / 2f * rw
-        out[1] = ry + (1f - v2.y) / 2f * rh
-    }
-
     private fun input(ui: Ui, x: Float, y: Float, w: Float, h: Float, active: Boolean) {
         val p = ui.ptr
         tapped = false
-        tapSlot = null
+        tapHit = null
         if (!active) { dragging = false; pinchD = 0f; return }
+        val lo = if (selected < 0) 26f else 6.5f
+        val hi = if (selected < 0) 80f else 18f
         if (p.down && p.down2) {
             val d = hypot(p.x - p.x2, p.y - p.y2)
-            if (pinchD > 0f && d > 1f) { dist = (dist * pinchD / d).coerceIn(6.5f, 18f); mode = Mode.NONE }
+            if (pinchD > 0f && d > 1f) { dist = (dist * pinchD / d).coerceIn(lo, hi); target = null }
             pinchD = d
             dragging = false
             return
@@ -493,51 +648,52 @@ class Palace3D : Disposable {
         if (!p.down) dragging = false
         if (dragging && p.travel > 8f) {
             az = (az - p.dx * 0.0033f).coerceIn(0.12f, 1.3f)
-            el = (el + p.dy * 0.0022f).coerceIn(0.3f, 1.0f)
+            el = (el + p.dy * 0.0022f).coerceIn(0.3f, 1.25f)
+            target = null
         }
-        if (p.wheel != 0f && ui.inside(p.x, p.y, x, y, w, h)) { dist = (dist * (1f + p.wheel * 0.1f)).coerceIn(6.5f, 18f); mode = Mode.NONE }
+        if (p.wheel != 0f && ui.inside(p.x, p.y, x, y, w, h)) { dist = (dist * (1f + p.wheel * 0.1f)).coerceIn(lo, hi); target = null }
         if (p.tap && p.travel < 14f && ui.inside(p.tapX, p.tapY, x, y, w, h)) {
             tapped = true
             placeCamera(w, h)
-            tapSlot = pickAt(p.tapX, p.tapY, x, y, w, h)
+            tapHit = pickAt(p.tapX, p.tapY, x, y, w, h)
         }
     }
 
+    // ---------- the frame ----------
     /** Updates and draws the view in the given rectangle of the design column. `active` = may react to fingers. */
     fun draw(ui: Ui, dt: Float, x: Float, y: Float, w: Float, h: Float, active: Boolean) {
         t += dt
         aspect = w / h
-        if (mode != Mode.NONE && abs(goalAspect - aspect) > 0.002f) computeGoal()
-        if (mode != Mode.NONE) {
-            if (snap) { look.set(goalLook); dist = goalDist; snap = false }
-            else {
-                val k = 1f - Math.pow(0.86, (dt * 33f).toDouble()).toFloat()
-                look.lerp(goalLook, k)
-                dist += (goalDist - dist) * k
-            }
+        tapped = false
+        tapHit = null
+        if (!ready || !g.ok) return
+        if (abs(fitAspect - aspect) > 0.002f) {
+            val first = fitAspect < 0f
+            fitAspect = aspect
+            if (target != null || first) target = goalFor(viewRoom, focusSlot)
         }
+        stepCamera(dt)
         input(ui, x, y, w, h, active && ui.enabled)
-        // pop animation and sparks
-        for (p in placed.values) {
+        // the bounce of a new purchase, and the sparks
+        for (rv in rooms) for (p in rv.slots.values) {
             if (p.popAt >= 0f) {
                 val u = ((t - p.popAt) / 0.52f).coerceIn(0f, 1f)
                 val c = 1.70158f; val q = u - 1f
                 val sc = max(0.01f, 1f + (c + 1f) * q * q * q + c * q * q)
-                slotMatrix(p.slot, p.model, sc)
-                if (u >= 1f) { p.popAt = -1f; slotMatrix(p.slot, p.model) }
+                placeModel(rv, p.slot, p.model, sc)
+                if (u >= 1f) { p.popAt = -1f; placeModel(rv, p.slot, p.model) }
             }
         }
-        val it = sparks.iterator()
-        while (it.hasNext()) {
-            val s = it.next()
+        val iter = sparks.iterator()
+        while (iter.hasNext()) {
+            val s = iter.next()
             val age = t - s.t0
-            if (age > 1.1f) { it.remove(); continue }
+            if (age > 1.1f) { iter.remove(); continue }
             val u = age / 1.1f
             s.pos.x += s.vx * 0.53f * dt
             s.pos.y += (s.vy - u * 3f) * 0.53f * dt
             s.pos.z += s.vz * 0.53f * dt
         }
-        if (!g.ok) return
         placeCamera(w, h)
         ui.scene3d(x, y, w, h) { render() }
         // sparks are drawn flat on top of the scene
@@ -553,28 +709,53 @@ class Palace3D : Disposable {
     }
 
     private fun render() {
-        val fogFar = 2000f
-        g.begin(cam, lights, fogFar, fogFar + 1f, none)
-        g.draw(shell, ident)
-        g.draw(floorTop, ident, 0f, floorTex)
-        for (p in placed.values) g.draw(p.opaque, p.model)
-        for ((id, m) in markers) {
-            slotMatrix(m.slot, m4)
-            g.draw(m.disc, m4)
-            val bob = 0.95f + sin(t / 0.42f + id.length) * 0.1f
-            m4.translate(0f, bob, 0f).rotate(Vector3.Y, t / 0.7f * 180f / PI.toFloat())
-            g.draw(m.gem, m4)
+        g.begin(cam, lights, dist + 4f, dist + 44f, haze)
+        g.draw(lawn, ident, 0f, lawnTex)
+        g.draw(terraceSlab, ident)
+        g.draw(terraceTop, ident, 0f, terraceTex)
+        garden?.let { g.draw(it.opaque, ident) }
+        for (rv in rooms) {
+            val open = rv.i == selected
+            val gray = if (rv.locked) 1f else 0f
+            g.draw(rv.shell, rv.model, gray)
+            g.draw(rv.floor, rv.model, gray, rv.floorTex)
+            for ((k, b) in rv.walls) if (k == "fixed" || (k == "tall") == open) g.draw(b.opaque, rv.model, gray)
+            for (p in rv.slots.values) if (open || !p.slot.tall) g.draw(p.b.opaque, p.model, gray)
+            if (open && !rv.locked) for ((id, m) in rv.markers) {
+                if (m.disc.isNotEmpty()) g.draw(m.disc, rv.model)
+                val bob = sin(t / 0.42f + id.length) * 0.1f
+                m5.set(rv.model).translate(m.gx, m.gy + bob, m.gz).rotate(Vector3.Y, t / 0.7f * 180f / PI.toFloat())
+                g.draw(m.gem, m5)
+            }
         }
         g.beginAlpha()
-        for (p in placed.values) g.draw(p.alpha, p.model)
+        g.draw(treeShadows, ident)
+        garden?.let { g.draw(it.alpha, ident) }
+        for (rv in rooms) {
+            val open = rv.i == selected
+            val gray = if (rv.locked) 1f else 0f
+            for (p in rv.slots.values) if (open || !p.slot.tall) g.draw(p.b.alpha, p.model, gray)
+        }
         g.endAlpha()
     }
 
     override fun dispose() {
-        clearSlots()
-        shell.forEach { it.dispose() }
-        floorTop.forEach { it.dispose() }
-        floorTex?.dispose()
+        for (rv in rooms) clearRoom(rv)
+        rooms.clear()
+        lawn.forEach { it.dispose() }
+        terraceSlab.forEach { it.dispose() }
+        terraceTop.forEach { it.dispose() }
+        treeShadows.forEach { it.dispose() }
+        garden?.let { free(it) }
+        garden = null
+        lawnTex?.dispose()
+        for (tx in floorTexCache.values) tx.dispose()
+        floorTexCache.clear()
         g.dispose()
+    }
+
+    companion object {
+        private const val OVER_EL = 0.78f
+        private const val ROOM_EL = 0.6f
     }
 }

@@ -176,10 +176,10 @@ class MeshBuf {
         }
     }
 
-    /** Sphere, or its upper half (a dome) when `cut`. */
-    fun sphere(r: Float, cut: Boolean, m: Matrix4) {
-        val ws = if (r < 0.08f) 8 else if (r < 0.25f) 12 else 20
-        val hs = if (r < 0.08f) 6 else if (r < 0.25f) 8 else 14
+    /** Sphere, or its upper half (a dome) when `cut`. `seg` = segments round the equator (0: chosen from the size). */
+    fun sphere(r: Float, cut: Boolean, m: Matrix4, seg: Int = 0) {
+        val ws = if (seg > 0) maxOf(5, seg) else if (r < 0.08f) 8 else if (r < 0.25f) 12 else 20
+        val hs = if (seg > 0) maxOf(4, Math.round(seg * 0.7f)) else if (r < 0.08f) 6 else if (r < 0.25f) 8 else 14
         reserve((ws + 1) * (hs + 1), ws * hs * 2)
         val thetaLen = if (cut) PI.toFloat() / 2f else PI.toFloat()
         val ids = Array(hs + 1) { IntArray(ws + 1) }
@@ -230,15 +230,15 @@ class MeshBuf {
         for (i in 0 until n) tri(centre, ring[i], ring[(i + 1) % n])
     }
 
-    /** One upward-facing rectangle centred on the origin at height `y`; its texture coordinates run from 0 to `uv`. */
-    fun quadUp(hx: Float, hz: Float, y: Float, uv: Float) {
+    /** One upward-facing rectangle centred on the origin at height `y`; its texture coordinates run from 0 to `uv` (along x) and `uvV` (along z). */
+    fun quadUp(hx: Float, hz: Float, y: Float, uv: Float, uvV: Float = uv) {
         reserve(4, 2)
         val ids = IntArray(4)
         val xs = floatArrayOf(-hx, hx, hx, -hx)
         val zs = floatArrayOf(-hz, -hz, hz, hz)
         for (k in 0 until 4) {
             tp.set(xs[k], y, zs[k])
-            ids[k] = vert(tp, 0f, 1f, 0f, if (k == 1 || k == 2) uv else 0f, if (k >= 2) uv else 0f)
+            ids[k] = vert(tp, 0f, 1f, 0f, if (k == 1 || k == 2) uv else 0f, if (k >= 2) uvV else 0f)
         }
         tri(ids[0], ids[1], ids[2]); tri(ids[0], ids[2], ids[3])
     }
@@ -428,10 +428,12 @@ void main() {
   vec3 tex = texture2D(u_tex, v_uv).rgb;
   vec3 alb = v_col.rgb * pow(tex, vec3(2.2));
   vec3 emi = v_col.rgb * v_mat.y;
-  float lum = dot(alb, vec3(0.299, 0.587, 0.114));
-  float lume = dot(emi, vec3(0.299, 0.587, 0.114));
-  alb = mix(alb, vec3(lum), u_gray) * (1.0 - 0.12 * u_gray);
-  emi = mix(emi, vec3(lume), u_gray);
+  if (u_gray > 0.0) {
+    float ls = dot(pow(alb, vec3(1.0 / 2.2)), vec3(0.3, 0.59, 0.11));
+    float gs = 0.149 + 0.66 * ls;
+    alb = mix(alb, vec3(pow(gs, 2.2)), u_gray);
+    emi = mix(emi, vec3(0.0), u_gray);
+  }
   vec3 v = normalize(u_eye - v_pos);
   vec3 diff = mix(u_ground, u_sky, 0.5 * n.y + 0.5);
   vec3 spec = vec3(0.0);

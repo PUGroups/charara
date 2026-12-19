@@ -31,9 +31,14 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         fun unlockTo(i: Int) { for (k in 0 until i) app.store.record(d.levels[k].id, 3) }
         fun demo(stage: Int) { (app.screen as? PlayScreen)?.demo(stage) }
         fun hubDemo(stage: Int) { (app.screen as? HubScreen)?.demo(stage) }
+        fun mapDemo(stage: Int) { (app.screen as? MapScreen)?.demo(stage) }
         step("welcome", 60) { }
         step("hub_empty", 60) { app.closeModal() }
-        step("map", 8) { unlockTo(10); app.goMap() }
+        step("map", 40) { unlockTo(11); app.goMap() }
+        step("map_top", 30) { mapDemo(1) }
+        step("map_ch3", 30) { mapDemo(2) }
+        step("map_ch2", 30) { mapDemo(3) }
+        step("map_bottom", 30) { mapDemo(4) }
         step("match", 20) { val i = firstOf(LevelType.MATCH3); unlockTo(i); app.startLevel(i) }
         step("match_move", 9) { demo(0) }
         step("match_after", 80) { }
@@ -54,12 +59,19 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("attic_open", 100) { demo(7) }
         step("hidden", 40) { val i = firstOf(LevelType.HIDDEN); unlockTo(i); app.startLevel(i) }
         step("pause", 10) { app.pauseMenu(firstOf(LevelType.HIDDEN)) }
-        step("hub", 60) { app.goHub() }
-        step("hub_buy", 45) { hubDemo(1) }
-        step("hub_decor", 45) { hubDemo(2) }
-        step("hub_look", 30) { hubDemo(3) }
-        step("hub_room", 60) { hubDemo(4) }
-        step("hub_locked", 20) { hubDemo(5) }
+        step("hub", 70) { app.goHub() }
+        step("hub_room", 80) { hubDemo(1) }
+        step("hub_buy", 60) { hubDemo(2) }
+        step("hub_decor", 60) { hubDemo(3) }
+        step("hub_look", 40) { hubDemo(4) }
+        step("hub_walls", 70) { hubDemo(5) }
+        step("hub_room2", 80) { hubDemo(6) }
+        step("hub_over", 80) { hubDemo(7) }
+        step("hub_locked", 25) { hubDemo(8) }
+        step("hub_court", 80) { hubDemo(9) }
+        step("hub_bedroom", 80) { hubDemo(10) }
+        step("hub_window", 60) { hubDemo(11) }
+        step("hub_all", 80) { hubDemo(12) }
     }
 
     private fun step(name: String, wait: Int, act: () -> Unit) { steps.add(Step(name, wait, act)) }

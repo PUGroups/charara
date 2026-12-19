@@ -8,37 +8,65 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * The palace: the 3D view, a tab for each room, the places of the room as buttons, and the panel where a look is chosen
- * and paid for with stars. The rules (what is owned, what it costs) live in `Store`; this only shows them. Kotlin twin of hub.js.
+ * The palace: a garden with four rooms. The overview shows all of them (the ones not reached yet are grey and say so when touched);
+ * touching an open room walks the camera in and lifts its walls, a row of buttons lists its places, and a panel lets you choose a look
+ * and pay for it with stars. The rules (what is owned, what it costs) live in `Store`; this only shows them. Kotlin twin of hub.js.
  */
 class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
     private var palace: Palace3D? = null
-    private var room = 0
+    /** -1 = the whole palace in view, otherwise the open room. */
+    private var room = -1
     private var sel: String? = null
     private var pick: String? = null
     private var sheet = 0f
     private var bumpT = 0f
     private val swatches = HashMap<String, List<String>>()
+    private val xy = FloatArray(2)
 
     private val store get() = app.store
     private val rooms get() = app.data.rooms
 
     private fun roomOpen(i: Int) = app.campaign.roomOpen(store, i)
-    private fun unlockHint(i: Int) = "تُفتح بإنهاء المرحلة " + app.campaign.chapterStart(i)
-    private fun lockedToast(i: Int) = "ما زالت «" + rooms[i].name + "» مقفلة. أمامك مراحل لتفتحها: أنهِ المرحلة " + app.campaign.chapterStart(i) + "."
-    private fun slotOf(id: String?): Slot? = rooms[room].slots.firstOrNull { it.id == id }
+    private fun unlockHint(i: Int) = "تُفتح بإنهاء المرحلة " + (app.campaign.chapterStart(i) + 1)
+    private fun lockedToast(i: Int) = "ما زالت «" + rooms[i].name + "» مقفلة. أمامك مراحل لتفتحها: أنهِ المرحلة " + (app.campaign.chapterStart(i)) + "."
+    private fun slotOf(id: String?): Slot? = if (room < 0) null else rooms[room].slots.firstOrNull { it.id == id }
     private fun ownedMap(r: Room): Map<String, String> {
         val m = HashMap<String, String>()
         for (s in r.slots) store.own[s.id]?.let { if (it.isNotEmpty()) m[s.id] = it }
         return m
     }
 
+    private class Totals(val owned: Int, val total: Int, val open: Int)
+
+    private fun totals(): Totals {
+        var o = 0; var t = 0; var n = 0
+        for ((i, r) in rooms.withIndex()) {
+            val p = store.roomProgress(r)
+            o += p.first; t += p.second
+            if (roomOpen(i)) n++
+        }
+        return Totals(o, t, n)
+    }
+
     // ---------- life ----------
     override fun show() {
-        palace = Palace3D()
-        var i = store.room.coerceIn(0, rooms.size - 1)
-        if (!roomOpen(i)) i = 0
-        showRoom(i)
+        val pal = Palace3D()
+        palace = pal
+        room = -1
+        if (pal.ok) {
+            pal.setup(rooms, app.data.garden, app.data.world)
+            syncRooms()
+            pal.select(-1)
+            pal.focus(-1, null, true)
+        }
+        val open = BooleanArray(rooms.size) { roomOpen(it) }
+        val prev = lastOpen
+        if (prev != null && prev.size == open.size) {
+            var fresh = -1
+            for (i in open.indices) if (open[i] && !prev[i]) fresh = i
+            if (fresh >= 0) { app.sfx.win(); app.toast("فُتحت «" + rooms[fresh].name + "»! ادخلها وجهّزها.", 3.6f) }
+        }
+        lastOpen = open
         if (bump) bumpT = 1f
         if (!welcomed && store.lv.isEmpty()) { welcomed = true; app.openModal(WelcomeModal()) }
     }
@@ -49,34 +77,69 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
     }
 
     override fun back(): Boolean {
-        if (sel != null) { closeDecor(); return true }
+        if (sel != null) { closeDecor(false); return true }
+        if (room >= 0) { toOverview(); return true }
         return false
     }
 
-    private fun showRoom(i: Int) {
-        if (sel != null) closeDecor()
+    /** Tells the 3D scene which rooms are open (coloured) and which are still locked (grey), and what is owned. */
+    private fun syncRooms() {
+        val pal = palace ?: return
+        if (!pal.ok) return
+        for ((i, r) in rooms.withIndex()) pal.setRoom(i, ownedMap(r), !roomOpen(i))
+    }
+
+    // ---------- moving between the overview and the rooms ----------
+    private fun enterRoom(i: Int) {
+        if (sel != null) closeDecor(true)
         room = i
         store.room = i
-        palace?.showRoom(rooms[i], ownedMap(rooms[i]))
+        palace?.select(i)
+        palace?.focus(i, null)
+    }
+
+    private fun toOverview() {
+        if (sel != null) closeDecor(true)
+        room = -1
+        palace?.select(-1)
+        palace?.focus(-1, null)
+    }
+
+    /** A room was chosen (tab, label or a touch in the garden): open rooms are entered, the others say that levels are still ahead. */
+    private fun chooseRoom(i: Int) {
+        if (!roomOpen(i)) { app.toast(lockedToast(i), 3.2f); app.sfx.miss(); return }
+        if (i == room) return
+        app.sfx.tick()
+        enterRoom(i)
+    }
+
+    /** A tap in the garden: choose a room, or open the place under the finger. */
+    private fun tapAt(hit: PalaceHit?) {
+        if (room < 0) { if (hit != null) chooseRoom(hit.room); return }
+        if (hit == null) { if (sel != null) closeDecor(false) else { app.sfx.tick(); toOverview() }; return }
+        if (hit.room != room) { if (sel != null) closeDecor(true); chooseRoom(hit.room); return }
+        val id = hit.slot
+        if (id != null) { app.sfx.tick(); openDecor(id) } else if (sel != null) closeDecor(false)
     }
 
     // ---------- the panel of one place ----------
-    private fun revert(id: String) { palace?.setSlot(id, store.own[id], false, false) }
+    private fun revert(id: String) { palace?.setSlot(room, id, store.own[id]?.takeIf { it.isNotEmpty() }, false, false) }
 
     private fun openDecor(id: String) {
+        if (room < 0 || !roomOpen(room)) return
         val old = sel
         if (old != null && old != id) revert(old)
         val sl = slotOf(id) ?: return
         sel = id
         val p = store.own[id]?.takeIf { it.isNotEmpty() } ?: sl.variants[0].id
         pick = p
-        palace?.setSlot(id, p, true, false)
-        palace?.focus(id)
+        palace?.setSlot(room, id, p, true, false)
+        palace?.focus(room, id)
     }
 
-    private fun closeDecor() {
+    private fun closeDecor(leaving: Boolean) {
         val old = sel
-        if (old != null) { revert(old); palace?.focus(null) }
+        if (old != null) { revert(old); if (!leaving) palace?.focus(room, null) }
         sel = null
         pick = null
     }
@@ -94,7 +157,7 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
             return
         }
         app.save()
-        palace?.setSlot(id, look, true, first)
+        palace?.setSlot(room, id, look, true, first)
         app.sfx.chime()
         bumpT = 1f
         val p = store.roomProgress(rooms[room])
@@ -116,10 +179,10 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
     // ---------- the frame ----------
     override fun draw(ui: Ui, dt: Float) {
         val pal = palace
-        val r = rooms[room]
-        val slots = r.slots
-        val cols = if (slots.size <= 6) 3 else 4
-        val nRows = (slots.size + cols - 1) / cols
+        val over = room < 0
+        val slots = if (over) emptyList() else rooms[room].slots
+        val cols = if (slots.isNotEmpty() && slots.size <= 6) 3 else 4
+        val nRows = if (slots.isEmpty()) 2 else (slots.size + cols - 1) / cols
         val slotsH = nRows * SLOT_H + (nRows - 1) * 10f
         val barY = ui.h - BAR_H
         val slotsY = barY - 12f - slotsH
@@ -132,22 +195,22 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
         val regionB = min(tabsY - 4f, sheetY)
         if (bumpT > 0f) bumpT = maxOf(0f, bumpT - dt * 2.2f)
 
-        // the stage
-        val top = if (r.outdoor) Pal.hex("#6aa7c8") else Pal.hex("#2a1c12")
-        val bot = if (r.outdoor) Pal.hex("#1d3447") else Pal.hex("#170f09")
-        ui.gradV(-ui.ox, HEAD, ui.w, regionB - HEAD, top, bot)
-        ui.glow(Ui.DW / 2f, HEAD + (regionB - HEAD) * 0.4f, 470f, if (r.outdoor) Pal.hex("#8fc2de") else Pal.hex("#4a3321"), 0.85f)
+        // the stage: the garden, in the haze of the horizon
+        ui.rect(-ui.ox, HEAD, ui.w, regionB - HEAD, Pal.hex("#e3f0f3"))
         if (pal != null && pal.ok) {
-            pal.draw(ui, dt, -ui.ox, HEAD, ui.w, regionB - HEAD, true)
-            if (pal.tapped) {
-                val id = pal.tapSlot
-                if (id != null) { app.sfx.tick(); openDecor(id) } else if (sel != null) closeDecor()
-            }
+            val sx = -ui.ox
+            val sh = regionB - HEAD
+            pal.draw(ui, dt, sx, HEAD, ui.w, sh, true)
+            var consumed = false
+            if (over) consumed = roomLabels(ui, pal, sx, HEAD, ui.w, sh)
+            else if (ui.iconButton("house", 14f, HEAD + 14f)) { app.sfx.tick(); toOverview(); consumed = true }
+            if (pal.tapped && !consumed) tapAt(pal.tapHit)
         } else {
+            ui.rect(-ui.ox, HEAD, ui.w, regionB - HEAD, Pal.hex("#2a1c12"))
             ui.paragraph("تعذّر عرض القصر ثلاثي الأبعاد على هذا الجهاز. ما زال بإمكانك تجهيزه من الأزرار أدناه.", Ui.DW / 2f, HEAD + (regionB - HEAD) / 2f,
                 560f, 26f, Pal.MUTED, Al.C, Fonts.MED)
         }
-        titleChip(ui, r, HEAD + 14f)
+        titleChip(ui, HEAD + 14f)
 
         // the lower panel
         ui.rect(-ui.ox, regionB, ui.w, ui.h - regionB, Pal.PANEL)
@@ -155,11 +218,50 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
         val wasEnabled = ui.enabled
         ui.enabled = wasEnabled && sheet < 0.05f
         tabs(ui, tabsY)
-        slotButtons(ui, slots, cols, slotsY)
+        if (over) progressCard(ui, slotsY, slotsH) else slotButtons(ui, slots, cols, slotsY)
         bar(ui, barY)
         ui.enabled = wasEnabled
         if (sheet > 0f) decorSheet(ui, sheetY)
         header(ui)
+    }
+
+    /** The name chips that float over the rooms in the overview. Returns true when one of them was touched. */
+    private fun roomLabels(ui: Ui, pal: Palace3D, rx: Float, ry: Float, rw: Float, rh: Float): Boolean {
+        var touched = false
+        for ((i, r) in rooms.withIndex()) {
+            if (!pal.labelPos(i, rx, ry, rw, rh, xy)) continue
+            val open = roomOpen(i)
+            val p = store.roomProgress(r)
+            val full = open && p.first == p.second
+            val sub = if (open) p.first.toString() + "/" + p.second else "مقفلة"
+            val w = maxOf(ui.textW(r.name, 28f), ui.textW(sub, 21f, Fonts.MED) + (if (open) 0f else 30f)) + 44f
+            val h = 74f
+            val x = xy[0] - w / 2f
+            val y = xy[1] - h
+            val border = if (full) Pal.TEAL else if (open) Pal.GOLD2 else Pal.hex("#8e969c")
+            ui.card(x, y, w, h, 22f, if (open) Pal.hex("#1d120a") else Pal.hex("#3d4247"), border, 2f)
+            ui.text(r.name, xy[0], y + 27f, 28f, if (open) Pal.GOLD else Pal.hex("#d5dadd"), Al.C)
+            if (open) ui.text(sub, xy[0], y + 56f, 21f, if (full) Pal.TEAL else Pal.MUTED, Al.C, Fonts.MED)
+            else {
+                val tw = ui.textW(sub, 21f, Fonts.MED)
+                ui.text(sub, xy[0] + 15f, y + 56f, 21f, Pal.hex("#c4cacf"), Al.C, Fonts.MED)
+                ui.icon("lock", xy[0] - tw / 2f - 6f, y + 56f, 22f, Pal.hex("#c4cacf"))
+            }
+            if (ui.tapped(x, y, w, h)) { chooseRoom(i); touched = true }
+        }
+        return touched
+    }
+
+    /** In the overview: how much of the palace is furnished. */
+    private fun progressCard(ui: Ui, y: Float, h: Float) {
+        val t = totals()
+        ui.card(16f, y, 688f, h, 20f, Pal.PANEL2, Pal.LINE, 2f)
+        ui.text("المسّ غرفة لتجهّزها", Ui.DW / 2f, y + 36f, 30f, Pal.GOLD, Al.C)
+        val bw = 560f
+        val bx = (Ui.DW - bw) / 2f
+        ui.rrect(bx, y + 70f, bw, 18f, 9f, Pal.hex("#14100b"))
+        if (t.total > 0 && t.owned > 0) ui.rrect(bx, y + 70f, maxOf(18f, bw * t.owned / t.total), 18f, 9f, Pal.TEAL)
+        ui.text("تجهيز القصر " + t.owned + " من " + t.total + " · الغرف المفتوحة " + t.open + " من " + rooms.size, Ui.DW / 2f, y + 122f, 23f, Pal.MUTED, Al.C, Fonts.MED)
     }
 
     private fun header(ui: Ui) {
@@ -177,12 +279,22 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
         if (ui.iconButton("menu", 88f, 16f)) app.homeMenu()
     }
 
-    private fun titleChip(ui: Ui, r: Room, y: Float) {
-        val p = store.roomProgress(r)
-        val sub = r.sub + " · " + p.first + "/" + p.second
-        val w = maxOf(ui.textW(r.name, 32f), ui.textW(sub, 21f, Fonts.MED)) + 60f
+    private fun titleChip(ui: Ui, y: Float) {
+        val title: String
+        val sub: String
+        if (room < 0) {
+            val t = totals()
+            title = "حديقة القصر"
+            sub = t.owned.toString() + " من " + t.total + " مجهّزة"
+        } else {
+            val r = rooms[room]
+            val p = store.roomProgress(r)
+            title = r.name
+            sub = r.sub + " · " + p.first + "/" + p.second
+        }
+        val w = maxOf(ui.textW(title, 32f), ui.textW(sub, 21f, Fonts.MED)) + 60f
         ui.rrect(Ui.DW / 2f - w / 2f, y, w, 76f, 24f, Pal.hex("#140c07"), 0.72f)
-        ui.text(r.name, Ui.DW / 2f, y + 26f, 32f, Pal.GOLD, Al.C)
+        ui.text(title, Ui.DW / 2f, y + 26f, 32f, Pal.GOLD, Al.C)
         ui.text(sub, Ui.DW / 2f, y + 58f, 21f, Pal.MUTED, Al.C, Fonts.MED)
     }
 
@@ -202,9 +314,7 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
             ui.text(rooms[i].name, x + tw / 2f, y + 26f, 24f, if (full) Pal.TEAL else Pal.INK, Al.C, Fonts.BOLD, a)
             if (open) ui.text(p.first.toString() + "/" + p.second, x + tw / 2f, y + 54f, 20f, Pal.MUTED, Al.C, Fonts.MED, a)
             else ui.icon("lock", x + tw / 2f, y + 54f, 24f, Pal.MUTED, a)
-            if (ui.tapped(x, y, tw, TAB_H) && i != room) {
-                if (open) { app.sfx.tick(); showRoom(i) } else { app.sfx.miss(); app.toast(lockedToast(i)) }
-            }
+            if (ui.tapped(x, y, tw, TAB_H)) chooseRoom(i)
         }
     }
 
@@ -280,7 +390,7 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
             ui.icon("star", cx + cw - 28f, ty + 32f, 28f, Pal.GOLD)
             ui.text(cost, cx + cw - 52f, ty + 32f, 28f, Pal.INK, Al.R)
         }
-        if (ui.iconButton("close", 24f, ty, 64f)) { app.sfx.tick(); closeDecor() }
+        if (ui.iconButton("close", 24f, ty, 64f)) { app.sfx.tick(); closeDecor(false) }
 
         // the looks
         val ly = ty + 80f
@@ -298,12 +408,13 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
                 ui.circle(cx, ly + 40f, 17f, Pal.hex("#0d0805"))
                 ui.circle(cx, ly + 40f, 14.5f, Pal.hex(c))
             }
-            val lines = ui.wrap(v.name, 22f, lw - 16f, Fonts.BOLD)
-            for ((i, ln) in lines.take(2).withIndex()) ui.text(ln, x + lw / 2f, ly + 88f + i * 28f, 22f, Pal.INK, Al.C)
+            val fs = if (n >= 4) 20f else 22f
+            val lines = ui.wrap(v.name, fs, lw - 14f, Fonts.BOLD)
+            for ((i, ln) in lines.take(3).withIndex()) ui.text(ln, x + lw / 2f, ly + 86f + i * (fs + 6f), fs, Pal.INK, Al.C)
             if (cur) ui.icon("check", x + 24f, ly + 24f, 24f, Pal.TEAL)
             if (ui.tapped(x, ly, lw, LOOK_H)) {
                 pick = v.id
-                palace?.setSlot(sl.id, v.id, true, false)
+                palace?.setSlot(room, sl.id, v.id, true, false)
                 app.sfx.tick()
             }
         }
@@ -338,16 +449,29 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
 
     /** Scripted states for the CI screenshots. */
     fun demo(stage: Int) {
-        val r = rooms[room]
+        fun buy(r: Int, k: Int) {
+            val s = rooms[r].slots[k]
+            val v = s.variants[k % s.variants.size].id
+            if (store.buy(s, v).ok) palace?.setSlot(r, s.id, v, true, true)
+        }
         when (stage) {
-            1 -> for (k in intArrayOf(0, 2, 3)) {
-                val s = r.slots[k]
-                if (store.buy(s, s.variants[k % s.variants.size].id).ok) palace?.setSlot(s.id, s.variants[k % s.variants.size].id, true, true)
+            1 -> chooseRoom(0)
+            2 -> for (k in intArrayOf(0, 1, 2, 5)) buy(0, k)
+            3 -> openDecor(rooms[0].slots[0].id)
+            4 -> { val s = slotOf(sel); if (s != null) { pick = s.variants[1].id; palace?.setSlot(room, s.id, pick, true, false) } }
+            5 -> { closeDecor(false); openDecor(rooms[0].slots.first { it.type == "walls" }.id) }
+            6 -> { closeDecor(true); chooseRoom(1); for (k in intArrayOf(0, 1, 3, 4)) buy(1, k) }
+            7 -> toOverview()
+            8 -> chooseRoom(rooms.size - 1)
+            9 -> {
+                for (k in 0 until app.data.levels.size - 1) store.record(app.data.levels[k].id, 3)
+                syncRooms()
+                chooseRoom(2)
+                for (k in intArrayOf(0, 1, 3, 4, 7)) buy(2, k)
             }
-            2 -> openDecor(r.slots[1].id)
-            3 -> { pick = r.slots[1].variants[1].id; palace?.setSlot(r.slots[1].id, pick, true, false) }
-            4 -> { closeDecor(); if (rooms.size > 1 && roomOpen(1)) showRoom(1) }
-            5 -> { app.toast(lockedToast(rooms.size - 1)); app.sfx.miss() }
+            10 -> { closeDecor(true); chooseRoom(3); for (k in intArrayOf(0, 1, 4, 6)) buy(3, k) }
+            11 -> openDecor(rooms[3].slots.first { it.type == "window" }.id)
+            12 -> toOverview()
         }
     }
 
@@ -358,8 +482,11 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
         const val SLOT_H = 84f
         const val LOOK_H = 150f
         const val SHEET_H = 430f
-        private val SWATCH_KEYS = listOf("c1", "glass", "top", "wood", "frame", "field", "c2", "metal", "shade", "panel", "c3", "star")
+        private val SWATCH_KEYS = listOf("c1", "glass", "top", "wall", "wood", "frame", "field", "c2", "metal", "shade", "panel", "c3", "star", "band", "trim",
+            "sky", "stone", "pot", "seat", "dome", "leaf", "iron", "wood2", "bloom", "stone2", "pot2", "trunk", "leaf2")
         private var welcomed = false
+        /** Which rooms were open the last time the palace was shown, to tell the player about a new one. */
+        private var lastOpen: BooleanArray? = null
     }
 }
 
@@ -368,10 +495,10 @@ class WelcomeModal : Modal() {
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
         val card = CardLayout(640f)
         card.title(ui, "قصر شرارة", 54f)
-        card.para(ui, "قصرٌ فارغ ينتظر من يجهّزه.", 26f, Pal.MUTED)
+        card.para(ui, "قصرٌ فارغ في حديقة، ينتظر من يجهّزه.", 26f, Pal.MUTED)
         val steps = listOf(
             "العب مراحل متنوعة: جواهر، كلمات، ألغاز، وأشياء ضائعة.",
-            "كل مرحلة تمنحك حتى ثلاث نجمات.",
+            "كل مرحلة تمنحك حتى ثلاث نجمات وتفتح غرفة جديدة.",
             "اشترِ بالنجوم أثاثًا ثلاثي الأبعاد وجهّز غرف القصر."
         )
         val digits = listOf("١", "٢", "٣")

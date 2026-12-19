@@ -15,6 +15,9 @@ class CardLayout(private val width: Float = 600f) {
     private val rows = ArrayList<Row>()
     private var pad = 34f
     private var gap = 14f
+    /** Where the card was drawn last: its top edge (design units). */
+    var top = 0f
+        private set
 
     fun title(ui: Ui, text: String, size: Float = 48f, c: Color = Pal.GOLD) {
         rows.add(Row(size * 1.35f) { u, x, y, w -> u.text(text, x + w / 2f, y + size * 0.65f, size, c, Al.C) })
@@ -47,12 +50,30 @@ class CardLayout(private val width: Float = 600f) {
         total -= gap
         val x = (Ui.DW - width) / 2f
         val y = maxOf(60f, (ui.h - total) / 2f - 20f)
+        top = y
         ui.card(x, y, width, total, 30f, Pal.PANEL, Pal.hex("#6b4a2a"), 3f)
         var cy = y + pad
         for (r in rows) {
             r.draw(ui, x + pad, cy, width - 2 * pad)
             cy += r.h + gap
         }
+    }
+}
+
+/** A ribbon across the top edge of a card, with a word on it (the "well done!" of the win card). */
+object Ribbon {
+    fun draw(ui: Ui, text: String, cx: Float, y: Float, w: Float, top: Color, bottom: Color, tail: Color) {
+        val h = 74f
+        val x = cx - w / 2f
+        // folded tails behind the ribbon
+        ui.quad(x - 30f, y - h / 2f + 20f, x + 24f, y - h / 2f + 20f, x + 24f, y + h / 2f + 22f, x - 30f, y + h / 2f + 22f, tail, tail, tail, tail)
+        ui.quad(x + w - 24f, y - h / 2f + 20f, x + w + 30f, y - h / 2f + 20f, x + w + 30f, y + h / 2f + 22f, x + w - 24f, y + h / 2f + 22f, tail, tail, tail, tail)
+        ui.quad(x + 24f, y + h / 2f + 22f, x + 24f, y + h / 2f - 2f, x + 52f, y + h / 2f - 2f, x + 24f, y + h / 2f + 22f, tail, tail, tail, tail)
+        ui.quad(x + w - 24f, y + h / 2f + 22f, x + w - 24f, y + h / 2f - 2f, x + w - 52f, y + h / 2f - 2f, x + w - 24f, y + h / 2f + 22f, tail, tail, tail, tail)
+        ui.rrect(x, y - h / 2f + 5f, w, h, 16f, Pal.BLACK, 0.28f)
+        ui.rrect(x, y - h / 2f, w, h, 16f, tail)
+        ui.rrectV(x + 3f, y - h / 2f + 3f, w - 6f, h - 8f, 13f, top, bottom)
+        ui.text(text, cx, y - 3f, 46f, Pal.WHITE, Al.C)
     }
 }
 
@@ -71,7 +92,8 @@ class ResultModal(
         for (k in sounded until stars) if (t > 0.3f + k * 0.33f) { app.sfx.star(k); sounded = k + 1 }
         val card = CardLayout(600f)
         val head = if (stars >= 3) "ممتاز!" else if (stars == 2) "أحسنت!" else "نجحتَ!"
-        card.title(ui, head, 56f)
+        card.space(30f)
+        card.custom(40f) { u, x, y, w -> u.text("أنهيتَ المرحلة " + (level + 1), x + w / 2f, y + 22f, 32f, Pal.GOLD, Al.C) }
         if (note.isNotEmpty()) card.para(ui, note, 25f, Pal.MUTED)
         card.custom(96f) { u, x, y, w ->
             for (k in 0 until 3) {
@@ -92,6 +114,8 @@ class ResultModal(
         if (stars < 3) card.button("أعد المحاولة لنجوم أكثر") { app.startLevel(level) }
         card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
         card.draw(ui)
+        val pop = Ease.outBack((t / 0.35f).coerceIn(0f, 1f))
+        Ribbon.draw(ui, head, Ui.DW / 2f, card.top + 2f, 440f * (0.55f + 0.45f * pop), Pal.hex("#5db4ff"), Pal.hex("#2a78d6"), Pal.hex("#1b4f9c"))
     }
 }
 
@@ -99,12 +123,13 @@ class FailModal(private val level: Int, private val note: String) : Modal() {
     override fun back(app: CharaApp) { app.goMap() }
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
         val card = CardLayout(600f)
-        card.title(ui, "لم تنجح هذه المرة", 44f, Pal.RED)
+        card.space(30f)
         card.para(ui, note, 26f, Pal.MUTED)
         card.space(6f)
         card.button("حاول مرة أخرى", true) { app.startLevel(level) }
         card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
         card.draw(ui)
+        Ribbon.draw(ui, "لم تنجح هذه المرة", Ui.DW / 2f, card.top + 2f, 500f, Pal.hex("#ff8a75"), Pal.hex("#d94a3a"), Pal.hex("#8f2a22"))
     }
 }
 

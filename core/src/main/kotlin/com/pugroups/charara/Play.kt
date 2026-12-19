@@ -40,6 +40,8 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
     var hintOn = false
     var alive = true
     private var game: GameView? = null
+    /** Seconds since the level opened (for the banner that announces it). */
+    private var introT = 0f
 
     override fun show() {
         val api = GameApi(app, this)
@@ -70,6 +72,30 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
             ui.text("هذه المرحلة غير متاحة بعد.", Ui.DW / 2f, ui.h / 2f, 30f, Pal.MUTED, Al.C)
         }
         drawHeader(ui, g)
+        introT += dt
+        if (introT < INTRO_SEC) banner(ui)
+    }
+
+    /** The yellow band that slides across the screen when a level opens: its number in a round badge, and what kind of level it is. */
+    private fun banner(ui: Ui) {
+        val t = introT
+        val inT = (t / 0.28f).coerceIn(0f, 1f)
+        val outT = ((t - (INTRO_SEC - 0.3f)) / 0.3f).coerceIn(0f, 1f)
+        val dx = (1f - Ease.outCubic(inT)) * Ui.DW + Ease.inOutCubic(outT) * -Ui.DW
+        val a = 1f - outT * 0.5f
+        val h = 132f
+        val cy = ui.h * 0.40f
+        val y = cy - h / 2f
+        ui.rect(-ui.ox + dx, y - 5f, ui.w, h + 10f, Pal.hex("#8a5a0d"), a)
+        ui.gradV(-ui.ox + dx, y, ui.w, h, Pal.hex("#ffe27a"), Pal.hex("#f4b520"), a)
+        ui.rect(-ui.ox + dx, y + h - 16f, ui.w, 16f, Pal.hex("#e6a010"), 0.45f * a)
+        val bx = Ui.DW / 2f + dx
+        ui.circle(bx, y + 4f, 52f, Pal.BLACK, 0.22f * a)
+        ui.circle(bx, y, 50f, Pal.hex("#8a5a0d"), a)
+        ui.circle(bx, y, 45f, Pal.hex("#fff6d6"), a)
+        ui.circle(bx, y, 38f, Pal.hex("#f4b520"), a)
+        ui.text((index + 1).toString(), bx, y, 44f, Pal.WHITE, Al.C, Fonts.BOLD, a)
+        ui.text(app.typeLabel(level.type), bx, y + 84f, 46f, Pal.hex("#4a2c0f"), Al.C, Fonts.BOLD, a)
     }
 
     private fun drawHeader(ui: Ui, g: GameView?) {
@@ -102,5 +128,8 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
         }
     }
 
-    companion object { const val HEADER_H = 96f }
+    companion object {
+        const val HEADER_H = 96f
+        const val INTRO_SEC = 1.9f
+    }
 }
