@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+/*
+ * Exports the web game's data to JSON for the Kotlin/libGDX version (assets/data/*.json).
+ * The furniture generators (web/js/data/furn.js) are run here, so the Kotlin game reads finished geometry instead of porting 19 generators.
+ * Run from the repository root:  node tools/export-data.js
+ */
+const fs = require("fs"), path = require("path");
+const AL = require("./node-load.js")([
+  "core/util", "data/items", "data/board", "data/riddles", "data/match-levels", "data/words-data", "data/quiz-data",
+  "data/hidden-data", "data/levels", "data/furn", "data/rooms"
+]);
+const OUT = path.join(__dirname, "..", "assets", "data");
+fs.mkdirSync(OUT, { recursive: true });
+const D = AL.Data;
+function save(name, value) {
+  const text = JSON.stringify(value);
+  fs.writeFileSync(path.join(OUT, name + ".json"), text);
+  console.log(name + ".json", text.length + " bytes");
+}
+
+save("levels", {
+  types: Object.keys(D.TYPES).map(function (k) { return { key: k, label: D.TYPES[k].label }; }),
+  levels: D.LEVELS
+});
+save("match", D.MATCH);
+save("words", D.WORDS);
+save("quiz", D.QUIZ);
+save("hidden", { things: D.THINGS, scenes: D.HIDDEN });
+save("attic", { scene: D.SCENE, items: D.ITEMS, hot: D.HOT, board: D.BOARD, riddles: D.RIDDLES });
+
+const rooms = D.ROOMS.map(function (room) {
+  const r = {};
+  Object.keys(room).forEach(function (k) { if (k !== "slots") r[k] = room[k]; });
+  r.slots = room.slots.map(function (slot) {
+    const s = {};
+    Object.keys(slot).forEach(function (k) { if (k !== "variants") s[k] = slot[k]; });
+    s.variants = slot.variants.map(function (v) {
+      const built = AL.Furn.build(slot, v), fields = {};
+      Object.keys(v).forEach(function (k) { if (k !== "id" && k !== "name") fields[k] = v[k]; });
+      return { id: v.id, name: v.name, fields: fields, parts: built.parts, lights: built.lights };
+    });
+    return s;
+  });
+  return r;
+});
+save("palace", { rooms: rooms });
