@@ -38,6 +38,21 @@ jobs:
       - name: Build the debug APK
         run: ./gradlew --no-daemon --console=plain :android:assembleDebug
 
+      - name: Check what is inside the APK
+        run: |
+          apk=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
+          unzip -l "$apk" > apk-contents.txt
+          missing=0
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            for lib in libgdx.so libgdx-freetype.so; do
+              grep -q "lib/$abi/$lib" apk-contents.txt || { echo "missing lib/$abi/$lib"; missing=1; }
+            done
+          done
+          for f in assets/data/palace.json assets/data/levels.json assets/art/atlas.png assets/fonts/Tajawal-Bold.ttf; do
+            grep -q "$f" apk-contents.txt || { echo "missing $f"; missing=1; }
+          done
+          exit $missing
+
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
@@ -77,6 +92,21 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --console=plain :android:assembleDebug 2>&1 | tee apk-build.log
 
+      - name: Check what is inside the APK
+        run: |
+          apk=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
+          unzip -l "$apk" > apk-contents.txt
+          missing=0
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            for lib in libgdx.so libgdx-freetype.so; do
+              grep -q "lib/$abi/$lib" apk-contents.txt || { echo "missing lib/$abi/$lib"; missing=1; }
+            done
+          done
+          for f in assets/data/palace.json assets/data/levels.json assets/art/atlas.png assets/fonts/Tajawal-Bold.ttf; do
+            grep -q "$f" apk-contents.txt || { echo "missing $f"; missing=1; }
+          done
+          exit $missing
+
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
@@ -110,6 +140,7 @@ jobs:
               tail -n 200 "$GITHUB_WORKSPACE/$f.log" > "$f.tail.txt"
             fi
           done
+          [ -f "$GITHUB_WORKSPACE/apk-contents.txt" ] && grep -E "lib/|assets/data|assets/fonts|AndroidManifest|classes" "$GITHUB_WORKSPACE/apk-contents.txt" > apk-contents.txt || true
           if [ -d /tmp/shots ]; then mkdir -p shots && cp /tmp/shots/*.png shots/ 2>/dev/null || true; fi
           git init -q -b ci-logs
           git config user.name "ci"
