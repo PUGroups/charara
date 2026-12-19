@@ -12,6 +12,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.NinePatch
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.g2d.TextureRegion
+import com.badlogic.gdx.graphics.glutils.HdpiUtils
 import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.utils.Disposable
@@ -172,6 +173,37 @@ class Ui : InputAdapter(), Disposable {
             p.dx = p.x - p.lastX; p.dy = p.y - p.lastY
             p.lastX = p.x; p.lastY = p.y
             p.travel = maxOf(p.travel, hypot(p.x - p.downX, p.y - p.downY))
+        }
+    }
+
+    /**
+     * Runs `draw` with GL set up for 3D inside a rectangle of the design column (depth test, back faces culled, drawing clipped to
+     * the rectangle). The 2D batch is paused meanwhile and restored afterwards.
+     */
+    fun scene3d(x: Float, y: Float, wd: Float, ht: Float, draw: () -> Unit) {
+        batch.end()
+        val k = viewport.screenWidth / w
+        val px = Math.round(viewport.screenX + (ox + x) * k)
+        val py = Math.round(viewport.screenY + (h - y - ht) * k)
+        val pw = Math.max(1, Math.round(wd * k))
+        val ph = Math.max(1, Math.round(ht * k))
+        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST)
+        HdpiUtils.glScissor(px, py, pw, ph)
+        Gdx.gl.glClear(GL20.GL_DEPTH_BUFFER_BIT)
+        HdpiUtils.glViewport(px, py, pw, ph)
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST)
+        Gdx.gl.glDepthFunc(GL20.GL_LEQUAL)
+        Gdx.gl.glEnable(GL20.GL_CULL_FACE)
+        Gdx.gl.glCullFace(GL20.GL_BACK)
+        try {
+            draw()
+        } finally {
+            Gdx.gl.glDisable(GL20.GL_CULL_FACE)
+            Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
+            Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
+            viewport.apply()
+            batch.projectionMatrix = camera.combined
+            batch.begin()
         }
     }
 

@@ -24,6 +24,7 @@ fun main(args: Array<String>) {
         config.setDecorated(false)
         config.setResizable(false)
     }
+    config.setBackBufferConfig(8, 8, 8, 8, 24, 0)
     config.setWindowedMode(w, h)
     config.useVsync(plan == null)
     config.setForegroundFPS(60)

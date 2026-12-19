@@ -30,6 +30,9 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         fun firstOf(t: LevelType) = d.levels.indexOfFirst { it.type == t }
         fun unlockTo(i: Int) { for (k in 0 until i) app.store.record(d.levels[k].id, 3) }
         fun demo(stage: Int) { (app.screen as? PlayScreen)?.demo(stage) }
+        fun hubDemo(stage: Int) { (app.screen as? HubScreen)?.demo(stage) }
+        step("welcome", 60) { }
+        step("hub_empty", 60) { app.closeModal() }
         step("map", 8) { unlockTo(10); app.goMap() }
         step("match", 20) { val i = firstOf(LevelType.MATCH3); unlockTo(i); app.startLevel(i) }
         step("match_move", 9) { demo(0) }
@@ -51,7 +54,12 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("attic_open", 100) { demo(7) }
         step("hidden", 40) { val i = firstOf(LevelType.HIDDEN); unlockTo(i); app.startLevel(i) }
         step("pause", 10) { app.pauseMenu(firstOf(LevelType.HIDDEN)) }
-        step("hub", 30) { app.goHub() }
+        step("hub", 60) { app.goHub() }
+        step("hub_buy", 45) { hubDemo(1) }
+        step("hub_decor", 45) { hubDemo(2) }
+        step("hub_look", 30) { hubDemo(3) }
+        step("hub_room", 60) { hubDemo(4) }
+        step("hub_locked", 20) { hubDemo(5) }
     }
 
     private fun step(name: String, wait: Int, act: () -> Unit) { steps.add(Step(name, wait, act)) }

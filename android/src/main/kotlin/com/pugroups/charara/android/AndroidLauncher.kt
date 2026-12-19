@@ -11,6 +11,7 @@ class AndroidLauncher : AndroidApplication() {
         super.onCreate(savedInstanceState)
         val config = AndroidApplicationConfiguration()
         config.useImmersiveMode = true
+        config.depth = 24
         config.useAccelerometer = false
         config.useCompass = false
         initialize(CharaApp(), config)
