@@ -122,6 +122,28 @@ object Cases {
         return d.list
     }
 
+    /**
+     * Joining against arabic_reshaper (exact) and ordering against python-bidi (brackets compared without their mirroring, which
+     * python-bidi leaves to the font), plus a few hand-checked lines.
+     */
+    fun arabic(): List<String> {
+        val d = Diffs()
+        fun plain(x: String) = x.map { if (it in "()[]{}<>\u00AB\u00BB") '?' else it }.joinToString("")
+        for (c in fixture("arabic")["cases"].list) {
+            val src = c[0].str
+            val tag = "arabic " + src.replace('\n', ' ')
+            d.eq("$tag: joined forms", Arabic.shape(src), c[1].str)
+            d.eq("$tag: order", plain(Arabic.visual(src)), plain(c[2].str))
+        }
+        d.eq("mirroring", Arabic.visual("(\u0628)"), "(\u0628)")
+        d.eq("mirroring with text", Arabic.visual("\u00AB\u0628\u00BB 1"), "1 \u00AB\u0628\u00BB")
+        d.eq("marks are dropped", Arabic.visual("\u0642\u064E\u0644\u064E\u0645"), Arabic.visual("\u0642\u0644\u0645"))
+        d.eq("a number before a word", Arabic.visual("5 \u0646\u062C\u0648\u0645"), "\u0645\uFEEE\uFEA0\uFEE7 5")
+        d.eq("plain Latin stays in order", Arabic.visual("abc"), "abc")
+        d.eq("empty", Arabic.visual(""), "")
+        return d.list
+    }
+
     fun match(): List<String> {
         val d = Diffs()
         val fx = fixture("match")
@@ -435,7 +457,7 @@ object Cases {
     }
 
     fun all(): Map<String, () -> List<String>> = linkedMapOf(
-        "rng" to ::rng, "text" to ::text, "data" to ::dataFiles, "store" to ::store, "gears" to ::gears, "wheel" to ::wheel,
+        "rng" to ::rng, "text" to ::text, "arabic" to ::arabic, "data" to ::dataFiles, "store" to ::store, "gears" to ::gears, "wheel" to ::wheel,
         "words" to ::words, "quiz" to ::quiz, "hidden" to ::hidden, "attic" to ::attic, "match" to ::match
     )
 }

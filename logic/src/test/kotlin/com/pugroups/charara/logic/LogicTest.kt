@@ -12,6 +12,7 @@ class LogicTest {
 
     @Test fun rng() = check("rng")
     @Test fun text() = check("text")
+    @Test fun arabic() = check("arabic")
     @Test fun data() = check("data")
     @Test fun store() = check("store")
     @Test fun gears() = check("gears")
