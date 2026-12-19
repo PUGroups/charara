@@ -29,7 +29,17 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         val d = app.data
         fun firstOf(t: LevelType) = d.levels.indexOfFirst { it.type == t }
         fun unlockTo(i: Int) { for (k in 0 until i) app.store.record(d.levels[k].id, 3) }
+        fun demo(stage: Int) { (app.screen as? PlayScreen)?.demo(stage) }
         step("map", 8) { unlockTo(10); app.goMap() }
+        step("match", 20) { val i = firstOf(LevelType.MATCH3); unlockTo(i); app.startLevel(i) }
+        step("match_move", 9) { demo(0) }
+        step("match_after", 80) { }
+        step("words", 20) { val i = firstOf(LevelType.WORDS); unlockTo(i); app.startLevel(i) }
+        step("words_typing", 6) { demo(0) }
+        step("words_found", 70) { demo(1) }
+        step("riddle", 20) { val i = firstOf(LevelType.RIDDLE); unlockTo(i); app.startLevel(i) }
+        step("riddle_typing", 6) { demo(0) }
+        step("riddle_solved", 70) { demo(1) }
         step("hidden", 40) { val i = firstOf(LevelType.HIDDEN); unlockTo(i); app.startLevel(i) }
         step("pause", 10) { app.pauseMenu(firstOf(LevelType.HIDDEN)) }
         step("hub", 30) { app.goHub() }

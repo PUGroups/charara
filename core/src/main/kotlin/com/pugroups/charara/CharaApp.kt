@@ -54,7 +54,7 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     }
 
     override fun render() {
-        val dt = minOf(Gdx.graphics.deltaTime, 0.05f)
+        val dt = if (shots != null) 1f / 30f else minOf(Gdx.graphics.deltaTime, 0.05f)
         ui.begin(dt)
         val m = modal
         ui.enabled = m == null

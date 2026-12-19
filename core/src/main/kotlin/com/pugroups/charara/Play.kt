@@ -26,6 +26,8 @@ abstract class GameView {
     /** Seconds until the hint button works again (0 when ready). */
     open fun hintLeft(): Int = 0
     open fun dispose() {}
+    /** Screenshot runs only: makes one scripted move (stage 0, 1, ...) so that the animations and states can be captured. */
+    open fun demo(stage: Int) {}
 }
 
 /** The header (back, title, hint, sound) and the running game. */
@@ -41,6 +43,9 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
         val api = GameApi(app, this)
         game = when (level.type) {
             LevelType.HIDDEN -> HiddenView(api, app.data.hidden[level.ref])
+            LevelType.MATCH3 -> MatchView(api, app.data.match[level.ref])
+            LevelType.WORDS -> WordsView(api, app.data.words[level.ref])
+            LevelType.RIDDLE -> QuizView(api, app.data.quiz[level.ref])
             else -> null
         }
     }
@@ -52,6 +57,8 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
     }
 
     override fun back(): Boolean { app.pauseMenu(index); return true }
+
+    fun demo(stage: Int) { game?.demo(stage) }
 
     override fun draw(ui: Ui, dt: Float) {
         val g = game
