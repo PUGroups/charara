@@ -28,7 +28,7 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
 
     private fun roomOpen(i: Int) = app.campaign.roomOpen(store, i)
     private fun unlockHint(i: Int) = "تُفتح بإنهاء المرحلة " + (app.campaign.chapterStart(i) + 1)
-    private fun lockedToast(i: Int) = "ما زالت «" + rooms[i].name + "» مقفلة. أمامك مراحل لتفتحها: أنهِ المرحلة " + (app.campaign.chapterStart(i)) + "."
+    private fun lockedToast(i: Int) = "ما زالت «" + rooms[i].name + "» مقفلة. أمامك مراحل لتفتحها: أكمل المرحلة " + (app.campaign.chapterStart(i)) + "."
     private fun slotOf(id: String?): Slot? = if (room < 0) null else rooms[room].slots.firstOrNull { it.id == id }
     private fun ownedMap(r: Room): Map<String, String> {
         val m = HashMap<String, String>()
@@ -210,7 +210,7 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
             ui.paragraph("تعذّر عرض القصر ثلاثي الأبعاد على هذا الجهاز. ما زال بإمكانك تجهيزه من الأزرار أدناه.", Ui.DW / 2f, HEAD + (regionB - HEAD) / 2f,
                 560f, 26f, Pal.MUTED, Al.C, Fonts.MED)
         }
-        titleChip(ui, HEAD + 14f)
+        if (!app.toasting) titleChip(ui, HEAD + 14f)
 
         // the lower panel
         ui.rect(-ui.ox, regionB, ui.w, ui.h - regionB, Pal.PANEL)

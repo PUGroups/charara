@@ -120,7 +120,7 @@ class MapScreen(private val app: CharaApp) : Screen {
             if (y < -60f || y > ui.h + 60f) continue
             val x = layout.nodes[i][0]
             if (ui.tapped(x - 46f, y - 46f, 92f, 92f)) {
-                if (!app.campaign.unlocked(store, i)) { app.sfx.miss(); app.toast("أنهِ المرحلة السابقة أولًا.") }
+                if (!app.campaign.unlocked(store, i)) { app.sfx.miss(); app.toast("أكمل المرحلة السابقة أولًا.") }
                 else { app.sfx.tick(); app.startLevel(i) }
                 break
             }

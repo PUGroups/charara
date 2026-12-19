@@ -272,7 +272,11 @@ class MapLayout {
                             if (dmin < 46f) ok = false
                         }
                         if (ok && pass == 0 && x1 > isl.lx - 150f && x0 < isl.lx + 150f && y1 > isl.ly - 290f && y0 < isl.ly + 14f) ok = false
-                        if (ok) for (b in boats) if (rectDistance(b.x, b.y, x0 - 44f, y0 - 60f, x1 + 44f, y1 + 20f) < 1f) ok = false
+                        // a boat is about 120 wide and 140 tall (mast included) around its anchor point
+                        if (ok) for (b in boats) {
+                            val bx0 = b.x - 62f * b.s; val bx1 = b.x + 62f * b.s; val by0 = b.y - 112f * b.s; val by1 = b.y + 30f * b.s
+                            if (x1 + 12f > bx0 && x0 - 12f < bx1 && y1 + 12f > by0 && y0 - 12f < by1) { ok = false; break }
+                        }
                         if (ok) {
                             val score = -hypot(cx - first[0], cy - first[1])
                             if (score > best) { best = score; bx = cx; by = cy }

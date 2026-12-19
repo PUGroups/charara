@@ -72,6 +72,9 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("hub_bedroom", 80) { hubDemo(10) }
         step("hub_window", 60) { hubDemo(11) }
         step("hub_all", 80) { hubDemo(12) }
+        step("result_win", 50) { app.closeModal(); app.finish(firstOf(LevelType.WORDS), 2, "وجدتَ كل الكلمات المطلوبة.") }
+        step("result_room", 50) { app.closeModal(); app.finish(7, 3, null) }
+        step("result_fail", 40) { app.closeModal(); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
     }
 
     private fun step(name: String, wait: Int, act: () -> Unit) { steps.add(Step(name, wait, act)) }

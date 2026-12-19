@@ -111,8 +111,14 @@ class MapArt(private val L: MapLayout = MapLayout.shared) {
         for (b in L.boats) if (vis(p, b.y - 90f, b.y + 40f)) boat(p, b)
         clouds(p)
         for (i in 0 until MapLayout.N) {
+            if (i == st.current) continue
             val x = L.nodes[i][0]; val y = L.nodes[i][1]
             if (vis(p, y - 80f, y + 80f)) node(p, i, x, y, st)
+        }
+        // the level to play is drawn last, so that its glow and lantern are never hidden by a neighbour
+        if (st.current >= 0) {
+            val x = L.nodes[st.current][0]; val y = L.nodes[st.current][1]
+            if (vis(p, y - 120f, y + 80f)) node(p, st.current, x, y, st)
         }
         cloudBank(p)
     }

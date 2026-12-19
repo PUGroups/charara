@@ -73,7 +73,8 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
         }
         drawHeader(ui, g)
         introT += dt
-        if (introT < INTRO_SEC) banner(ui)
+        // the attic opens with its own story card, so the band would only cover it
+        if (introT < INTRO_SEC && level.type != LevelType.ATTIC) banner(ui)
     }
 
     /** The yellow band that slides across the screen when a level opens: its number in a round badge, and what kind of level it is. */
