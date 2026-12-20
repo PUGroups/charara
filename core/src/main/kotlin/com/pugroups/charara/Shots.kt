@@ -101,6 +101,11 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
             step(name + "_hint", 45) { demo(0) }
             step(name + "_move", if (type == LevelType.ARROWS) 7 else 36) { demo(1) }
             if (type == LevelType.ARROWS || type == LevelType.BLOCKS) step(name + "_after", 40) { }
+            if (type == LevelType.BLOCKS) {
+                // a line of blocks completes: the first frames of its pop-ups once closed the app on a phone
+                step("blocks_clear", 3) { demo(2) }
+                step("blocks_clear2", 14) { }
+            }
         }
         // hearts, the lucky wheel and the heart challenge
         fun now() = System.currentTimeMillis()

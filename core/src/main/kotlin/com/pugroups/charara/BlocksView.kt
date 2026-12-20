@@ -5,6 +5,7 @@ import com.pugroups.charara.logic.BlockPlay
 import com.pugroups.charara.logic.BlocksCfg
 import com.pugroups.charara.logic.BlocksGame
 import com.pugroups.charara.logic.Piece
+import com.pugroups.charara.logic.Shapes
 import kotlin.math.sin
 
 /**
@@ -66,9 +67,16 @@ class BlocksView(private val api: GameApi, private val cfg: BlocksCfg) : GameVie
 
     override fun demo(stage: Int) {
         if (stage == 0) hint()
-        else {
+        else if (stage == 1) {
             val h = game.hint()
             if (h != null) drop(h.slot, h.r, h.c)
+        } else {
+            // a row that is one block short and a single block to finish it: what clearing a line looks like (and a check that it runs)
+            val b = game.board.g
+            for (c in 0 until 8) b[6][c] = 1 + c % 7
+            b[6][3] = 0
+            game.tray[0] = Piece(Shapes.all[0])
+            drop(0, 6, 3)
         }
     }
 
@@ -231,7 +239,7 @@ class BlocksView(private val api: GameApi, private val cfg: BlocksCfg) : GameVie
             val u = (t - q.at) / life
             if (u >= 1f) { pi.remove(); continue }
             if (q.big) {
-                val sc = if (u < 0.2f) Ease.outBack(u / 0.2f) else 1f
+                val sc = if (u < 0.2f) 0.3f + 0.7f * Ease.outBack(u / 0.2f) else 1f
                 val a = if (u > 0.7f) (1f - (u - 0.7f) / 0.3f) else 1f
                 ui.text(q.text, q.x + 2f, q.y + 3f, q.size * sc, Pal.BLACK, Al.C, Fonts.BOLD, 0.5f * a)
                 ui.text(q.text, q.x, q.y, q.size * sc, Pal.GOLD, Al.C, Fonts.BOLD, a)

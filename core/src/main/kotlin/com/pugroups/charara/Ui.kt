@@ -397,7 +397,7 @@ class Ui : InputAdapter(), Disposable {
 
     /** One line. (x, y) is the anchor: the left, centre or right edge, and the vertical middle of the letters. */
     fun text(s: String, x: Float, y: Float, size: Float, c: Color = Pal.INK, al: Al = Al.R, weight: Int = Fonts.BOLD, a: Float = 1f) {
-        if (s.isEmpty()) return
+        if (s.isEmpty() || size < 0.75f) return
         val f = fonts.get(weight, size)
         f.setColor(c.r, c.g, c.b, c.a * a)
         gl.setText(f, vis(s))

@@ -55,7 +55,8 @@ class Fonts : Disposable {
             f.data.markupEnabled = false
             fonts[key] = f
         }
-        f.data.setScale(size / base)
+        // libGDX refuses a scale of exactly 0 (an animation whose first frame has size 0 used to close the app), so never go below a hair
+        f.data.setScale(max(size, 0.5f) / base)
         return f
     }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Draws the app logo: a golden palace (dome, two towers, a horseshoe-arch gate) with a spark above the dome, on a
-night-teal sky. No people and no animals, only architecture and a spark (the game's name is "Palace of the Spark").
+Draws the app logo: a golden palace (dome, two towers, a horseshoe-arch gate) with a crescent and a star above the dome,
+on a night-teal sky. No people and no animals, only architecture, a crescent and stars (the game's name is "Palace of the Spark").
 
 Writes, from one drawing:
   android/res/mipmap-*/ic_launcher_{background,foreground,monochrome}.png   adaptive icon layers (108 dp canvas)
@@ -125,6 +125,33 @@ def spark_path(c, cx, cy, rv, rh):
     c.close_path()
 
 
+def star5(c, cx, cy, R, rot=-math.pi / 2, inner=0.42):
+    """A five-point star, one point up (turned by rot)."""
+    pts = []
+    for i in range(10):
+        a = rot + i * math.pi / 5
+        rr = R if i % 2 == 0 else R * inner
+        pts.append((cx + rr * math.cos(a), cy + rr * math.sin(a)))
+    poly(c, pts)
+
+
+def crescent(c, cx, cy, R, r, d, tilt=0.0):
+    """A crescent (hilal): the circle of radius R without the circle of radius r whose centre is d to its right, so the horns
+    point right; tilt turns it (radians, positive = clockwise on the screen)."""
+    x = (d * d + R * R - r * r) / (2.0 * d)
+    y = math.sqrt(R * R - x * x)
+    a1, a2 = math.atan2(-y, x), math.atan2(y, x)
+    b2, b1 = math.atan2(y, x - d), math.atan2(-y, x - d)
+    c.save()
+    c.translate(cx, cy)
+    c.rotate(tilt)
+    c.new_path()
+    c.arc_negative(0, 0, R, a1, a2 - 2 * math.pi)
+    c.arc(d, 0, r, b2, b1 + 2 * math.pi)
+    c.close_path()
+    c.restore()
+
+
 # ---------------------------------------------------------------- the sky (the adaptive icon's background layer)
 SPARKLES = [  # x, y, size, alpha: a few small stars, mostly towards the edges
     (258, 300, 26, 0.80), (776, 268, 28, 0.85), (196, 506, 18, 0.55), (840, 520, 22, 0.60),
@@ -142,7 +169,7 @@ def sky(c):
     c.paint()
     for x, y, sz, a in SPARKLES:
         c.save()
-        spark_path(c, x, y, sz, sz * 0.72)
+        star5(c, x, y, sz * 0.95, rot=-math.pi / 2 + (x % 7) * 0.05)
         c.set_source_rgba(*rgb('#fff4c8', a))
         c.fill()
         c.restore()
@@ -280,16 +307,20 @@ def palace(c, mono=False):
         c.paint()
         c.restore()
 
-    # the spark above the dome, in its own light
+    # the crescent above the dome, with a star in its mouth, in their own light
+    CX, CY = 0, -352
     if not mono:
-        c.set_source(rad(0, -330, 0, 0, -330, 190, [(0, rgb('#fff7d2', 0.85)), (0.25, rgb('#ffe58a', 0.40)), (1, rgb('#ffe58a', 0.0))]))
-        c.arc(0, -330, 190, 0, 2 * math.pi)
+        c.set_source(rad(CX, CY, 0, CX, CY, 190, [(0, rgb('#fff7d2', 0.80)), (0.25, rgb('#ffe58a', 0.38)), (1, rgb('#ffe58a', 0.0))]))
+        c.arc(CX, CY, 190, 0, 2 * math.pi)
         c.fill()
-    mono_fill(c, mono, lin(0, -392, 0, -268, [(0, rgb('#ffffff')), (1, rgb('#ffe27a'))]))
-    spark_path(c, 0, -330, 62, 42)
+    mono_fill(c, mono, lin(0, CY - 72, 0, CY + 72, [(0, rgb('#ffffff')), (0.55, rgb('#ffe9a0')), (1, rgb('#f6c54b'))]))
+    crescent(c, CX, CY, 72, 58, 26, tilt=-0.42)
     c.fill()
-    for x, y, r in ((-92, -360, 17), (84, -300, 12)):
-        spark_path(c, x, y, r, r * 0.72)
+    mono_fill(c, mono, lin(0, CY - 30, 0, CY + 30, [(0, rgb('#ffffff')), (1, rgb('#ffe27a'))]))
+    star5(c, CX + 41, CY - 17, 24, rot=-math.pi / 2 - 0.42 + 0.0)
+    c.fill()
+    for x, y, r in ((-112, -384, 15), (112, -318, 12)):
+        star5(c, x, y, r)
         c.fill()
     c.restore()
 
