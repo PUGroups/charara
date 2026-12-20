@@ -16,7 +16,7 @@ enum class RoundKind(val key: String, val label: String) {
 enum class PartyCard(val key: String, val label: String, val hint: String) {
     SHIELD("shield", "الدرع", "يحمي سلسلتك من الخطأ التالي"),
     DOUBLE("double", "الرهان", "نقاط هذه الجولة مضاعفة إن أصبت، وتخسر 50 نقطة إن أخطأت"),
-    FIFTY("fifty", "حذف خيارين", "يخفي خيارين خاطئين، أو يكشف أول حرف"),
+    FIFTY("fifty", "حذف خيارين", "يخفي خيارين، أو يكشف حرفًا"),
     STEAL("steal", "السرقة", "إن أصبت تأخذ 40 نقطة من المتصدّر");
 
     companion object {
@@ -82,6 +82,12 @@ class PartyRules {
 
     companion object {
         const val MAX_PLAYERS = 8
+
+        /** The kinds of level an owner may allow for the races. */
+        val RACE_CHOICES = listOf(
+            LevelType.WATER, LevelType.NUTS, LevelType.RECTS, LevelType.ARROWS,
+            LevelType.BLOCKS, LevelType.PICS, LevelType.PROVERB, LevelType.WORDS
+        )
 
         /** The choices the setup screen offers. */
         val TARGETS = listOf(500, 1000, 1500, 2500, 0)

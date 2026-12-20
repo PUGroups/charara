@@ -84,6 +84,7 @@ internal class PartyShots(private val app: CharaApp) {
         step("party_how", 20) { app.openModal(PartyHowModal()) }
         step("party_name", 20) { app.closeModal(); app.openModal(PartyNameModal()) }
         step("party_setup", 30) { app.closeModal(); app.go(PartySetupScreen(app, false)) }
+        step("party_setup_bottom", 10) { (app.screen as? PartySetupScreen)?.scroll?.offset = 5000f }
         step("party_join", 30) {
             app.go(PartyJoinScreen(app))
             (app.screen as? PartyJoinScreen)?.demo(

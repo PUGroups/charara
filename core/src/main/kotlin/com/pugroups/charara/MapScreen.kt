@@ -178,7 +178,8 @@ class MapScreen(private val app: CharaApp) : Screen {
         val wheelBox = RewardsHud.wheelBox(WHEEL_CX, WHEEL_CY)
         val tapHeart = steady && ui.tapped(heartBox[0], heartBox[1], heartBox[2], heartBox[3])
         val tapWheel = steady && ui.tapped(wheelBox[0], wheelBox[1], wheelBox[2], wheelBox[3])
-        val hudTap = tapGear || tapPal || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapWheel
+        val tapFriends = steady && ui.tapped(FRIEND_CX - 46f, FRIEND_CY - 46f, 92f, 130f)
+        val hudTap = tapGear || tapPal || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapWheel || tapFriends
 
         // the levels first, then the sky
         if (steady && !hudTap && ui.enabled && p.tap) {
@@ -219,6 +220,7 @@ class MapScreen(private val app: CharaApp) : Screen {
         if (tapGear) { app.sfx.tick(); app.homeMenu() }
         if (tapHeart) { app.sfx.tick(); app.openModal(HeartsModal("قلوبك")) }
         if (tapWheel) { app.sfx.tick(); app.openModal(WheelModal()) }
+        if (tapFriends) { app.sfx.tick(); app.goParty() }
         if (tapPal) { app.sfx.tick(); app.data.palaceOf(v.country.id)?.let { store.palace = it.id; store.room = 0 }; app.goHub() }
         if (tapLoc) {
             app.sfx.tick()
@@ -295,6 +297,7 @@ class MapScreen(private val app: CharaApp) : Screen {
         // the hearts to play with, and the lucky wheel
         RewardsHud.drawHearts(app, ui, HEART_X, HEART_Y)
         RewardsHud.drawWheel(app, ui, WHEEL_CX, WHEEL_CY)
+        PartyArt.button(ui, FRIEND_CX, FRIEND_CY, ui.held(FRIEND_CX - 46f, FRIEND_CY - 46f, 92f, 130f))
 
         palaceRibbon(ui, pal, ui.held(pal[0], pal[1], pal[2], pal[3]))
         pager(ui, v, pill, prev, next, nC)
@@ -355,6 +358,8 @@ class MapScreen(private val app: CharaApp) : Screen {
     private val HEART_Y = 30f
     private val WHEEL_CX = Ui.DW - 16f - 42f
     private val WHEEL_CY = 152f
+    private val FRIEND_CX = WHEEL_CX
+    private val FRIEND_CY = 292f
 
     private val SHADE_TOP = Color(0.04f, 0.30f, 0.40f, 0.55f)
     private val SHADE_NONE = Color(0.04f, 0.30f, 0.40f, 0f)

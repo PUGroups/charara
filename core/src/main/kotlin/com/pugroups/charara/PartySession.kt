@@ -21,6 +21,9 @@ import com.pugroups.charara.logic.Rng
 open class Platform {
     /** Lets the Wi-Fi chip pass broadcast packets (so that rooms can be heard); off again when the friends challenge is left. */
     open fun wifiBroadcast(on: Boolean) {}
+
+    /** Keeps the screen from going dark while a room is open or joined (a sleeping phone drops out of the game). */
+    open fun keepAwake(on: Boolean) {}
 }
 
 /**
@@ -80,7 +83,7 @@ class PartySession private constructor(
             for (l in client.takeOut()) link.pipe.send(l)
             link.pipe.close()
         }
-        if (mode != Mode.SOLO) app.platform.wifiBroadcast(false)
+        if (mode != Mode.SOLO) { app.platform.wifiBroadcast(false); app.platform.keepAwake(false) }
     }
 
     /** For the screenshot runs: a phone in the room that asks to come in, as a friend's would. */
@@ -117,6 +120,7 @@ class PartySession private constructor(
             val s = PartySession(app, if (solo) Mode.SOLO else Mode.HOST, client, PartyClientLink(client, b), room, hub, server)
             if (!solo) {
                 app.platform.wifiBroadcast(true)
+                app.platform.keepAwake(true)
                 s.startBeacon()
             }
             s.pump()
@@ -142,6 +146,7 @@ class PartySession private constructor(
             val wire = LineWire.connect(host, port)
             client.join(code)
             app.platform.wifiBroadcast(true)
+            app.platform.keepAwake(true)
             return PartySession(app, Mode.GUEST, client, PartyClientLink(client, wire), null, null, null)
         }
     }

@@ -6,12 +6,26 @@ import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.FoundRoom
 import com.pugroups.charara.logic.PartyFinder
 import com.pugroups.charara.logic.PartyProto
+import com.pugroups.charara.logic.LevelType
 import com.pugroups.charara.logic.PartyRules
 import com.pugroups.charara.logic.RoundKind
 
 /** The names a player can take with one tap. */
 object PartyNames {
     val PRESETS = listOf("نجم", "صقر", "بدر", "نور", "ريم", "ليث", "سلمى", "هلال", "غيث", "ورد", "فارس", "ياسمين")
+
+    /** The short name of a game that a race may be played on. */
+    fun raceLabel(t: LevelType): String = when (t) {
+        LevelType.WATER -> "الأنابيب"
+        LevelType.NUTS -> "الصواميل"
+        LevelType.RECTS -> "المستطيلات"
+        LevelType.ARROWS -> "الأسهم"
+        LevelType.BLOCKS -> "المكعبات"
+        LevelType.PICS -> "كلمات بالصور"
+        LevelType.PROVERB -> "اكشف الحكمة"
+        LevelType.WORDS -> "عجلة الكلمات"
+        else -> t.key
+    }
 }
 
 /** A question with two answers. */
@@ -148,10 +162,22 @@ class PartySetupScreen(private val app: CharaApp, private val solo: Boolean) : S
         return hit
     }
 
+    val scroll = Scroller()
+    private var contentH = 1500f
+
     override fun draw(ui: Ui, dt: Float) {
         PK.backdrop(ui)
-        if (PK.header(ui, if (solo) "تدريب مع لاعبين آليين" else "قواعد الغرفة")) { app.sfx.tick(); back() }
-        var y = 122f
+        val barH = 112f
+        val barTop = ui.h - barH
+        val viewTop = 96f
+        scroll.update(ui, dt, contentH, barTop - viewTop)
+        // a tap on the bar or the header must not reach the rows that have scrolled under them
+        val p = ui.ptr
+        val blocked = (p.tap && p.tapY !in viewTop..barTop) || (p.down && p.downY !in viewTop..barTop)
+        val enabledBefore = ui.enabled
+        if (blocked) ui.enabled = false
+        val startY = viewTop + 26f - scroll.offset
+        var y = startY
 
         // the players
         label(ui, if (solo) "عدد اللاعبين (أنت والآليون)" else "عدد اللاعبين (مع صاحب الغرفة)", y + 22f)
@@ -190,6 +216,25 @@ class PartySetupScreen(private val app: CharaApp, private val solo: Boolean) : S
             y += 24f
             chips(ui, y, PartyRules.RACE_TIMES.map { "$it ثانية" }, { PartyRules.RACE_TIMES[it] == rules.raceSec }).let { if (it >= 0) rules.raceSec = PartyRules.RACE_TIMES[it] }
             y += 78f
+        }
+
+        // the games that a race may be played on
+        if (RoundKind.RACE in rules.kinds) {
+            label(ui, "ألعاب السباق (اختر ما تريد)", y)
+            y += 24f
+            val types = PartyRules.RACE_CHOICES
+            val perRow = 4
+            val gap = 8f
+            val cw = (672f - gap * (perRow - 1)) / perRow
+            for ((i, t) in types.withIndex()) {
+                val x = 696f - cw - (i % perRow) * (cw + gap)
+                val on = t in rules.raceTypes
+                if (PK.chip(ui, x, y + (i / perRow) * 64f, cw, 54f, PartyNames.raceLabel(t), on, 21f)) {
+                    app.sfx.tick()
+                    if (on) { if (rules.raceTypes.size > 1) rules.raceTypes.remove(t) } else rules.raceTypes.add(t)
+                }
+            }
+            y += ((types.size + perRow - 1) / perRow) * 64f + 12f
         }
 
         // the categories
@@ -235,9 +280,16 @@ class PartySetupScreen(private val app: CharaApp, private val solo: Boolean) : S
         else if (rules.target > 0) end.append("تنتهي اللعبة عند بلوغ ").append(rules.target).append(" نقطة.")
         else end.append("تنتهي اللعبة بعد ").append(rules.rounds).append(" جولة.")
         end.append(" ويُحسم التعادل بجولات فاصلة.")
-        ui.paragraph(end.toString(), Ui.DW / 2f, y + 10f, 640f, 22f, Pal.MUTED, Al.C, Fonts.MED, 32f)
-        val by = maxOf(y + 82f, ui.h - 112f)
-        if (ui.button(24f, by, 672f, 88f, if (solo) "ابدأ التدريب" else "افتح الغرفة", true, true, 32f)) { app.sfx.tick(); open() }
+        val used = ui.paragraph(end.toString(), Ui.DW / 2f, y + 10f, 640f, 22f, Pal.MUTED, Al.C, Fonts.MED, 32f)
+        y += used + 24f
+        contentH = (y - startY) + 26f + 20f
+        ui.enabled = enabledBefore
+
+        // the header and the button stay where they are while the rows scroll
+        if (PK.header(ui, if (solo) "تدريب مع لاعبين آليين" else "قواعد الغرفة")) { app.sfx.tick(); back() }
+        ui.rect(-ui.ox, barTop, ui.w, barH, Pal.PANEL)
+        ui.rect(-ui.ox, barTop, ui.w, 2f, Pal.LINE)
+        if (ui.button(24f, barTop + 12f, 672f, 88f, if (solo) "ابدأ التدريب" else "افتح الغرفة", true, true, 32f)) { app.sfx.tick(); open() }
     }
 }
 
@@ -373,6 +425,30 @@ class PartyAddressModal(private val onGo: (String, Int, String) -> Unit) : Modal
 
 /** Small drawings for the menus (no people: a podium, a star and some sparks). */
 internal object PartyArt {
+    /** The round button of the map: a small podium with a star over it and the word under it. No faces and no figures. */
+    fun button(ui: Ui, cx: Float, cy: Float, down: Boolean) {
+        val y = cy + (if (down) 3f else 0f)
+        ui.circle(cx, y + 5f, 40f, Pal.BLACK, 0.3f)
+        ui.circle(cx, y, 41f, Pal.hex("#7a4a12"))
+        ui.circle(cx, y, 37f, Pal.hex("#f2b640"))
+        ui.circle(cx, y, 32f, Pal.hex("#1d6f8c"))
+        ui.ellipse(cx, y - 15f, 22f, 9f, Pal.hex("#8fdcf0"), 0.35f)
+        val w = 15f
+        val base = y + 19f
+        fun bar(x: Float, h: Float, c: Color) {
+            ui.rrect(x - w / 2f, base - h, w, h, 3f, c)
+            ui.rect(x - w / 2f + 3f, base - h + 3f, 3f, h - 6f, Pal.WHITE, 0.3f)
+        }
+        bar(cx - w - 2f, 16f, Pal.hex("#c9d2dc"))
+        bar(cx + w + 2f, 11f, Pal.hex("#c98a56"))
+        bar(cx, 23f, Pal.hex("#f6c85a"))
+        ui.icon("star", cx, base - 23f - 9f, 17f, Pal.hex("#fff3c4"))
+        val label = "الأصدقاء"
+        val tw = ui.textW(label, 20f, Fonts.MED) + 24f
+        ui.rrect(cx - tw / 2f, y + 46f, tw, 30f, 15f, Pal.BLACK, 0.55f)
+        ui.text(label, cx, y + 61f, 20f, Pal.WHITE, Al.C, Fonts.MED)
+    }
+
     fun podium(ui: Ui, cx: Float, cy: Float, s: Float) {
         val w = s * 0.34f
         val gap = s * 0.04f

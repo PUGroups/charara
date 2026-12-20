@@ -192,6 +192,11 @@ class PartyScreen(internal val app: CharaApp, internal val session: PartySession
         if (r.rounds > 0) sb.append("، ").append(r.rounds).append(" جولة")
         sb.append("، ").append(r.timeSec).append(" ثانية للسؤال.")
         sb.append(" الجولات: ").append(r.kinds.joinToString("، ") { it.label }).append(".")
+        if (RoundKind.RACE in r.kinds) {
+            val all = PartyRules.RACE_CHOICES.all { it in r.raceTypes }
+            sb.append(" ألعاب السباق: ")
+            sb.append(if (all) "كلها" else PartyRules.RACE_CHOICES.filter { it in r.raceTypes }.joinToString("، ") { PartyNames.raceLabel(it) }).append(".")
+        }
         val bank = app.partyBank()
         sb.append(" التصنيفات: ").append(if (r.cats.isEmpty()) "الكل" else r.cats.joinToString("، ") { bank.catName(it) }).append(".")
         if (r.level != 0) sb.append(" المستوى: ").append(listOf("", "سهل", "متوسط", "صعب")[r.level]).append(".")
@@ -228,6 +233,7 @@ class PartyScreen(internal val app: CharaApp, internal val session: PartySession
         val pend = room?.pending() ?: emptyList()
         if (host && pend.isNotEmpty()) {
             ui.text("طلبات الانضمام (" + pend.size + ")", 696f, y + 14f, 26f, Pal.GOLD, Al.R)
+            ui.text("طابق الرقم مع ما يظهر على هاتف صديقك", 24f, y + 15f, 20f, Pal.MUTED, Al.L, Fonts.MED)
             y += 36f
             for (p in pend.take(2)) {
                 ui.card(24f, y, 672f, 88f, 22f, Pal.hex("#2a2210"), Pal.GOLD2, 3f)
@@ -388,7 +394,7 @@ class PartyScreen(internal val app: CharaApp, internal val session: PartySession
         "lost" -> "انقطع الاتصال بالغرفة."
         "unreachable" -> "تعذّر الوصول إلى الغرفة. تأكد أنكما على شبكة الواي‑فاي نفسها وأن العنوان صحيح."
         "left" -> "غادرتَ الغرفة."
-        else -> "انتهت الجلسة."
+        else -> "أغلق صاحب الغرفة الغرفة بعد انتهاء اللعبة. إلى لقاء في جولة أخرى!"
     }
 
     // ---------- for the screenshot runs ----------
