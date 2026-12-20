@@ -1,8 +1,9 @@
 package com.pugroups.charara.logic
 
-/** The five kinds of level; `key` is the name used in the data files. */
+/** The kinds of level; `key` is the name used in the data files. */
 enum class LevelType(val key: String) {
-    MATCH3("match3"), WORDS("words"), RIDDLE("riddle"), HIDDEN("hidden"), ATTIC("attic");
+    MATCH3("match3"), WORDS("words"), RIDDLE("riddle"), HIDDEN("hidden"), ATTIC("attic"),
+    WATER("water"), NUTS("nuts"), RECTS("rects"), ARROWS("arrows"), BLOCKS("blocks"), PICS("pics"), PROVERB("proverb");
 
     companion object {
         fun of(key: String): LevelType = values().first { it.key == key }
@@ -130,7 +131,7 @@ class GameData(
     val levels: List<Level>, val countries: List<Country>, val typeLabels: Map<LevelType, String>,
     val match: List<MatchCfg>, val words: List<WordsLevel>, val quiz: List<QuizLevel>,
     val things: Map<String, Thing>, val hidden: List<HiddenScene>, val attic: AtticData, val rooms: List<Room>,
-    val garden: List<Part>, val world: World
+    val garden: List<Part>, val world: World, val puzzles: Puzzles
 ) {
     val chapters: Int get() = maxOf(countries.size, (levels.maxOfOrNull { it.ch } ?: -1) + 1)
 
@@ -153,7 +154,7 @@ class GameData(
             m["goals"].list.map { g -> Goal(g["t"].str, g["k"].int(0), g["n"].int(0)) }
         )
 
-        /** `read("levels")` must return the text of data/levels.json, and so on for match, words, quiz, hidden, attic, palace. */
+        /** `read("levels")` must return the text of data/levels.json, and so on for match, words, quiz, hidden, attic, palace, puzzles. */
         fun load(read: (String) -> String): GameData {
             val lv = J(Json.parse(read("levels")))
             val labels = LinkedHashMap<LevelType, String>()
@@ -253,7 +254,8 @@ class GameData(
                 wj["sky"]["top"].str, wj["sky"]["horizon"].str, wj["light"]["sky"].str, wj["light"]["ground"].str, wj["light"]["sun"].str
             )
             val garden = pj["garden"].list.map { part(it) }
-            return GameData(levels, countries, labels, match, words, quiz, things, hidden, attic, rooms, garden, world)
+            val puzzles = Puzzles.parse(read("puzzles"))
+            return GameData(levels, countries, labels, match, words, quiz, things, hidden, attic, rooms, garden, world, puzzles)
         }
     }
 }

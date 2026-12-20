@@ -44,6 +44,8 @@ interface Painter {
     fun text(s: String, x: Float, y: Float, size: Float, c: Color, al: Al, weight: Int, a: Float = 1f)
     fun textW(s: String, size: Float, weight: Int): Float
     fun star(cx: Float, cy: Float, size: Float, c: Color, a: Float = 1f)
+    /** A picture of the atlas (an `item_...` name), centred, `size` units square. The preview tool draws it too; a painter without pictures ignores it. */
+    fun sprite(name: String, cx: Float, cy: Float, size: Float, a: Float = 1f) {}
 }
 
 /** `Painter` on top of the game's `Ui`. */
@@ -67,4 +69,5 @@ class UiPainter(private val ui: Ui) : Painter {
     override fun text(s: String, x: Float, y: Float, size: Float, c: Color, al: Al, weight: Int, a: Float) = ui.text(s, x + ox, y + oy, size, c, al, weight, a)
     override fun textW(s: String, size: Float, weight: Int) = ui.textW(s, size, weight)
     override fun star(cx: Float, cy: Float, size: Float, c: Color, a: Float) = ui.icon("star", cx + ox, cy + oy, size, c, a)
+    override fun sprite(name: String, cx: Float, cy: Float, size: Float, a: Float) = ui.sprite(name, cx + ox, cy + oy, size, size, 0f, Pal.WHITE, a)
 }

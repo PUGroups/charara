@@ -80,6 +80,17 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("result_win", 50) { app.closeModal(); app.finish(firstOf(LevelType.WORDS), 2, "وجدتَ كل الكلمات المطلوبة.") }
         step("result_room", 50) { app.closeModal(); app.finish(7, 3, null) }
         step("result_fail", 40) { app.closeModal(); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
+        // the puzzle kinds that came later: the level opens, a hint is shown, then one scripted move
+        val kinds = listOf(
+            "water" to LevelType.WATER, "nuts" to LevelType.NUTS, "rects" to LevelType.RECTS, "arrows" to LevelType.ARROWS,
+            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB
+        )
+        for ((name, type) in kinds) {
+            step(name, 20) { app.closeModal(); val i = firstOf(type); unlockTo(i); app.startLevel(i) }
+            step(name + "_hint", 14) { demo(0) }
+            step(name + "_move", if (type == LevelType.ARROWS) 7 else 36) { demo(1) }
+            if (type == LevelType.ARROWS || type == LevelType.BLOCKS) step(name + "_after", 40) { }
+        }
     }
 
     private fun step(name: String, wait: Int, act: () -> Unit) { steps.add(Step(name, wait, act)) }

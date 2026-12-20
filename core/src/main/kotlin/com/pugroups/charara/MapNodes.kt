@@ -30,6 +30,13 @@ internal object MapNodes {
         LevelType.RIDDLE -> K.RIDDLE
         LevelType.HIDDEN -> K.HIDDEN
         LevelType.ATTIC -> K.ATTIC
+        LevelType.WATER -> K.WATER_T
+        LevelType.NUTS -> K.NUTS
+        LevelType.RECTS -> K.RECTS
+        LevelType.ARROWS -> K.ARROWS
+        LevelType.BLOCKS -> K.BLOCKS
+        LevelType.PICS -> K.PICS
+        LevelType.PROVERB -> K.PROVERB
     }
 
     fun cup(p: Painter, cx: Float, cy: Float, s: Float, body: Color, rim: Color, a: Float) {

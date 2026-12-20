@@ -80,6 +80,25 @@ class AwtPainter(private val g: Graphics2D, override val viewH: Float, override 
         g.drawGlyphVector(gv, tx, y + oy + size * 0.36f)
     }
     override fun textW(s: String, size: Float, weight: Int): Float = if (s.isEmpty()) 0f else glyphs(s, size, weight).logicalBounds.width.toFloat()
+
+    private val atlasImg: BufferedImage? by lazy { runCatching { ImageIO.read(File("/home/claude/charara/assets/art/atlas.png")) }.getOrNull() }
+    private val atlasRects: Map<String, IntArray> by lazy {
+        val m = HashMap<String, IntArray>()
+        val text = File("/home/claude/charara/assets/art/atlas.json").readText()
+        Regex("\"([A-Za-z0-9_]+)\":\\{(?:\"half\":\\d+,)?\"r\":\\[(\\d+),(\\d+),(\\d+),(\\d+)\\]").findAll(text).forEach {
+            m[it.groupValues[1]] = intArrayOf(it.groupValues[2].toInt(), it.groupValues[3].toInt(), it.groupValues[4].toInt(), it.groupValues[5].toInt())
+        }
+        m
+    }
+    override fun sprite(name: String, cx: Float, cy: Float, size: Float, a: Float) {
+        val img = atlasImg ?: return
+        val r = atlasRects[name] ?: return
+        val old = g.composite
+        g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a.coerceIn(0f, 1f))
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+        g.drawImage(img.getSubimage(r[0], r[1], r[2], r[3]), (cx - size / 2f).toInt(), (cy + oy - size / 2f).toInt(), size.toInt(), size.toInt(), null)
+        g.composite = old
+    }
     override fun star(cx: Float, cy: Float, size: Float, c: Color, a: Float) {
         val p = Path2D.Float()
         val ro = size * 0.5f; val ri = ro * 0.45f
@@ -107,6 +126,7 @@ fun main(args: Array<String>) {
         "bounds" -> bounds(args)
         "map" -> mapMain(args)
         "birds" -> birdsMain(args)
+        "boards" -> boardsMain(args)
         else -> sheetMain(args)
     }
 }
@@ -211,4 +231,29 @@ private fun birdsMain(args: Array<String>) {
     g.dispose()
     ImageIO.write(img, "png", File(out, "birds.png"))
     println("birds: " + names.joinToString(" "))
+}
+
+/** `boards <out dir> [name]`: sample screens of the puzzle boards (several variants of each) side by side. */
+private fun boardsMain(args: Array<String>) {
+    val out = File(args.getOrElse(1) { "/tmp/boardprev" }); out.mkdirs()
+    val only = args.getOrNull(2)
+    for (name in com.pugroups.charara.BoardsPreviewApi.names()) {
+        if (only != null && only != name) continue
+        val n = if (name == "icons") 1 else 4
+        val sheet = BufferedImage(360 * n, 640, BufferedImage.TYPE_INT_ARGB)
+        val sg = sheet.createGraphics()
+        for (v in 0 until n) {
+            val img = BufferedImage(720, 1280, BufferedImage.TYPE_INT_ARGB)
+            val g = graphics(img)
+            val painter = AwtPainter(g, 1280f, 1.2f)
+            com.pugroups.charara.BoardsPreviewApi.render(painter, name, v)
+            g.dispose()
+            ImageIO.write(img, "png", File(out, "${name}_$v.png"))
+            sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            sg.drawImage(img.getScaledInstance(360, 640, java.awt.Image.SCALE_SMOOTH), 360 * v, 0, null)
+        }
+        sg.dispose()
+        ImageIO.write(sheet, "png", File(out, "${name}_sheet.png"))
+        println("board $name done")
+    }
 }

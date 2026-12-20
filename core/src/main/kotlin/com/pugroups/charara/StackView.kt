@@ -1,0 +1,276 @@
+package com.pugroups.charara
+
+import com.pugroups.charara.logic.StackCfg
+import com.pugroups.charara.logic.StackGen
+import com.pugroups.charara.logic.StackSort
+import kotlin.math.sin
+
+/**
+ * The colour-sorting levels. With `single` false they are tubes of coloured water (a whole run of one colour is poured);
+ * with `single` true they are nuts on bolts (one nut moves at a time). Tap a tube to lift it, tap another to pour or move.
+ */
+class StackView(private val api: GameApi, private val cfg: StackCfg, private val single: Boolean) : GameView() {
+    private class Fly(val a: Int, val b: Int, val n: Int, val c: Int, val dur: Float, var t: Float = 0f)
+
+    private var st: StackSort = fresh()
+    private val pp = UiPainter(api.ui)
+    private var sel = -1
+    private var t = 0f
+    private val lift = FloatArray(40)
+    private var fly: Fly? = null
+    private var hintFrom = -1
+    private var hintTo = -1
+    private var hintAt = -10f
+    private var hints = 0
+    private var over = false
+    private var finishAt = -1f
+    private var stuckShown = false
+    private var shake = -10f
+    private val sparks = ArrayList<FloatArray>()      // x, y, vx, vy, life, colour
+
+    init {
+        api.title(api.level.name)
+        api.enableHint(true)
+    }
+
+    private fun fresh(): StackSort = StackGen.make(cfg.colors, cfg.cap, cfg.empties, single, cfg.seed, cfg.scramble)
+
+    private fun anyMove(): Boolean {
+        for (a in 0 until st.count) for (b in 0 until st.count) if (st.canMove(a, b)) return true
+        return false
+    }
+
+    private fun doneCount(): Int = (0 until st.count).count { st.isDone(it) }
+
+    private fun stars(): Int = (3 - (if (st.added > 0) 1 else 0) - (if (hints >= 3) 1 else 0)).coerceAtLeast(1)
+
+    // ---------- input ----------
+    private fun tapTube(i: Int) {
+        if (over || fly != null) return
+        lastTapped = i
+        val sfx = api.sfx
+        if (sel < 0) {
+            if (st.cells(i).isEmpty() || st.isDone(i)) { sfx.miss(); shake = t; return }
+            sel = i; sfx.lift(); return
+        }
+        if (sel == i) { sel = -1; sfx.tick(); return }
+        if (st.canMove(sel, i)) { start(sel, i); return }
+        if (st.cells(i).isNotEmpty() && !st.isDone(i)) { sel = i; sfx.lift() } else { sel = -1; sfx.miss(); shake = t }
+    }
+
+    private fun start(a: Int, b: Int) {
+        fly = Fly(a, b, st.units(a, b), st.top(a), if (single) 0.46f else 0.72f)
+        hintFrom = -1; hintTo = -1
+        api.sfx.swap()
+    }
+
+    private fun landed(f: Fly) {
+        st.move(f.a, f.b)
+        sel = -1
+        stuckShown = false
+        api.sfx.snap()
+        if (st.isDone(f.b)) { api.sfx.chime(); burst(f.b, f.c) }
+        if (st.solved) {
+            over = true
+            finishAt = t + 1.0f
+            api.sfx.win()
+        }
+    }
+
+    private fun burst(i: Int, c: Int) {
+        val lay = layout ?: return
+        val cx = lay.cx(i)
+        val cy = lay.y(i) - 20f
+        for (k in 0 until 14) {
+            val ang = k * 0.45f
+            sparks.add(floatArrayOf(cx, cy, kotlin.math.cos(ang) * (60f + (k % 3) * 40f), kotlin.math.sin(ang) * (60f + (k % 3) * 40f) - 80f, 0.8f, c.toFloat()))
+        }
+    }
+
+    override fun hint() {
+        if (over || fly != null) return
+        val m = st.hint()
+        if (m == null) { api.toast("لا يوجد ما يُنصح به الآن: جرّب التراجع."); return }
+        hints++
+        hintFrom = m.from; hintTo = m.to; hintAt = t
+        sel = m.from
+        api.sfx.lift()
+        if (hints == 3) api.toast("بعد ثلاثة تلميحات تنقص نجمة.", 2.4f)
+    }
+
+    override fun onBack(): Boolean { if (sel >= 0) { sel = -1; return true }; return false }
+
+    override fun demo(stage: Int) {
+        if (stage == 0) { val m = st.hint(); if (m != null) sel = m.from }
+        else { val m = st.hint(); if (m != null) { sel = -1; start(m.from, m.to) } }
+    }
+
+    private var layout: StackArt.Layout? = null
+
+    // ---------- drawing ----------
+    override fun draw(ui: Ui, dt: Float, top: Float) {
+        t += dt
+        if (finishAt in 0f..t) { finishAt = -1f; api.win(stars(), "رتّبتَ كل الألوان في ${st.moves} حركة" + (if (st.added > 0) " (بأنبوب إضافي)." else ".")) }
+        api.pill("حركات " + st.moves)
+        val areaTop = top + 78f
+        val barH = 112f
+        val areaH = ui.h - areaTop - barH - 24f
+        val lay = StackArt.Layout(st.count, st.cap, single, areaTop, areaH)
+        layout = lay
+
+        // status line
+        ui.text("مكتمل " + doneCount() + "/" + cfg.colors, Ui.DW - 22f, top + 38f, 26f, Pal.MUTED, Al.R, Fonts.MED)
+        ui.text(if (single) "انقل الصامولة إلى برغي بلونها أو فارغ" else "اسكب اللون على مثله أو في أنبوب فارغ", 22f, top + 38f, 22f, Pal.MUTED, Al.L, Fonts.MED)
+
+        // input
+        if (ui.ptr.tap && !over && ui.enabled) { val i = lay.hit(ui.ptr.tapX, ui.ptr.tapY); if (i >= 0) tapTube(i) }
+        for (i in 0 until st.count) {
+            val want = if (i == sel && fly == null) 1f else if (fly != null && i == fly!!.a) 1f else 0f
+            lift[i] += (want - lift[i]) * minOf(1f, dt * 14f)
+        }
+        val f = fly
+        if (f != null) { f.t += dt; if (f.t >= f.dur) { fly = null; landed(f) } }
+        if (!over && fly == null && !stuckShown && !anyMove()) {
+            stuckShown = true
+            api.toast("لا توجد حركة ممكنة: تراجع أو أضف " + (if (single) "برغيًا." else "أنبوبًا."), 3f)
+        }
+        if (hintFrom >= 0 && t - hintAt > 4f) { hintFrom = -1; hintTo = -1 }
+
+        if (single) drawBolts(ui, lay) else drawTubes(ui, lay)
+
+        // sparks
+        val it = sparks.iterator()
+        while (it.hasNext()) {
+            val s = it.next()
+            s[4] -= dt
+            if (s[4] <= 0f) { it.remove(); continue }
+            s[0] += s[2] * dt; s[1] += s[3] * dt; s[3] += 260f * dt
+            pp.circle(s[0], s[1], 6f * (s[4] / 0.8f) + 2f, StackArt.COLORS[s[5].toInt().coerceIn(1, 10)], s[4].coerceAtMost(1f))
+        }
+
+        // bottom bar
+        val by = ui.h - barH
+        ui.rect(-ui.ox, by - 8f, ui.w, barH + 8f, Pal.PANEL)
+        ui.rect(-ui.ox, by - 8f, ui.w, 2f, Pal.LINE)
+        if (ui.button(24f, by + 14f, 190f, 80f, "تراجع", false, st.canUndo && fly == null && !over)) { st.undo(); sel = -1; stuckShown = false; api.sfx.swap() }
+        val addLabel = if (single) "برغي إضافي" else "أنبوب إضافي"
+        if (ui.button(236f, by + 14f, 260f, 80f, addLabel, false, st.added == 0 && fly == null && !over && st.count < 15)) {
+            st.addTube(); stuckShown = false; api.sfx.chime()
+            api.toast("أُضيف ${if (single) "برغي" else "أنبوب"} فارغ، ولن تنال أكثر من نجمتين.", 2.8f)
+        }
+        if (ui.button(518f, by + 14f, 178f, 80f, "من جديد", false, fly == null && !over)) { st = fresh(); sel = -1; hints = 0; stuckShown = false; api.sfx.swap() }
+    }
+
+    private fun layersOf(i: Int, trim: Float = 0f, addC: Int = 0, add: Float = 0f): List<Layer> {
+        val out = ArrayList<Layer>()
+        val cells = st.cells(i)
+        var k = 0
+        while (k < cells.size) {
+            var j = k
+            while (j < cells.size && cells[j] == cells[k]) j++
+            out.add(Layer(cells[k], (j - k).toFloat()))
+            k = j
+        }
+        var rem = trim
+        while (rem > 0.001f && out.isNotEmpty()) {
+            val l = out[out.size - 1]
+            if (l.u <= rem + 1e-4f) { rem -= l.u; out.removeAt(out.size - 1) } else { out[out.size - 1] = Layer(l.c, l.u - rem); rem = 0f }
+        }
+        if (add > 0f) {
+            if (out.isNotEmpty() && out[out.size - 1].c == addC) { val l = out.removeAt(out.size - 1); out.add(Layer(addC, l.u + add)) } else out.add(Layer(addC, add))
+        }
+        return out
+    }
+
+    private fun units(i: Int): Int = st.cells(i).size
+
+    /** A point on the arc a stream (or a nut) follows from (x0, y0) over a peak to (x1, y1). */
+    private fun arc(x0: Float, y0: Float, x1: Float, y1: Float, peakY: Float, s: Float, out: FloatArray) {
+        val cx = (x0 + x1) / 2f
+        val u = 1f - s
+        out[0] = u * u * x0 + 2f * u * s * cx + s * s * x1
+        out[1] = u * u * y0 + 2f * u * s * peakY + s * s * y1
+    }
+
+    private fun drawTubes(ui: Ui, lay: StackArt.Layout) {
+        val f = fly
+        val pt = FloatArray(2)
+        for (i in 0 until st.count) {
+            var y = lay.y(i) - lift[i] * lay.unit * 0.55f
+            var x = lay.x(i)
+            if (i == shakeTarget()) x += sin((t - shake) * 60f) * 5f * (1f - (t - shake) / 0.3f).coerceIn(0f, 1f)
+            var trim = 0f
+            var add = 0f
+            var addC = 0
+            if (f != null) {
+                val u = (f.t / f.dur).coerceIn(0f, 1f)
+                val pour = Kit.smooth((u - 0.18f) / 0.62f)
+                if (i == f.a) trim = f.n * pour
+                if (i == f.b) { add = f.n * pour; addC = f.c }
+            }
+            val glow = if (i == hintTo) Pal.hex("#8fe6d6") else if (i == hintFrom) Pal.GOLD else null
+            StackArt.tube(pp, x, y, lay.itemW, lay.itemH, lay.unit, layersOf(i, trim, addC, add), st.isDone(i) && trim == 0f, glow, t)
+        }
+        if (f != null) {
+            val u = (f.t / f.dur).coerceIn(0f, 1f)
+            val ax = lay.cx(f.a)
+            val ay = lay.y(f.a) - lift[f.a] * lay.unit * 0.55f - 4f
+            val bx = lay.cx(f.b)
+            val surfaceB = lay.y(f.b) + lay.itemH - 6f - (units(f.b) + f.n * Kit.smooth((u - 0.18f) / 0.62f)) * lay.unit
+            val peak = minOf(ay, lay.y(f.b)) - lay.unit * 1.6f
+            val head = Kit.smooth((u - 0.08f) / 0.42f)
+            val tail = Kit.smooth((u - 0.55f) / 0.40f)
+            if (head > tail) {
+                var prevX = 0f
+                var prevY = 0f
+                val col = StackArt.COLORS[f.c]
+                val steps = 18
+                for (k in 0..steps) {
+                    val s = tail + (head - tail) * k / steps
+                    arc(ax, ay, bx, surfaceB, peak, s, pt)
+                    if (k > 0) Kit.capsule(pp, prevX, prevY, pt[0], pt[1], lay.itemW * 0.13f, col)
+                    prevX = pt[0]; prevY = pt[1]
+                }
+            }
+        }
+    }
+
+    private fun shakeTarget(): Int = if (t - shake < 0.3f) lastTapped else -1
+    private var lastTapped = -1
+
+    private fun drawBolts(ui: Ui, lay: StackArt.Layout) {
+        val f = fly
+        val pt = FloatArray(2)
+        val nutW = lay.itemW * 0.84f
+        val nutH = lay.unit * 0.96f
+        for (i in 0 until st.count) {
+            val baseY = lay.y(i) + lay.itemH
+            val cx = lay.cx(i)
+            val glow = if (i == hintTo) Pal.hex("#8fe6d6") else if (i == hintFrom) Pal.GOLD else null
+            StackArt.bolt(pp, cx, baseY, lay.itemH - 10f, lay.itemW, glow, t)
+            val cells = st.cells(i)
+            val shown = if (f != null && i == f.a) cells.size - 1 else cells.size
+            for (j in 0 until shown) {
+                var cy = baseY - 18f - (j + 0.5f) * lay.unit
+                if (j == cells.size - 1 && lift[i] > 0.01f) cy -= lift[i] * lay.unit * 1.25f
+                StackArt.nut(pp, cx, cy, nutW, nutH, cells[j])
+            }
+            if (st.isDone(i)) {
+                val ty = baseY - lay.itemH - 22f
+                pp.circle(cx, ty, 15f, Pal.hex("#2fbf5b"))
+                Kit.check(pp, cx, ty, 24f, Pal.WHITE)
+            }
+        }
+        if (f != null) {
+            val u = (f.t / f.dur).coerceIn(0f, 1f)
+            val sA = st.cells(f.a).size
+            val ax = lay.cx(f.a)
+            val ay = lay.y(f.a) + lay.itemH - 18f - (sA - 0.5f) * lay.unit - lift[f.a] * lay.unit * 1.25f
+            val bx = lay.cx(f.b)
+            val by = lay.y(f.b) + lay.itemH - 18f - (st.cells(f.b).size + 0.5f) * lay.unit
+            val peak = minOf(lay.y(f.a), lay.y(f.b)) - lay.unit * 1.4f
+            arc(ax, ay, bx, by, peak, Kit.smooth(u), pt)
+            StackArt.nut(pp, pt[0], pt[1], nutW, nutH, f.c)
+        }
+    }
+}

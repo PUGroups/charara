@@ -396,14 +396,16 @@ object Cases {
             if (d.failed()) break
         }
         d.eq("store final", sorted(legacy(Json.parse(st.toJson()))), sorted(fx["final"].raw))
-        val camp = Campaign(data.levels)
+        // the fixture comes from the first 32 levels (ids L1..L32); the later puzzle levels (N1..) are checked in PuzzlesTest
+        val first = data.levels.filter { it.id.startsWith("L") }
+        val camp = Campaign(first)
         for ((i, c) in fx["campaign"].list.withIndex()) {
             val s = Store.restore(Json.write(c["store"].raw))
-            val unlocked = data.levels.indices.joinToString("") { if (camp.unlocked(s, it)) "1" else "0" }
+            val unlocked = first.indices.joinToString("") { if (camp.unlocked(s, it)) "1" else "0" }
             val rooms = (0..4).joinToString("") { if (camp.roomOpen(s, it)) "1" else "0" }
             d.eq("campaign $i", "$unlocked|${camp.current(s)}|$rooms", c["out"].str)
         }
-        d.eq("campaign indexOf", data.levels.map { camp.indexOf(it.id) }, fx["indexOf"].ints())
+        d.eq("campaign indexOf", first.map { camp.indexOf(it.id) }, fx["indexOf"].ints())
         d.eq("campaign total", camp.totalStars(), fx["total"].int)
         d.eq("campaign chapterStart", (0..4).map { camp.chapterStart(it) }, fx["chapterStart"].ints())
         return d.list
@@ -443,7 +445,7 @@ object Cases {
     fun dataFiles(): List<String> {
         val d = Diffs()
         val g = data
-        d.eq("levels count", g.levels.size, 32)
+        d.eq("levels count", g.levels.size, 56)
         d.eq("chapters", g.chapters, 4)
         d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham"))
         for ((ci, c) in g.countries.withIndex()) {
@@ -461,6 +463,13 @@ object Cases {
                 LevelType.RIDDLE -> l.ref in g.quiz.indices
                 LevelType.HIDDEN -> l.ref in g.hidden.indices
                 LevelType.ATTIC -> true
+                LevelType.WATER -> l.ref in g.puzzles.water.indices
+                LevelType.NUTS -> l.ref in g.puzzles.nuts.indices
+                LevelType.RECTS -> l.ref in g.puzzles.rects.indices
+                LevelType.ARROWS -> l.ref in g.puzzles.arrows.indices
+                LevelType.BLOCKS -> l.ref in g.puzzles.blocks.indices
+                LevelType.PICS -> l.ref in g.puzzles.pics.indices
+                LevelType.PROVERB -> l.ref in g.puzzles.proverbs.indices
             }
             if (!ok) d.note("level $i (${l.id}) points at missing data ${l.type.key}[${l.ref}]")
         }

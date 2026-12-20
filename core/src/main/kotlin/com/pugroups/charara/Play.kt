@@ -51,6 +51,13 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
             LevelType.WORDS -> WordsView(api, app.data.words[level.ref])
             LevelType.RIDDLE -> QuizView(api, app.data.quiz[level.ref])
             LevelType.ATTIC -> AtticView(api, app.data.attic)
+            LevelType.WATER -> StackView(api, app.data.puzzles.water[level.ref], false)
+            LevelType.NUTS -> StackView(api, app.data.puzzles.nuts[level.ref], true)
+            LevelType.RECTS -> RectsView(api, app.data.puzzles.rects[level.ref])
+            LevelType.ARROWS -> ArrowsView(api, app.data.puzzles.arrows[level.ref])
+            LevelType.BLOCKS -> BlocksView(api, app.data.puzzles.blocks[level.ref])
+            LevelType.PICS -> PicsView(api, app.data.puzzles.pics[level.ref])
+            LevelType.PROVERB -> ProverbView(api, app.data.puzzles.proverbs[level.ref])
             else -> null
         }
     }
