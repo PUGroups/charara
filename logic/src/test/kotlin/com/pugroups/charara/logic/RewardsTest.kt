@@ -31,16 +31,16 @@ class RewardsTest {
     }
 
     @Test fun aWonLevelPaysMoreForMoreStars() {
-        assertEquals(10, CoinRules.reward(1))
-        assertEquals(15, CoinRules.reward(2))
-        assertEquals(20, CoinRules.reward(3))
-        assertEquals(10, CoinRules.reward(0))
-        assertEquals(20, CoinRules.reward(9))
+        assertEquals(3, CoinRules.reward(1))
+        assertEquals(5, CoinRules.reward(2))
+        assertEquals(10, CoinRules.reward(3))
+        assertEquals(3, CoinRules.reward(0))
+        assertEquals(10, CoinRules.reward(9))
         val s = Store()
         s.gainCoins(CoinRules.reward(3))
-        assertEquals(CoinRules.START + 20, s.coins)
+        assertEquals(CoinRules.START + 10, s.coins)
         s.gainCoins(-7)
-        assertEquals(CoinRules.START + 20, s.coins)
+        assertEquals(CoinRules.START + 10, s.coins)
         s.gainCoins(10_000_000)
         assertEquals(CoinRules.MAX, s.coins)
     }

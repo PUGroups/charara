@@ -27,8 +27,8 @@ android {
         applicationId 'com.pugroups.charara'
         minSdk 21
         targetSdk 34
-        versionCode (project.findProperty('appVersionCode') ?: '1').toString().toInteger()
-        versionName (project.findProperty('appVersionName') ?: '1.0').toString()
+        versionCode = Integer.parseInt((project.findProperty('appVersionCode') ?: '1').toString())
+        versionName = (project.findProperty('appVersionName') ?: '1.0').toString()
     }
 
     compileOptions {
@@ -56,7 +56,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig (System.getenv('RELEASE_KEYSTORE') != null ? signingConfigs.release : signingConfigs.debug)
+            signingConfig = (System.getenv('RELEASE_KEYSTORE') != null ? signingConfigs.release : signingConfigs.debug)
         }
     }
 }

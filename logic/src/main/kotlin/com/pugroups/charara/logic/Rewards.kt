@@ -11,8 +11,8 @@ object CoinRules {
     const val HINT = 10
     const val MAX = 99_999
 
-    /** What a won level pays for the stars it was won with: 10, 15 or 20 (coins come in pieces of 5, 3 and 2: see [PIECES]). */
-    fun reward(stars: Int): Int = 5 + 5 * stars.coerceIn(1, 3)
+    /** What a won level pays for the stars it was won with: 3, 5 or 10 (coins come in pieces of 5, 3 and 2: see [PIECES]). */
+    fun reward(stars: Int): Int = when (stars.coerceIn(1, 3)) { 1 -> 3; 2 -> 5; else -> 10 }
 
     /** The pieces coins are paid in: five, three and two coins. */
     val PIECES = intArrayOf(5, 3, 2)
