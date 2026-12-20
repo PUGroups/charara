@@ -60,7 +60,8 @@ internal class CountryLayout(val th: Theme, val n: Int) {
             floatArrayOf(x, h - BOTTOM - i * STEP)
         }
         val rv = th.river
-        riverY0 = if (rv != null) nodes[min(rv.afterNode, n - 2)][1] - 62f else -1000f
+        // the themes say "after level k" for a country of REF_LEVELS levels: a longer road keeps the river in the same place along it
+        riverY0 = if (rv != null) nodes[(rv.afterNode * n / REF_LEVELS).coerceIn(0, n - 2)][1] - 62f else -1000f
         route()
         val top = Placed(th.top, nodes[n - 1][0].coerceIn(-LandmarkBounds.of(th.top)[0], W + LandmarkBounds.of(th.top)[0]), nodes[n - 1][1] - 70f, 1f)
         topLandmark = top
@@ -128,10 +129,20 @@ internal class CountryLayout(val th: Theme, val n: Int) {
     }
 
     // ---------- the landmarks ----------
+    /** The theme's landmarks; on a long road each one that is not on the coast is seen a second time further along, smaller, on the other side. */
+    private fun specsFor(): List<LmSpec> {
+        if (n < LONG_ROAD) return th.landmarks
+        val more = th.landmarks.filter { !it.coast }.map {
+            val t2 = if (it.t < 0.5f) it.t + 0.27f else it.t - 0.21f
+            LmSpec(it.kind, t2.coerceIn(0.08f, 0.88f), -it.side, false, 0.86f)
+        }
+        return th.landmarks + more
+    }
+
     private fun placeLandmarks() {
         val rv = th.river
         val m = trailX.size
-        for (sp in th.landmarks) {
+        for (sp in specsFor()) {
             val b = LandmarkBounds.of(sp.kind)
             if (sp.coast) {
                 // on the shore, on the side away from the pier
@@ -148,7 +159,7 @@ internal class CountryLayout(val th: Theme, val n: Int) {
                 val wantX = px + sp.side * (70f + (if (sp.side > 0) -b[0] else b[1]))
                 var cx = -b[0] + 8f
                 while (cx <= W - b[1] - 8f) {
-                    val cand = Placed(sp.kind, cx, py - 44f, 1f)
+                    val cand = Placed(sp.kind, cx, py - 44f, sp.scale)
                     val score = collide(cand, rv) + 90f * abs(t - t0) + 0.03f * abs(cx - wantX) + (if ((cx - px) * sp.side < 0f) 10f else 0f)
                     if (score < bestScore) { bestScore = score; best = cand }
                     cx += 24f
@@ -195,7 +206,8 @@ internal class CountryLayout(val th: Theme, val n: Int) {
         val rv = th.river
         val lands = landmarks + topLandmark
         var tries = 0
-        while (props.size < 120 && tries < 1800) {
+        val cap = min(300, 120 * n / REF_LEVELS)
+        while (props.size < cap && tries < cap * 15) {
             tries++
             val x = 22f + rng.next().toFloat() * (W - 44f)
             val y = HORIZON + 40f + rng.next().toFloat() * (shoreY - 40f - HORIZON - 40f)
@@ -256,7 +268,7 @@ internal class CountryLayout(val th: Theme, val n: Int) {
     }
 
     private fun placeClouds() {
-        val cnt = 7
+        val cnt = max(7, 7 * n / REF_LEVELS)
         for (i in 0 until cnt) {
             val y = 90f + (h - 260f) * (i + 0.2f + 0.6f * rng.next().toFloat()) / cnt
             val x = rng.next().toFloat() * (W + 200f) - 100f
@@ -267,6 +279,9 @@ internal class CountryLayout(val th: Theme, val n: Int) {
 
     companion object {
         const val W = 720f
+        /** The number of levels the themes were drawn for (the river's place, how many trees and clouds), and from where a road counts as long. */
+        const val REF_LEVELS = 14
+        const val LONG_ROAD = 20
         const val STEP = 156f
         const val TOP = 420f
         const val BOTTOM = 470f

@@ -3,7 +3,7 @@ package com.pugroups.charara
 import com.badlogic.gdx.graphics.Color
 
 /** A landmark on a map: `t` is how far along the road it stands (0 start, 1 end), `side` the side of the road it likes (-1 left, 1 right). */
-internal class LmSpec(val kind: String, val t: Float, val side: Int, val coast: Boolean = false)
+internal class LmSpec(val kind: String, val t: Float, val side: Int, val coast: Boolean = false, val scale: Float = 1f)
 
 /** A kind of small thing on the ground and how often it is chosen. */
 internal class PropW(val kind: Int, val w: Int)

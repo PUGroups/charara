@@ -4,6 +4,11 @@
  * The furniture generators (web/js/data/furn.js) are run here, so the Kotlin game reads finished geometry instead of porting 19 generators.
  * Run from the repository root:  node tools/export-data.js
  */
+if (!process.argv.includes("--force-legacy")) {
+  console.error("tools/export-data.js was the one-time export from the web game. Running it now would overwrite the current data (levels, match, words, quiz, hidden) with the first version.\n" +
+    "The data is edited through tools/make-extra.py, tools/make-puzzles.py and tools/content/ (see README.md). Pass --force-legacy only to redo the first export on purpose.");
+  process.exit(1);
+}
 const fs = require("fs"), path = require("path");
 const AL = require("./node-load.js")([
   "core/util", "data/items", "data/board", "data/riddles", "data/match-levels", "data/words-data", "data/quiz-data",

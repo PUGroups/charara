@@ -1,5 +1,7 @@
 package com.pugroups.charara.logic
 
+import kotlin.math.ceil
+
 /** Best result of one level: stars 0..3 and how many times it was played. */
 class Progress(var s: Int, var n: Int)
 
@@ -22,6 +24,8 @@ class Store {
     val own = LinkedHashMap<String, String>()
     /** The areas (rooms) of the palaces that were bought. */
     val areas = LinkedHashSet<String>()
+    /** The palace being furnished (its id) and the room in it that was open last. */
+    var palace = "andalus"
     var room = 0
     var mute = false
     var hearts = HeartRules.MAX
@@ -76,7 +80,10 @@ class Store {
     }
 
     /** How many places of the room are furnished, and how many there are. */
-    fun roomProgress(room: Room): Pair<Int, Int> = Pair(room.slots.count { owns(it.id) }, room.slots.size)
+    fun roomProgress(room: RoomInfo): Pair<Int, Int> = Pair(room.slots.count { owns(it.id) }, room.slots.size)
+
+    /** The same for a whole palace. */
+    fun palaceProgress(p: PalaceInfo): Pair<Int, Int> = Pair(p.rooms.sumOf { r -> r.slots.count { owns(it.id) } }, p.slotCount)
 
     // ---------- hearts ----------
     /** Brings the heart count up to date: one heart per [HeartRules.REGEN_MS] since the clock started. */
@@ -156,7 +163,7 @@ class Store {
         return Json.write(
             linkedMapOf<String, Any?>(
                 "v" to VERSION, "lv" to lvm, "spent" to spent, "bonus" to bonus, "own" to own, "areas" to areas.toList(),
-                "room" to room, "mute" to mute,
+                "pal" to palace, "room" to room, "mute" to mute,
                 "hp" to hearts, "hts" to heartTs, "wl" to wheelLeft, "wts" to wheelTs,
                 "sts" to skyTs, "sd" to skyDay, "st" to skyToday
             )
@@ -185,6 +192,7 @@ class Store {
             for (a in o["areas"].list) (a.raw as? String)?.let { s.areas.add(it) }
             s.spent = maxOf(0, o["spent"].int(0))
             s.bonus = maxOf(0, o["bonus"].int(0))
+            s.palace = o["pal"].str("andalus")
             s.room = maxOf(0, o["room"].int(0))
             s.mute = o["mute"].truthy
             s.hearts = o["hp"].int(HeartRules.MAX).coerceIn(0, HeartRules.MAX)
@@ -221,9 +229,26 @@ class Campaign(private val levels: List<Level>) {
     fun chapterStars(store: Store, ch: Int): Int = levels.filter { it.ch == ch }.sumOf { store.stars(it.id) }
     fun chapterCount(): Int = (levels.maxOfOrNull { it.ch } ?: -1) + 1
 
+    /** The palace of a country (a chapter) is reached when the first level of the chapter is unlocked. */
     fun roomOpen(store: Store, room: Int): Boolean {
         val i = chapterStart(room)
         return i >= 0 && unlocked(store, i)
+    }
+
+    /** How many levels of the chapter have a star. */
+    fun chapterDone(store: Store, ch: Int): Int = levels.count { it.ch == ch && store.done(it.id) }
+
+    /** How many finished levels of its country a story room asks for (`unlock` is a fraction of the chapter). */
+    fun levelsNeeded(ch: Int, unlock: Double): Int = if (unlock <= 0.0) 0 else minOf(chapterSize(ch), ceil(unlock * chapterSize(ch) - 1e-9).toInt())
+
+    /**
+     * Is a room of the palace of chapter `ch` open? A story room opens with the levels of the country (`unlock` = the fraction of them that must be
+     * finished, 0 = the palace itself); an area opens when it has been bought (`bought`) and the palace is reached.
+     */
+    fun roomOpen(store: Store, ch: Int, room: RoomInfo, bought: Boolean): Boolean {
+        if (!roomOpen(store, ch)) return false
+        if (room.area) return bought
+        return chapterDone(store, ch) >= levelsNeeded(ch, room.unlock)
     }
 
     fun totalStars(): Int = levels.size * 3

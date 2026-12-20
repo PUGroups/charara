@@ -83,11 +83,11 @@ class HeartsModal(private val title: String, private val startLevel: Int = -1) :
         card.custom(76f) { u, x, y, w -> RewardsHud.heartsRow(u, x + w / 2f, y + 38f, n) }
         val line = when {
             n >= HeartRules.MAX -> "قلوبك ممتلئة."
-            n == 0 -> "يعود قلب بعد " + clock(st.nextHeartMs(now)) + " دقيقة."
-            else -> "القلب التالي بعد " + clock(st.nextHeartMs(now)) + " دقيقة."
+            n == 0 -> "يعود قلب بعد " + clock(st.nextHeartMs(now)) + "."
+            else -> "القلب التالي بعد " + clock(st.nextHeartMs(now)) + "."
         }
         card.para(ui, line, 28f, Pal.INK, Fonts.BOLD)
-        card.para(ui, "تخسر قلبًا إذا فشلتَ في مرحلة، ويعود قلب كل ٢٠ دقيقة. يمكنك أيضًا كسبه الآن:", 22f, Pal.MUTED)
+        card.para(ui, "تخسر قلبًا إذا فشلتَ في مرحلة، ويعود قلب كل " + (HeartRules.REGEN_MS / 60000L) + " دقيقة. يمكنك أيضًا كسبه الآن:", 22f, Pal.MUTED)
         card.space(2f)
         if (startLevel >= 0 && n > 0) card.button("ابدأ المرحلة", true) { app.closeModal(); app.startLevel(startLevel) }
         card.button("تحدّي القلب: لغز صعب يمنحك قلبًا", startLevel < 0 || n == 0, n < HeartRules.MAX) { app.closeModal(); app.startChallenge() }
@@ -164,8 +164,8 @@ class WheelModal(private val startLevel: Int = -1) : Modal() {
         card.title(ui, "عجلة الحظ", 44f)
         val info = when {
             spinning -> "…"
-            spins > 0 -> "لديك " + spins + (if (spins == 1) " محاولة" else " محاولات") + " في هذه النصف ساعة"
-            else -> "تعود المحاولات بعد " + clock(app.store.wheelWaitMs(now)) + " دقيقة"
+            spins > 0 -> "لديك " + spins + (if (spins == 1) " محاولة" else " محاولات") + " في كل نصف ساعة"
+            else -> "تعود المحاولات بعد " + clock(app.store.wheelWaitMs(now))
         }
         card.para(ui, info, 24f, Pal.MUTED)
         card.custom(400f) { u, x, y, w ->
@@ -206,9 +206,13 @@ class ChallengeModal(private val won: Boolean, private val note: String) : Modal
             card.para(ui, if (n >= HeartRules.MAX) "قلوبك ممتلئة الآن." else "ربحتَ قلبًا. لديك الآن " + n + " من " + HeartRules.MAX + ".", 28f, Pal.INK, Fonts.BOLD)
         } else card.para(ui, "لا شيء يُخسر: جرّب تحدّيًا آخر متى شئت.", 26f, Pal.INK)
         card.space(4f)
-        if (!won || n < HeartRules.MAX) card.button("تحدٍّ آخر", !won) { app.startChallenge() }
-        else card.button("المراحل", true) { app.goMap() }
-        card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
+        if (!won || n < HeartRules.MAX) {
+            card.button("تحدٍّ آخر", !won) { app.startChallenge() }
+            card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
+        } else {
+            card.button("المراحل", true) { app.goMap() }
+            card.buttons2("القصر", { app.goHub(true) }, "تحدٍّ آخر", { app.startChallenge() })
+        }
         card.draw(ui)
         val pop = Ease.outBack((t / 0.35f).coerceIn(0f, 1f))
         if (won) Ribbon.draw(ui, "أحسنت!", Ui.DW / 2f, card.top + 2f, 440f * (0.55f + 0.45f * pop), Pal.hex("#ff8aa0"), Pal.hex("#d93a5a"), Pal.hex("#8f2240"))

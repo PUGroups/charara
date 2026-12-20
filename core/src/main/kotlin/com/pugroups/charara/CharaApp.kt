@@ -200,24 +200,51 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     }
 
     // ---------- finishing a level ----------
+    /** Is there something in a palace the player can buy now: a piece for an open room, or an area for sale? */
     fun affordable(): Boolean {
         val bal = store.balance()
-        return data.rooms.withIndex().any { (ri, r) ->
-            campaign.roomOpen(store, ri) && r.slots.any { !store.owns(it.id) && it.cost <= bal }
+        for (p in data.palaces) {
+            val ch = data.chapterOf(p)
+            if (!campaign.roomOpen(store, ch)) continue
+            for (r in p.rooms) {
+                val bought = store.ownsArea(p.areaKey(r))
+                if (r.area && !bought) { if (r.price <= bal) return true; continue }
+                if (campaign.roomOpen(store, ch, r, bought) && r.slots.any { !store.owns(it.id) && it.cost <= bal }) return true
+            }
         }
+        return false
+    }
+
+    /** The story rooms that are open now, as keys ("palace.room"): the difference between two calls says what a level opened. */
+    fun openStoryRooms(): Set<String> {
+        val out = LinkedHashSet<String>()
+        for (p in data.palaces) {
+            val ch = data.chapterOf(p)
+            for (r in p.rooms) if (!r.area && campaign.roomOpen(store, ch, r, false)) out.add(p.areaKey(r))
+        }
+        return out
+    }
+
+    /** «المكتبة» في قصر الأندلس: a room named by its key. */
+    fun describeRoom(key: String): String {
+        for (p in data.palaces) for (r in p.rooms) if (p.areaKey(r) == key) return "«" + r.name + "» في " + p.name
+        return "غرفة جديدة"
     }
 
     fun finish(i: Int, stars: Int, note: String?) {
         val lv = data.levels[i]
         val best0 = store.stars(lv.id)
+        val before = openStoryRooms()
         val r = store.record(lv.id, stars)
         save()
         val next = if (i + 1 < data.levels.size) i + 1 else -1
         val last = next < 0
         val newRoom = !last && data.levels[next].ch != lv.ch
         if (newRoom) { mapCountry = data.levels[next].ch; mapNewCountry = true }
+        val fresh = openStoryRooms().firstOrNull { it !in before }
         val extra = when {
-            newRoom -> "فُتحت غرفة جديدة في القصر: «" + data.rooms[data.levels[next].ch].name + "»."
+            newRoom && fresh != null -> "فُتح قصر جديد! وفيه " + describeRoom(fresh) + "."
+            fresh != null -> "فُتحت " + describeRoom(fresh) + "."
             r.gain > 0 && affordable() -> "رصيدك " + store.balance() + " ★ يكفي لتجهيز شيء جديد في القصر."
             last -> "أنهيتَ كل المراحل. يمكنك إعادة أي مرحلة لتكسب نجومًا أكثر."
             else -> ""

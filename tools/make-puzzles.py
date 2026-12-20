@@ -85,6 +85,69 @@ proverbs = [
     proverb_cfg("qawl_amal", 838),
 ]
 
+
+# ---------------- the extra levels: the same kinds, bigger and harder, two or three of each in every country ----------------
+water += [
+    {"name": "نوافير الحمراء", "colors": 5, "cap": 4, "empties": 2, "seed": 505},
+    {"name": "أحواض الرياض", "colors": 7, "cap": 4, "empties": 2, "seed": 606},
+    {"name": "جداول الوادي", "colors": 7, "cap": 4, "empties": 2, "seed": 707},
+    {"name": "عيون الصحراء", "colors": 8, "cap": 4, "empties": 2, "seed": 808},
+    {"name": "سواقي الدلتا", "colors": 9, "cap": 4, "empties": 2, "seed": 909},
+    {"name": "ترع النيل", "colors": 10, "cap": 4, "empties": 2, "seed": 1010},
+    {"name": "ينابيع الجبل", "colors": 9, "cap": 4, "empties": 2, "seed": 1111},
+    {"name": "أنهار الشام", "colors": 10, "cap": 4, "empties": 2, "seed": 1212},
+]
+nuts += [
+    {"name": "مسامير الصاغة", "colors": 5, "cap": 4, "empties": 2, "seed": 1313},
+    {"name": "ورشة الصفّارين", "colors": 7, "cap": 4, "empties": 2, "seed": 1414},
+    {"name": "ورشة القاهرة", "colors": 9, "cap": 4, "empties": 2, "seed": 1515},
+    {"name": "ورشة حلب", "colors": 10, "cap": 4, "empties": 2, "seed": 1616},
+]
+rects += [
+    {"name": "رقعة الحمراء", "w": 5, "h": 6, "seed": 1717, "maxArea": 7},
+    {"name": "رقعة الجامع", "w": 6, "h": 6, "seed": 1818, "maxArea": 8},
+    {"name": "رقعة القصبة", "w": 6, "h": 7, "seed": 1919, "maxArea": 8},
+    {"name": "رقعة الزليج", "w": 7, "h": 6, "seed": 2020, "maxArea": 9},
+    {"name": "رقعة الجيزة", "w": 7, "h": 7, "seed": 2121, "maxArea": 9},
+    {"name": "رقعة الكرنك", "w": 7, "h": 8, "seed": 2222, "maxArea": 10},
+    {"name": "رقعة بردى", "w": 7, "h": 8, "seed": 2323, "maxArea": 10},
+    {"name": "رقعة الأموي", "w": 7, "h": 8, "seed": 2424, "maxArea": 12},
+]
+arrows += [
+    {"name": "دروب قرطبة", "w": 7, "h": 10, "seed": 2525, "fill": 0.68, "minLen": 2, "maxLen": 8},
+    {"name": "أزقّة غرناطة", "w": 8, "h": 11, "seed": 2626, "fill": 0.70, "minLen": 2, "maxLen": 9},
+    {"name": "دروب الأوراس", "w": 8, "h": 12, "seed": 2727, "fill": 0.70, "minLen": 2, "maxLen": 9},
+    {"name": "أزقّة القصبة", "w": 9, "h": 13, "seed": 2828, "fill": 0.71, "minLen": 2, "maxLen": 10},
+    {"name": "دهاليز الكرنك", "w": 9, "h": 13, "seed": 2929, "fill": 0.72, "minLen": 2, "maxLen": 10},
+    {"name": "ممرّات الدلتا", "w": 10, "h": 14, "seed": 3030, "fill": 0.72, "minLen": 2, "maxLen": 10},
+    {"name": "أسواق دمشق", "w": 10, "h": 14, "seed": 3131, "fill": 0.73, "minLen": 2, "maxLen": 10},
+    {"name": "أبراج حلب", "w": 11, "h": 16, "seed": 3232, "fill": 0.74, "minLen": 2, "maxLen": 11},
+]
+blocks += [
+    {"name": "فسيفساء قرطبة", "target": 350, "seed": 3333, "prefill": 4, "par": 26},
+    {"name": "زخارف الحمراء", "target": 600, "seed": 3434, "prefill": 6, "par": 43},
+    {"name": "نقوش القصبة", "target": 700, "seed": 3535, "prefill": 8, "par": 48},
+    {"name": "قباب تلمسان", "target": 1000, "seed": 3636, "prefill": 10, "par": 60},
+    {"name": "حجارة الأهرام", "target": 1100, "seed": 3737, "prefill": 10, "par": 69},
+    {"name": "ألواح الأقصر", "target": 1300, "seed": 3838, "prefill": 12, "par": 82},
+    {"name": "أحجار دمشق", "target": 1500, "seed": 3939, "prefill": 12, "par": 98},
+    {"name": "قباب الشام", "target": 1800, "seed": 4040, "prefill": 14, "par": 110},
+]
+pics += [
+    {"name": "في الحديقة", "title": "في الحديقة", "w": 7, "h": 7, "seed": 4141, "words": [
+        {"w": "مرشة", "pic": "wateringcan"}, {"w": "مقص", "pic": "shears"}, {"w": "أصيص", "pic": "pot"},
+        {"w": "سلة", "pic": "basket"}, {"w": "دلو", "pic": "bucket"}]},
+    {"name": "عند الباب", "title": "عند الباب", "w": 8, "h": 8, "seed": 4242, "words": [
+        {"w": "مفتاح", "pic": "key"}, {"w": "قفل", "pic": "padlock"}, {"w": "شمعة", "pic": "candle"},
+        {"w": "فانوس", "pic": "lantern"}, {"w": "ساعة", "pic": "clock"}, {"w": "نظارة", "pic": "glasses"}]},
+    {"name": "ليالي القاهرة", "title": "ليالي القاهرة", "w": 8, "h": 8, "seed": 4343, "words": [
+        {"w": "هلال", "pic": "crescent"}, {"w": "مصباح", "pic": "lamp"}, {"w": "منظار", "pic": "telescope"},
+        {"w": "كتاب", "pic": "book"}, {"w": "فانوس", "pic": "lantern"}, {"w": "ساعة", "pic": "clock"}]},
+    {"name": "في الدرس", "title": "في الدرس", "w": 8, "h": 9, "seed": 4444, "words": [
+        {"w": "قلم", "pic": "pen"}, {"w": "محبرة", "pic": "inkwell"}, {"w": "بوصلة", "pic": "compass"},
+        {"w": "خريطة", "pic": "map"}, {"w": "ميزان", "pic": "scale"}, {"w": "مفتاح", "pic": "key"}]},
+]
+
 puzzles = {"water": water, "nuts": nuts, "rects": rects, "arrows": arrows, "blocks": blocks, "pics": pics, "proverbs": proverbs}
 with open(os.path.join(DATA, "puzzles.json"), "w", encoding="utf-8") as f:
     json.dump(puzzles, f, ensure_ascii=False, separators=(",", ":"))
@@ -107,6 +170,28 @@ NEW = {
         "L28": ("water", 3, "ألوان بردى"), "L29": ("nuts", 2, "ورشة دمشق"), "L30": ("rects", 3, "فسيفساء الأموي")},
 }
 
+
+# the extra levels of each country, after its old ones: (kind, index in its list). The match, wheel, riddle and scene levels take their
+# names from their own files (see tools/make-extra.py); the others from the lists above.
+EXTRA = {
+    0: [("match3", 13), ("water", 4), ("words", 8), ("rects", 4), ("blocks", 3), ("riddle", 6), ("match3", 14), ("arrows", 3), ("pics", 3),
+        ("nuts", 3), ("hidden", 4), ("words", 9), ("arrows", 4), ("proverb", 4), ("water", 5), ("blocks", 4), ("rects", 5), ("match3", 15)],
+    1: [("match3", 16), ("water", 6), ("words", 10), ("rects", 6), ("blocks", 5), ("riddle", 7), ("match3", 17), ("arrows", 5), ("pics", 4),
+        ("nuts", 4), ("hidden", 5), ("words", 11), ("arrows", 6), ("proverb", 5), ("water", 7), ("blocks", 6), ("rects", 7), ("match3", 18)],
+    2: [("match3", 19), ("water", 8), ("words", 12), ("rects", 8), ("blocks", 7), ("riddle", 8), ("match3", 20), ("arrows", 7), ("pics", 5),
+        ("nuts", 5), ("hidden", 6), ("words", 13), ("arrows", 8), ("proverb", 6), ("water", 9), ("blocks", 8), ("rects", 9), ("match3", 21)],
+    3: [("match3", 22), ("water", 10), ("words", 14), ("rects", 10), ("blocks", 9), ("riddle", 9), ("match3", 23), ("arrows", 9), ("pics", 6),
+        ("nuts", 6), ("hidden", 7), ("words", 15), ("arrows", 10), ("proverb", 7), ("water", 11), ("blocks", 10), ("rects", 11), ("match3", 24)],
+}
+
+def name_of(kind, ref):
+    if kind == "match3": return json.load(open(os.path.join(DATA, "match.json"), encoding="utf-8"))[ref]["name"]
+    if kind == "words": return json.load(open(os.path.join(DATA, "words.json"), encoding="utf-8"))[ref]["name"]
+    if kind == "riddle": return json.load(open(os.path.join(DATA, "quiz.json"), encoding="utf-8"))[ref]["name"]
+    if kind == "hidden": return json.load(open(os.path.join(DATA, "hidden.json"), encoding="utf-8"))["scenes"][ref]["name"]
+    return {"water": water, "nuts": nuts, "rects": rects, "arrows": arrows, "blocks": blocks, "pics": pics}[kind][ref]["name"] if kind != "proverb" \
+        else proverbs[ref]["name"]
+
 path = os.path.join(DATA, "levels.json")
 lv = json.load(open(path, encoding="utf-8"))
 old = [l for l in lv["levels"] if not l["id"].startswith("N")]
@@ -121,6 +206,14 @@ for l in old:
     if spec:
         n += 1
         out.append({"id": "N%d" % n, "ch": l["ch"], "type": spec[0], "ref": spec[1], "name": spec[2]})
+# the old levels of a country end where the next country begins: the extra ones go right there
+final = []
+for ch in range(4):
+    final += [l for l in out if l["ch"] == ch]
+    for kind, ref in EXTRA[ch]:
+        n += 1
+        final.append({"id": "N%d" % n, "ch": ch, "type": kind, "ref": ref, "name": name_of(kind, ref)})
+out = final
 lv["levels"] = out
 with open(path, "w", encoding="utf-8") as f:
     json.dump(lv, f, ensure_ascii=False, separators=(",", ":"))

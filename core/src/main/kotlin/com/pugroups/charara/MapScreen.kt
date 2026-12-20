@@ -219,7 +219,7 @@ class MapScreen(private val app: CharaApp) : Screen {
         if (tapGear) { app.sfx.tick(); app.homeMenu() }
         if (tapHeart) { app.sfx.tick(); app.openModal(HeartsModal("قلوبك")) }
         if (tapWheel) { app.sfx.tick(); app.openModal(WheelModal()) }
-        if (tapPal) { app.sfx.tick(); store.room = v.country.room; app.goHub() }
+        if (tapPal) { app.sfx.tick(); app.data.palaceOf(v.country.id)?.let { store.palace = it.id; store.room = 0 }; app.goHub() }
         if (tapLoc) {
             app.sfx.tick()
             if (curC != v.idx) {
