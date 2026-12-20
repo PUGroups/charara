@@ -448,9 +448,9 @@ object Cases {
     fun dataFiles(): List<String> {
         val d = Diffs()
         val g = data
-        d.eq("levels count", g.levels.size, 192)
-        d.eq("chapters", g.chapters, 6)
-        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "palestine"))
+        d.eq("levels count", g.levels.size, 352)
+        d.eq("chapters", g.chapters, 11)
+        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "iraq", "yemen", "morocco", "tunisia", "saudi", "palestine"))
         // the last summits of the game, whatever is added later: the Kaaba (Saudi Arabia), then al-Aqsa (Palestine)
         run {
             val ids = g.countries.map { it.id }
@@ -483,11 +483,11 @@ object Cases {
             }
             if (!ok) d.note("level $i (${l.id}) points at missing data ${l.type.key}[${l.ref}]")
         }
-        d.eq("match levels", g.match.size, 33)
-        d.eq("word wheels", g.words.size, 22)
-        d.eq("riddle sets", g.quiz.size, 16)
-        d.eq("hidden scenes", g.hidden.size, 12)
-        d.eq("contest levels", g.trivia.size, 16)
+        d.eq("match levels", g.match.size, 53)
+        d.eq("word wheels", g.words.size, 37)
+        d.eq("riddle sets", g.quiz.size, 31)
+        d.eq("hidden scenes", g.hidden.size, 22)
+        d.eq("contest levels", g.trivia.size, 56)
         d.eq("palaces", g.palaces.map { it.country }, g.countries.map { it.id })
         val patterns = setOf("star", "diamond", "check", "planks", "marble", "mosaic", "zellige", "herring")
         val ids = HashSet<String>()

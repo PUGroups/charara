@@ -64,13 +64,13 @@ COUNTRY = {
         (2, "مطبخ غزة", 109, 0.42, [("mortar", 0, 190, 0.85, 0), ("dallah", 0, 520, 0.85, 0), ("cup", 1, 400, 0.88, 0),
                                     ("spoon", 2, 170, 0.88, 6), ("plate", 2, 540, 0.85, 0), ("candle", 3, 310, 0.85, 0), ("clock", 4, 470, 0.85, 0)]),
     ],
-    "water": [{"name": "شاطئ غزة", "colors": 10, "cap": 4, "empties": 2, "seed": 4011}],
-    "nuts": [{"name": "ورشة الميناء", "colors": 10, "cap": 4, "empties": 2, "seed": 4012}],
+    "water": [{"name": "شاطئ غزة", "colors": 8, "cap": 4, "empties": 2, "seed": 4011}],
+    "nuts": [{"name": "ورشة الميناء", "colors": 8, "cap": 4, "empties": 2, "seed": 4012}],
     "rects": [{"name": "رقعة الخزف", "w": 8, "h": 8, "seed": 4013, "maxArea": 12},
               {"name": "رقعة الميناء", "w": 8, "h": 9, "seed": 4014, "maxArea": 12}],
-    "arrows": [{"name": "أزقّة غزة القديمة", "w": 11, "h": 15, "seed": 4015, "fill": 0.74, "minLen": 2, "maxLen": 11},
-               {"name": "دروب الميناء", "w": 11, "h": 16, "seed": 4016, "fill": 0.74, "minLen": 2, "maxLen": 11}],
-    "blocks": [{"name": "حجارة الجامع العمري", "target": 1900, "seed": 4017, "prefill": 14, "par": 116}],
+    "arrows": [{"name": "أزقّة غزة القديمة", "w": 10, "h": 14, "seed": 4015, "fill": 0.73, "minLen": 2, "maxLen": 10},
+               {"name": "دروب الميناء", "w": 10, "h": 15, "seed": 4016, "fill": 0.73, "minLen": 2, "maxLen": 10}],
+    "blocks": [{"name": "حجارة الجامع العمري", "target": 1600, "seed": 4017, "prefill": 12, "par": 98}],
     "pics": [
         {"name": "ليالي رمضان", "title": "ليالي رمضان", "w": 8, "h": 8, "seed": 4111, "words": [
             {"w": "هلال", "pic": "crescent"}, {"w": "فانوس", "pic": "lantern"}, {"w": "شمعة", "pic": "candle"},

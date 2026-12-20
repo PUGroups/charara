@@ -152,7 +152,54 @@ AL.Garden = (function () {
       P.push(cy(2.25, 2.25, 0.22, x, Y + 2.88, z, "#2a2a2e", "matte", 8), cy(2.1, 2.1, 0.14, x, Y + 3.1, z, "#f2eee2", "matte", 8), sp(1.9, x, Y + 3.24, z, "#8e949a", "gloss", true, 16),
         cy(0, 0.7, 1.0, x, Y + 5.0, z, "#7c838a", "gloss", 12), cy(0.03, 0.03, 0.5, x, Y + 5.9, z, gold, "metal", 6), sp(0.1, x, Y + 6.4, z, gold, "metal", false, 8),
         cy(0.6, 0.6, 0.06, x, Y + 0.34, z, "#b9892b", "metal", 12), cy(0.06, 0.1, 0.34, x, Y + 0.34, z, "#b9892b", "metal", 8));
+    },
+    /** A mud-brick tower house of four storeys, as in Sana'a and Shibam: white bands, white-framed windows with a coloured fan light, a little room on the roof. */
+    tower: function (P, th, x, z) {
+      P.push(bx(5.0, 0.3, 5.0, x, Y, z, th.stoneB), bx(4.2, 0.2, 4.2, x, Y + 0.3, z, th.kioskFloor));
+      const W = [3.4, 3.3, 3.2, 3.1], fan = ["#d6402f", "#2f8a4a", "#2a6fb0", "#f2c64a"], white = "#f7f4ec", dark = "#2a2018";
+      let y = Y + 0.5;
+      for (let i = 0; i < 4; i++) {
+        const w = W[i], h = 1.2, e = w / 2;
+        P.push(bx(w, h, w, x, y, z, th.stoneA), bx(w + 0.16, 0.14, w + 0.16, x, y + h, z, white));
+        [-0.8, 0.8].forEach(function (o, j) {
+          P.push(bx(0.62, 0.86, 0.1, x + o, y + 0.18, z + e, white), bx(0.4, 0.5, 0.12, x + o, y + 0.2, z + e, dark), cy(0.26, 0.26, 0.12, x + o, y + 0.7, z + e, fan[(i + j) % 4], "gloss", 12, [90, 0, 0]));
+          P.push(bx(0.1, 0.86, 0.62, x + e, y + 0.18, z + o, white), bx(0.12, 0.5, 0.4, x + e, y + 0.2, z + o, dark), cy(0.26, 0.26, 0.12, x + e, y + 0.7, z + o, fan[(i + j + 2) % 4], "gloss", 12, [0, 0, 90]));
+        });
+        y += h + 0.14;
+      }
+      const q = W[3] / 2 - 0.22;
+      [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]].forEach(function (c) { P.push(bx(0.42, 0.36, 0.42, x + c[0] * q, y, z + c[1] * q, white)); });
+      P.push(bx(1.3, 0.8, 1.3, x, y, z, th.stoneB), bx(1.44, 0.12, 1.44, x, y + 0.8, z, white), bx(0.5, 0.4, 0.1, x, y + 0.2, z + 0.66, dark), cy(0.25, 0.25, 0.12, x, y + 0.5, z + 0.66, fan[1], "gloss", 12, [90, 0, 0]));
+    },
+    /** Four pillars with coloured bands under a green-tiled pyramid roof, a gold finial and a basin inside: a Moroccan pavilion. */
+    hiproof: function (P, th, x, z) {
+      P.push(bx(5.0, 0.3, 5.0, x, Y, z, th.stoneB), bx(4.6, 0.12, 4.6, x, Y + 0.3, z, th.kioskFloor));
+      [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) {
+        const px = x + a * 2.0, pz = z + b * 2.0;
+        P.push(bx(0.62, 0.3, 0.62, px, Y + 0.42, pz, th.stoneB), bx(0.46, 2.3, 0.46, px, Y + 0.72, pz, th.stoneA), bx(0.52, 0.14, 0.52, px, Y + 1.2, pz, th.accent), bx(0.52, 0.14, 0.52, px, Y + 2.2, pz, th.accent), bx(0.66, 0.2, 0.66, px, Y + 3.02, pz, th.stoneB));
+      }); });
+      [-1, 1].forEach(function (s) { P.push(bx(4.0, 0.3, 0.36, x, Y + 3.0, z + s * 2.0, th.stoneA), bx(0.36, 0.3, 4.0, x + s * 2.0, Y + 3.0, z, th.stoneA)); });
+      P.push(bx(5.5, 0.2, 5.5, x, Y + 3.3, z, th.stoneB), bx(5.6, 0.08, 5.6, x, Y + 3.5, z, gold, "metal"), cy(0, 3.85, 2.3, x, Y + 3.58, z, th.dome, "gloss", 4, [0, 45, 0]),
+        cy(0.04, 0.04, 0.6, x, Y + 5.8, z, gold, "metal", 6), sp(0.12, x, Y + 6.5, z, gold, "metal", false, 8));
+      P.push(cy(0.9, 1.0, 0.3, x, Y + 0.42, z, th.stoneB, "matte", 12), cy(0.8, 0.8, 0.04, x, Y + 0.7, z, th.water, "water", 12), cy(0.1, 0.14, 0.7, x, Y + 0.42, z, th.stoneA, "matte", 8), sp(0.1, x, Y + 1.22, z, gold, "metal"));
+    },
+    /** A Najdi mud-brick house: tapering walls, stepped triangles along the roof, small dark windows, a door framed in white and palm beams that stick out. */
+    najdi: function (P, th, x, z) {
+      const white = "#f4efe0", dark = "#2a2018";
+      P.push(bx(5.0, 0.3, 5.0, x, Y, z, th.stoneB), bx(4.0, 1.5, 4.0, x, Y + 0.3, z, th.stoneA), bx(3.8, 1.3, 3.8, x, Y + 1.8, z, th.stoneA), bx(3.92, 0.14, 3.92, x, Y + 3.1, z, th.stoneB));
+      for (let i = -2; i <= 2; i++) {
+        const o = i * 0.8;
+        [[o, 1.84], [o, -1.84], [1.84, o], [-1.84, o]].forEach(function (c) { P.push(bx(0.5, 0.22, 0.5, x + c[0], Y + 3.24, z + c[1], white), bx(0.26, 0.22, 0.26, x + c[0], Y + 3.46, z + c[1], white)); });
+      }
+      P.push(bx(0.9, 1.5, 0.12, x - 0.9, Y + 0.3, z + 2.0, white), bx(0.64, 1.3, 0.14, x - 0.9, Y + 0.3, z + 2.0, "#5a3a1f"));
+      [0.5, 1.2].forEach(function (o) {
+        P.push(bx(0.4, 0.6, 0.1, x + o, Y + 1.5, z + 1.9, white), bx(0.26, 0.44, 0.12, x + o, Y + 1.58, z + 1.9, dark));
+        P.push(bx(0.1, 0.6, 0.4, x + 1.95, Y + 1.5, z + o - 0.4, white), bx(0.12, 0.44, 0.26, x + 1.95, Y + 1.58, z + o - 0.4, dark));
+      });
+      [-1.2, 0, 1.2].forEach(function (o) { P.push(cy(0.09, 0.09, 0.9, x + 1.6, Y + 2.6, z + o, "#6b4a2a", "matte", 6, [0, 0, 90])); });
+      P.push(bx(1.1, 0.14, 0.6, x - 0.9, Y + 0.16, z + 2.4, th.stoneB));
     }
+
   };
 
   // ---------------------------------------------------------------- the gates at the ends of the paths

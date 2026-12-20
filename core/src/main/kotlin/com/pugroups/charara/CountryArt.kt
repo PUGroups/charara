@@ -105,7 +105,7 @@ internal object CountryArt {
             p.ellipse(x, y, rx, 1.8f + r.next().toFloat() * 1.6f, if (i % 2 == 0) th.patch else th.patch2, 0.4f)
         }
         when (th.id) {
-            "algeria", "egypt", "gaza" -> {
+            "algeria", "egypt", "gaza", "saudi", "iraq" -> {
                 val c1 = Color.valueOf("#f6e2a8"); val c2 = Color.valueOf("#d9b867")
                 val top = if (th.id == "egypt") lo else lo
                 val bot = if (th.id == "egypt") hi - 300f else lo + 760f

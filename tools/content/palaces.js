@@ -338,8 +338,284 @@ AL.Palaces = (function () {
     shape: { c1: "#eadcb4", c2: "#2a8fc4", c3: gold }
   });
 
+  // ---------------------------------------------------------------- 7. Iraq: baked brick, turquoise glaze, date palms along the river
+  const IRAQ = theme({
+    id: "iraq", name: "قصر العراق", sub: "آجر ونخيل ودجلة", country: "iraq", pre: "iq.", shift: 6,
+    world: { lawn: { y: -0.7, r: 90, a: "#7fa64c", b: "#739a42", stripe: 2.4 }, terrace: { a: "#ecd5a6", b: "#dcc08a", c: "#c2a06a" }, sky: { top: "#7ec0ea", horizon: "#f3ecd4" }, light: { sky: "#f4f0e2", ground: "#8a7650", sun: "#ffe8bc" } },
+    kiosk: "loggia", gate: "pylon", blue: "#1f4e9a", dome: "#2aa7b5", kioskFloor: "#d9b886", sand: "#ead3a4", edge: "#bf9f68", water: "#4dbfe0", path: "#f2e4c0", ring: "#1f6fa0", stone: "#e8d4a6", bedStone: "#dcc08a",
+    stoneA: "#dcb27a", stoneB: "#b98a52", accent: "#2aa7b5",
+    pondWall: "#2a8fa0", pondA: "#dcb27a", pondB: "#b98a52", lily: "#f0a0c8", lampMetal: "#5a3e1c", lampGlass: "#ffb347", wall: "#d9b27c", wallTop: "#2aa7b5",
+    palmA: "#3f8a3a", palmB: "#5aa848", bushA: "#5f9a40", bushB: "#6eaa4a",
+    blooms: [["#e0443a", "#f08fa0", "#fff0f0"], ["#fff0f0", "#f6e7a8", "#ffffff"], ["#f6c64a", "#ff9a3c", "#fff0f0"], ["#7a4bc8", "#b98ae8", "#fff0f0"]],
+    tree: function (P, G, x, z, k, kind, q, rt) {
+      if (kind < 0.5) P.push.apply(P, G.place(G.palm, x, G.Y, z, 1.1 + k * 0.4));
+      else if (kind < 0.76) G.fruitTree(P, x, z, k, rt, "#4b9a3e", "#3d8a36", "#c4392f");
+      else if (kind < 0.9) G.roundTree(P, x, z, k, "#5a9a46", "#4a8a3a"); else G.cypress(P, x, z, k);
+    },
+    names: { majlis: ["الديوان", "شاي وضيافة"], library: ["المكتبة", "بيت الحكمة"], court: ["الحوش", "نخلة ونافورة"], bedroom: ["غرفة النوم", "راحة وسكينة"],
+      dining: ["قاعة الطعام", "مائدة وضيافة"], lounge: ["قاعة الجلوس", "جلسة هادئة"], terrace: ["السطح", "دجلة والنخيل"] },
+    areas: [{ kind: "dining", price: 14 }, { kind: "terrace", price: 16 }],
+    rooms: {
+      majlis: { wall: "#ecd8ac", band: "#1f6e8a", trim: "#c99a2e", sky: "#8ec9f0", floor: { a: "#e0c48e", b: "#b98a52", c: "#2aa7b5", pat: "star" } },
+      library: { wall: "#e2d0a6", band: "#4a3220", trim: "#b98a3a", sky: "#b9d8ee", floor: { a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "planks" } },
+      court: { wall: "#e8d3a4", band: "#2aa7b5", trim: "#1f4e9a", sky: "#7cc4ee", floor: { a: "#efe0b8", b: "#1f6fa0", c: "#d6a83c", pat: "star" } },
+      bedroom: { wall: "#efe1c0", band: "#8a6a4a", trim: "#c99a2e", sky: "#a6c9ee", floor: { a: "#dcc497", b: "#b89a68", c: "#f2e6c8", pat: "check" } },
+      dining: { wall: "#ecd9ae", band: "#a8603a", trim: "#d6a83c", sky: "#9cc8ee", floor: { a: "#c98a5a", b: "#a85a34", c: "#efe0b8", pat: "herring" } },
+      lounge: { wall: "#e8d4a8", band: "#1f4e9a", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8d6a6", b: "#1f4e9a", c: "#2aa7b5", pat: "zellige" } },
+      terrace: { wall: "#e8d3a4", band: "#c9ab6e", trim: "#2aa7b5", sky: "#7cc4ee", floor: { a: "#efe0b8", b: "#d6bd84", c: "#2aa7b5", pat: "check" } }
+    },
+    walls: [
+      { n: "آجر دجلة", wall: "#ecd5a8", band: "#a86f3a", trim: "#c99a2e", pat: "plain" },
+      { n: "فيروزي مخطّط", wall: "#d6ebe8", band: "#1f7f8a", trim: "#d6a83c", acc: "#6fc4c8", pat: "stripes" },
+      { n: "آجر مزخرف", wall: "#e8c9a0", band: "#8e4a2a", trim: "#d6a83c", acc: "#c9863a", tile2: "#f4dcc0", pat: "tiles" },
+      { n: "لازورد بقناطر", wall: "#d2dcf0", band: "#1f3f8a", trim: "#d6a83c", acc: "#e8c564", niche: "#2f4a8f", pat: "arches" },
+      { n: "فيروزي ليلي بإطارات", wall: "#1f5a66", wall2: "#2a6e7c", band: "#103a44", trim: "#e8c564", acc: "#e8c564", pat: "panels" },
+      { n: "كريمي بقناطر", wall: "#f1e4c4", band: "#b8985a", trim: "#d6a83c", acc: "#d6a83c", niche: "#c9b078", pat: "arches" }],
+    outWalls: [
+      { n: "سور آجري بشرفات", wall: "#dcb27a", band: "#b98a52", trim: "#2aa7b5", pat: "plain" },
+      { n: "بلاط فيروزي", wall: "#efe3c2", band: "#1f7f8a", trim: "#2aa7b5", acc: "#2aa7b5", pat: "tiles" },
+      { n: "عقود عاجية", wall: "#f2e8d0", band: "#d9ccaa", trim: "#d6a83c", acc: "#d9ccaa", niche: "#c9b078", pat: "arches" },
+      { n: "سور نخيل", wall: "#3d7a3a", band: "#2f6a32", trim: "#6b4a2a", acc: "#4f9a46", pat: "hedge" }],
+    floors: [
+      { n: "نجمة فيروزية", a: "#e8d6a6", b: "#1f7f8a", c: "#d6a83c", pat: "star" },
+      { n: "آجر مائل", a: "#c98a5a", b: "#a85a34", c: "#efe0b8", pat: "herring" },
+      { n: "رخام عاجي", a: "#efe9da", b: "#d8d0b8", c: "#b8b2a0", pat: "marble" },
+      { n: "خشب النخيل", a: "#b9854a", b: "#8a5a2a", c: "#d6a566", pat: "planks" },
+      { n: "معيّن لازوردي", a: "#efe3c0", b: "#1f4e9a", c: "#d6a83c", pat: "diamond" },
+      { n: "فسيفساء بابل", a: "#1f4e9a", b: "#d6a83c", c: "#2aa7b5", pat: "mosaic" }],
+    paving: [
+      { n: "آجر مرصوف", a: "#d8b878", b: "#b89658", c: "#ecd8a8", pat: "check" },
+      { n: "نجمة آجرية", a: "#efe0b8", b: "#b98a52", c: "#2aa7b5", pat: "star" },
+      { n: "حجر دجلة", a: "#e3cf9e", b: "#c9b27a", c: "#8a7a52", pat: "diamond" },
+      { n: "رخام عاجي", a: "#f0e8d0", b: "#dcd0b0", c: "#b8a880", pat: "marble" },
+      { n: "حصى النهر", a: "#cbbd98", b: "#b4a57e", c: "#e0d4b2", pat: "mosaic" },
+      { n: "آجر مائل", a: "#c98a5a", b: "#b0703f", c: "#e6c9a0", pat: "herring" }],
+    shape: { c1: "#e8d3a4", c2: "#2aa7b5", c3: gold }
+  });
+
+  // ---------------------------------------------------------------- 8. Yemen: tall mud-brick houses with white bands, coloured fan lights, coffee and sidr trees
+  const YEMEN = theme({
+    id: "yemen", name: "قصر اليمن", sub: "أبراج طينية وبنّ", country: "yemen", pre: "ye.", shift: 7,
+    world: { lawn: { y: -0.7, r: 90, a: "#7ea24a", b: "#729642", stripe: 2.4 }, terrace: { a: "#efd9b4", b: "#e0c394", c: "#c7a574" }, sky: { top: "#74b8e8", horizon: "#f5eedb" }, light: { sky: "#f4f0e4", ground: "#8a7452", sun: "#ffe6b8" } },
+    kiosk: "tower", gate: "arch", blue: "#a8452f", dome: "#a8452f", kioskFloor: "#e6cfa6", sand: "#ecd5ac", edge: "#b5865a", water: "#52bde0", path: "#f3e5c4", ring: "#a8452f", stone: "#ecd7ae", bedStone: "#dcbf8f",
+    stoneA: "#c98f62", stoneB: "#a06a42", accent: "#2f8a4a",
+    pondWall: "#a8452f", pondA: "#e6cfa6", pondB: "#c98f62", lily: "#f0a0c8", lampMetal: "#5a3e1c", lampGlass: "#ffb347", wall: "#d9b88a", wallTop: "#a8452f",
+    palmA: "#3f8a3a", palmB: "#58a848", bushA: "#6a9a42", bushB: "#7aaa50",
+    blooms: [["#c4392f", "#e8786a", "#fff0f0"], ["#f6c64a", "#ff9a3c", "#fff0f0"], ["#fff0f0", "#f6e7a8", "#ffffff"], ["#7a4bc8", "#b98ae8", "#fff0f0"]],
+    tree: function (P, G, x, z, k, kind, q, rt) {
+      if (kind < 0.3) P.push.apply(P, G.place(G.palm, x, G.Y, z, 1.1 + k * 0.4));
+      else if (kind < 0.6) G.roundTree(P, x, z, k, "#6a9a40", "#5a8a36");
+      else if (kind < 0.84) G.fruitTree(P, x, z, k, rt, "#4b9a3e", "#3d8a36", "#b5322a"); else G.cypress(P, x, z, k);
+    },
+    names: { majlis: ["المفرج", "بنّ وضيافة"], library: ["المكتبة", "كتب وقراءة"], court: ["الحوش", "شجرة سدر وماء"], bedroom: ["غرفة النوم", "راحة وسكينة"],
+      dining: ["قاعة الطعام", "مائدة وضيافة"], lounge: ["قاعة الجلوس", "جلسة هادئة"], terrace: ["السطح", "أبراج وجبال"] },
+    areas: [{ kind: "lounge", price: 14 }, { kind: "terrace", price: 16 }],
+    rooms: {
+      majlis: { wall: "#f4ecd8", band: "#a8452f", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8d2a6", b: "#a8452f", c: "#2f8a4a", pat: "diamond" } },
+      library: { wall: "#eadcb8", band: "#4a3220", trim: "#b98a3a", sky: "#b9d8ee", floor: { a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "herring" } },
+      court: { wall: "#eed6aa", band: "#c98f62", trim: "#2f8a4a", sky: "#7cc4ee", floor: { a: "#efdfba", b: "#c98f62", c: "#a8452f", pat: "check" } },
+      bedroom: { wall: "#f2e8d0", band: "#8a6a4a", trim: "#c99a2e", sky: "#a6c9ee", floor: { a: "#dcc497", b: "#b89a68", c: "#f4ead2", pat: "check" } },
+      dining: { wall: "#efdcb6", band: "#8e4a2a", trim: "#d6a83c", sky: "#9cc8ee", floor: { a: "#c98a5a", b: "#a85a34", c: "#efe0b8", pat: "mosaic" } },
+      lounge: { wall: "#f0e2c0", band: "#2a5fa0", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8d6a6", b: "#2a5fa0", c: "#d6402f", pat: "zellige" } },
+      terrace: { wall: "#eed6aa", band: "#d6bd84", trim: "#a8452f", sky: "#7cc4ee", floor: { a: "#efdfba", b: "#d9c18c", c: "#a8452f", pat: "star" } }
+    },
+    walls: [
+      { n: "جصّ أبيض بشريط أحمر", wall: "#f6f0e0", band: "#a8452f", trim: "#d6a83c", pat: "plain" },
+      { n: "قمريّة ملوّنة", wall: "#f0e2c0", band: "#2a5fa0", trim: "#d6a83c", acc: "#d6402f", tile2: "#f8f0dc", pat: "tiles" },
+      { n: "طين صنعاء بقناطر", wall: "#e2bc90", band: "#8e4a2a", trim: "#d6a83c", acc: "#c98f62", niche: "#b5714a", pat: "arches" },
+      { n: "أخضر مخطّط", wall: "#dde6c6", band: "#3d6a30", trim: "#d6a83c", acc: "#a3b062", pat: "stripes" },
+      { n: "عنّابي بإطارات", wall: "#6e2a2a", wall2: "#7e3636", band: "#3d1818", trim: "#e8c564", acc: "#e8c564", pat: "panels" },
+      { n: "كريمي بقناطر", wall: "#f3e8d0", band: "#b8985a", trim: "#d6a83c", acc: "#d6a83c", niche: "#c9b078", pat: "arches" }],
+    outWalls: [
+      { n: "سور طيني بشرفات", wall: "#d9b88a", band: "#b5865a", trim: "#f7f4ec", pat: "plain" },
+      { n: "بلاط أحمر", wall: "#f1e6cc", band: "#a8452f", trim: "#a8452f", acc: "#a8452f", pat: "tiles" },
+      { n: "عقود بيضاء", wall: "#f6f1e4", band: "#e0d6bc", trim: "#a8452f", acc: "#e0d6bc", niche: "#c9b78a", pat: "arches" },
+      { n: "سور شجيرات", wall: "#4d7f3c", band: "#3d6a30", trim: "#6b4a2a", acc: "#609a4c", pat: "hedge" }],
+    floors: [
+      { n: "معيّن أحمر", a: "#e8d2a6", b: "#a8452f", c: "#2f8a4a", pat: "diamond" },
+      { n: "حجر صنعاء", a: "#e3cf9e", b: "#c9b27a", c: "#a8452f", pat: "check" },
+      { n: "سمكة خشبية", a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "herring" },
+      { n: "رخام أبيض", a: "#f1eee6", b: "#dcd8cc", c: "#b8b2a0", pat: "marble" },
+      { n: "زليج أزرق", a: "#e8e0c8", b: "#2a5fa0", c: "#d6402f", pat: "zellige" },
+      { n: "فسيفساء ملوّنة", a: "#2f8a4a", b: "#d6a83c", c: "#a8452f", pat: "mosaic" }],
+    paving: [
+      { n: "حجر مرصوف", a: "#d9c18c", b: "#b89a62", c: "#ecdcb0", pat: "check" },
+      { n: "نجمة طينية", a: "#efdfba", b: "#c98f62", c: "#a8452f", pat: "star" },
+      { n: "حصى الجبل", a: "#c9bf9f", b: "#b0a684", c: "#e0d8bc", pat: "mosaic" },
+      { n: "رخام عاجي", a: "#f0e8d0", b: "#dcd0b0", c: "#b8a880", pat: "marble" },
+      { n: "معيّن حجري", a: "#e0d6b8", b: "#c4b88e", c: "#8a7a52", pat: "diamond" },
+      { n: "آجر مائل", a: "#c98a5a", b: "#b0703f", c: "#e6c9a0", pat: "herring" }],
+    shape: { c1: "#e6cfa6", c2: "#a8452f", c3: gold }
+  });
+
+  // ---------------------------------------------------------------- 9. Morocco: zellige, rammed earth, green tiled roofs, orange trees
+  const MOROCCO = theme({
+    id: "morocco", name: "قصر المغرب", sub: "رياض وزليج وبرتقال", country: "morocco", pre: "ma.", shift: 8,
+    world: { lawn: { y: -0.7, r: 90, a: "#7aa84c", b: "#6e9c42", stripe: 2.4 }, terrace: { a: "#f0e2c0", b: "#e0cfa2", c: "#c9b27a" }, sky: { top: "#78b8e6", horizon: "#f6efdc" }, light: { sky: "#f4f2ea", ground: "#7d7650", sun: "#fff0d2" } },
+    kiosk: "hiproof", gate: "lantern", blue: "#1f4e9a", dome: "#1f7a4a", kioskFloor: "#2f8a8e", sand: "#ecd9ae", edge: "#b8a070", water: "#4fbde8", path: "#f4e8cc", ring: "#1f7a4a", stone: "#efe6cf", bedStone: "#e0cfa2",
+    stoneA: "#f1e6cc", stoneB: "#d4bd8c", accent: "#1f7a4a",
+    pondWall: "#1f7a4a", pondA: "#f1e6cc", pondB: "#d4bd8c", lily: "#f0a0c8", lampMetal: "#6a4a1f", lampGlass: "#ffb347", wall: "#d9a577", wallTop: "#1f7a4a",
+    palmA: "#3f8a3a", palmB: "#58a848", bushA: "#4f8f3f", bushB: "#5e9f4a",
+    blooms: [["#d6407a", "#f08fb8", "#fff0f0"], ["#fff0f0", "#f6e7a8", "#ffffff"], ["#f6c64a", "#ff9a3c", "#fff0f0"], ["#e0443a", "#f08fa0", "#fff0f0"]],
+    tree: function (P, G, x, z, k, kind, q, rt) {
+      if (kind < 0.42) G.fruitTree(P, x, z, k, rt, "#4b9a3e", "#3d8a36", "#f08a1c");
+      else if (kind < 0.62) G.oliveTree(P, x, z, k);
+      else if (kind < 0.82) P.push.apply(P, G.place(G.palm, x, G.Y, z, 1.1 + k * 0.4));
+      else if (kind < 0.92) G.cypress(P, x, z, k); else G.blossomTree(P, x, z, k, "#f6f0f0", "#e8e0e0");
+    },
+    names: { majlis: ["الصالون", "شاي بالنعناع"], library: ["المكتبة", "كتب القرويين"], court: ["الرياض", "نافورة وبرتقال"], bedroom: ["غرفة النوم", "راحة وسكينة"],
+      dining: ["قاعة الطعام", "مائدة وضيافة"], lounge: ["قاعة الجلوس", "جلسة هادئة"], terrace: ["السطح", "أسطح وزليج"] },
+    areas: [{ kind: "dining", price: 15 }, { kind: "terrace", price: 17 }],
+    rooms: {
+      majlis: { wall: "#f1e2c2", band: "#1f7a4a", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#efe3c0", b: "#1f7a4a", c: "#b4342d", pat: "zellige" } },
+      library: { wall: "#e6d8b4", band: "#4a3220", trim: "#b98a3a", sky: "#b9d8ee", floor: { a: "#b9854a", b: "#8a5a2a", c: "#d6a566", pat: "planks" } },
+      court: { wall: "#f2e6c8", band: "#1f4e9a", trim: "#1f7a4a", sky: "#7cc4ee", floor: { a: "#f4efe0", b: "#1f4e9a", c: "#d6a83c", pat: "star" } },
+      bedroom: { wall: "#f4e8d0", band: "#8a6a4a", trim: "#c99a2e", sky: "#a6c9ee", floor: { a: "#e3d2b0", b: "#b89a68", c: "#f4ead2", pat: "check" } },
+      dining: { wall: "#f1dfb8", band: "#a8452f", trim: "#d6a83c", sky: "#9cc8ee", floor: { a: "#c9754a", b: "#a85a34", c: "#efe0b8", pat: "herring" } },
+      lounge: { wall: "#f0e0b8", band: "#b4342d", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8d6a6", b: "#b4342d", c: "#1f7a4a", pat: "mosaic" } },
+      terrace: { wall: "#e8d0a0", band: "#d9bd84", trim: "#1f7a4a", sky: "#7cc4ee", floor: { a: "#efe3c0", b: "#d6bd84", c: "#1f7a4a", pat: "diamond" } }
+    },
+    walls: [
+      { n: "جصّ أبيض بشريط أخضر", wall: "#f6f0e0", band: "#1f7a4a", trim: "#d6a83c", pat: "plain" },
+      { n: "زليج فاسي", wall: "#e0ecf0", band: "#1f4e9a", trim: "#d6a83c", acc: "#3f7fc4", tile2: "#f6fafb", pat: "tiles" },
+      { n: "طين مراكش بقناطر", wall: "#e3b88c", band: "#a8603a", trim: "#d6a83c", acc: "#c98a5a", niche: "#b5714a", pat: "arches" },
+      { n: "أخضر مخطّط", wall: "#dce8cc", band: "#1f6a3a", trim: "#d6a83c", acc: "#7fb06a", pat: "stripes" },
+      { n: "أحمر مراكشي بإطارات", wall: "#7a2a2a", wall2: "#8e3636", band: "#4a1818", trim: "#e8c564", acc: "#e8c564", pat: "panels" },
+      { n: "عاجي بقناطر", wall: "#f3e8d0", band: "#b8985a", trim: "#1f7a4a", acc: "#d6a83c", niche: "#c9b078", pat: "arches" }],
+    outWalls: [
+      { n: "سور طيني بشرفات", wall: "#d9a577", band: "#b8855a", trim: "#1f7a4a", pat: "plain" },
+      { n: "زليج أخضر", wall: "#f1e6cc", band: "#1f7a4a", trim: "#1f7a4a", acc: "#1f7a4a", pat: "tiles" },
+      { n: "عقود بيضاء", wall: "#f6f1e4", band: "#e0d6bc", trim: "#d6a83c", acc: "#e0d6bc", niche: "#c9b78a", pat: "arches" },
+      { n: "سور شجيرات", wall: "#3d7a3a", band: "#2f6a32", trim: "#6b4a2a", acc: "#4f9a46", pat: "hedge" }],
+    floors: [
+      { n: "زليج نجمي", a: "#f4efe0", b: "#1f4e9a", c: "#d6a83c", pat: "star" },
+      { n: "زليج أخضر", a: "#efe3c0", b: "#1f7a4a", c: "#b4342d", pat: "zellige" },
+      { n: "سمكة أرز", a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "herring" },
+      { n: "رخام أبيض", a: "#efece4", b: "#d9d5c8", c: "#b8b2a0", pat: "marble" },
+      { n: "معيّن ذهبي", a: "#efe3c0", b: "#cdb27a", c: "#b9892b", pat: "diamond" },
+      { n: "فسيفساء فاس", a: "#1f7a4a", b: "#d6a83c", c: "#b4342d", pat: "mosaic" }],
+    paving: [
+      { n: "زليج الرياض", a: "#f1e6cc", b: "#1f4e9a", c: "#d6a83c", pat: "zellige" },
+      { n: "نجمة خضراء", a: "#efe3c0", b: "#1f7a4a", c: "#d6a83c", pat: "star" },
+      { n: "آجر مراكش", a: "#c98a5a", b: "#b0703f", c: "#e6c9a0", pat: "check" },
+      { n: "رخام وردي", a: "#e7d3c8", b: "#d3bcae", c: "#b8a090", pat: "marble" },
+      { n: "حصى مرصوف", a: "#bfae8a", b: "#a69571", c: "#d8cba8", pat: "mosaic" },
+      { n: "معيّن حجري", a: "#e0d6b8", b: "#c4b88e", c: "#8a7a52", pat: "diamond" }],
+    shape: { c1: "#f1e6cc", c2: "#1f7a4a", c3: gold }
+  });
+
+  // ---------------------------------------------------------------- 10. Tunisia: white walls and blue doors, jasmine, olive trees, painted tiles
+  const TUNISIA = theme({
+    id: "tunisia", name: "قصر تونس", sub: "أبيض وأزرق وياسمين", country: "tunisia", pre: "tn.", shift: 9,
+    world: { lawn: { y: -0.7, r: 90, a: "#83a954", b: "#779d49", stripe: 2.4 }, terrace: { a: "#f6f1e4", b: "#e8e0cc", c: "#c9bfa4" }, sky: { top: "#70b6ea", horizon: "#f2f2ea" }, light: { sky: "#f2f4f6", ground: "#857c5a", sun: "#fff2d6" } },
+    kiosk: "dome", gate: "arch", blue: "#1f6fb0", dome: "#f6f2ea", kioskFloor: "#2a6fb0", sand: "#f1ead6", edge: "#c4b890", water: "#4cc0ea", path: "#f6f2e6", ring: "#1f6fb0", stone: "#f2ede0", bedStone: "#f2ede0",
+    pondWall: "#1f6fb0", pondA: "#f4efe2", pondB: "#dcd5c3", lily: "#f08fb8", lampMetal: "#2f3b5a", lampGlass: "#ffc86a", wall: "#f4f0e4", wallTop: "#1f6fb0", hedge: "#4d7f3c", hedgeTop: "#609a4c",
+    palmA: "#4a8a3a", palmB: "#62a04a", bushA: "#6f9a4a", bushB: "#7fa858",
+    blooms: [["#d6407a", "#f08fb8", "#fff0f0"], ["#f2c84a", "#ffdf7a", "#fff0f0"], ["#fff0f0", "#f6e7a8", "#ffffff"], ["#7a4bc8", "#b98ae8", "#fff0f0"]],
+    tree: function (P, G, x, z, k, kind, q, rt) {
+      if (kind < 0.38) G.oliveTree(P, x, z, k);
+      else if (kind < 0.58) P.push.apply(P, G.place(G.palm, x, G.Y, z, 1.1 + k * 0.4));
+      else if (kind < 0.75) G.fruitTree(P, x, z, k, rt, "#4b9a3e", "#3d8a36", "#f08a1c");
+      else if (kind < 0.9) G.blossomTree(P, x, z, k, "#e8689a", "#d6407a"); else G.cypress(P, x, z, k);
+    },
+    names: { majlis: ["المجلس", "ضيافة وياسمين"], library: ["المكتبة", "كتب الزيتونة"], court: ["وسط الدار", "ياسمين ونافورة"], bedroom: ["غرفة النوم", "راحة وسكينة"],
+      dining: ["قاعة الطعام", "مائدة وضيافة"], lounge: ["قاعة الجلوس", "جلسة هادئة"], terrace: ["السطح", "أبيض وأزرق"] },
+    areas: [{ kind: "lounge", price: 15 }, { kind: "terrace", price: 17 }],
+    rooms: {
+      majlis: { wall: "#f6f1e4", band: "#1f6fb0", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#f4efe0", b: "#1f6fb0", c: "#f2c84a", pat: "star" } },
+      library: { wall: "#eee6d2", band: "#2f3b5a", trim: "#b98a3a", sky: "#b9d8ee", floor: { a: "#b9854a", b: "#8a5a2a", c: "#d6a566", pat: "planks" } },
+      court: { wall: "#f4efe2", band: "#1f6fb0", trim: "#1f6fb0", sky: "#7cc4ee", floor: { a: "#f6f2e6", b: "#1f6fb0", c: "#f2c84a", pat: "diamond" } },
+      bedroom: { wall: "#f6efe0", band: "#8a6a4a", trim: "#d6a83c", sky: "#a6c9ee", floor: { a: "#e3d2b0", b: "#b89a68", c: "#f4ead2", pat: "check" } },
+      dining: { wall: "#f3ebd6", band: "#c9632f", trim: "#d6a83c", sky: "#9cc8ee", floor: { a: "#c9754a", b: "#a85a34", c: "#f1e3c6", pat: "herring" } },
+      lounge: { wall: "#f4eddc", band: "#1f4e9a", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#f4efe0", b: "#1f4e9a", c: "#2f8a70", pat: "zellige" } },
+      terrace: { wall: "#f4efe2", band: "#1f6fb0", trim: "#1f6fb0", sky: "#7cc4ee", floor: { a: "#f6f2e6", b: "#d6c9a6", c: "#1f6fb0", pat: "check" } }
+    },
+    walls: [
+      { n: "أبيض بشريط أزرق", wall: "#f8f4ea", band: "#1f6fb0", trim: "#d6a83c", pat: "plain" },
+      { n: "قلالين ملوّنة", wall: "#e4eef4", band: "#1f4e9a", trim: "#d6a83c", acc: "#2f8a70", tile2: "#f8fbfd", pat: "tiles" },
+      { n: "أصفر ياسميني بقناطر", wall: "#f3e4ac", band: "#b9892b", trim: "#d6a83c", acc: "#d6a83c", niche: "#c9a24a", pat: "arches" },
+      { n: "أزرق مخطّط", wall: "#dbe8f2", band: "#1f6fb0", trim: "#d6a83c", acc: "#7ab0d8", pat: "stripes" },
+      { n: "أزرق ليلي بإطارات", wall: "#1f3f7a", wall2: "#2a508f", band: "#122a58", trim: "#e8c564", acc: "#e8c564", pat: "panels" },
+      { n: "وردي بقناطر", wall: "#f1d8d0", band: "#b5566a", trim: "#d6a83c", acc: "#d6a83c", niche: "#c98a90", pat: "arches" }],
+    outWalls: [
+      { n: "سور أبيض بشرفات", wall: "#f4f0e4", band: "#dcd5c3", trim: "#1f6fb0", pat: "plain" },
+      { n: "بلاط أزرق", wall: "#f6f2e6", band: "#1f6fb0", trim: "#1f6fb0", acc: "#1f6fb0", pat: "tiles" },
+      { n: "عقود بيضاء", wall: "#f8f5ee", band: "#e4ddc8", trim: "#1f6fb0", acc: "#e4ddc8", niche: "#1f6fb0", pat: "arches" },
+      { n: "سور ياسمين", wall: "#4d7f3c", band: "#3d6a30", trim: "#6b4a2a", acc: "#609a4c", pat: "hedge" }],
+    floors: [
+      { n: "بلاط أزرق نجمي", a: "#f4efe0", b: "#1f6fb0", c: "#f2c84a", pat: "star" },
+      { n: "معيّن أزرق", a: "#f6f2e6", b: "#1f4e9a", c: "#6fb0e0", pat: "diamond" },
+      { n: "خشب الزيتون", a: "#b9854a", b: "#8a5a2a", c: "#d6a566", pat: "planks" },
+      { n: "رخام أبيض", a: "#f1eee6", b: "#dcd8cc", c: "#b8b2a0", pat: "marble" },
+      { n: "تراكوتا", a: "#c9754a", b: "#a85a34", c: "#f1e3c6", pat: "herring" },
+      { n: "فسيفساء قرطاج", a: "#1f6fb0", b: "#f2c84a", c: "#c9632f", pat: "mosaic" }],
+    paving: [
+      { n: "نجمة زرقاء", a: "#f6f2e6", b: "#1f6fb0", c: "#f2c84a", pat: "star" },
+      { n: "حجر أبيض", a: "#efe9da", b: "#dcd5c3", c: "#b8b2a0", pat: "marble" },
+      { n: "تراكوتا مرصوفة", a: "#c98a5a", b: "#b0703f", c: "#e6c9a0", pat: "check" },
+      { n: "زليج أزرق", a: "#f4efe0", b: "#1f4e9a", c: "#6fb0e0", pat: "zellige" },
+      { n: "حصى مرصوف", a: "#c9bf9f", b: "#b0a684", c: "#e0d8bc", pat: "mosaic" },
+      { n: "معيّن حجري", a: "#e8dcc0", b: "#c9b88e", c: "#8a7a52", pat: "diamond" }],
+    shape: { c1: "#f4efe2", c2: "#1f6fb0", c3: gold }
+  });
+
+  // ---------------------------------------------------------------- 11. Saudi Arabia: Najdi mud brick with white triangles, date palms, Sadu red and black
+  const SAUDI = theme({
+    id: "saudi", name: "قصر السعودية", sub: "نخيل وطين نجدي", country: "saudi", pre: "sa.", shift: 10,
+    world: { lawn: { y: -0.7, r: 90, a: "#86a652", b: "#7a9a48", stripe: 2.4 }, terrace: { a: "#f0dcb0", b: "#e0c894", c: "#c9ab70" }, sky: { top: "#74bbec", horizon: "#f6efd8" }, light: { sky: "#f6f2e6", ground: "#8e7a50", sun: "#ffe9b8" } },
+    kiosk: "najdi", gate: "pylon", blue: "#2f7a4a", dome: "#2f7a4a", kioskFloor: "#e0c8a0", sand: "#efdcb0", edge: "#bf9f68", water: "#4cc0e6", path: "#f4e6c4", ring: "#2f7a4a", stone: "#ecd9ae", bedStone: "#e0c894",
+    stoneA: "#d2a577", stoneB: "#a87a52", accent: "#2f7a4a",
+    pondWall: "#a87a52", pondA: "#e0c8a0", pondB: "#c9a578", lily: "#f0a0c8", lampMetal: "#4a3a22", lampGlass: "#ffb347", wall: "#d2a577", wallTop: "#f4efe0",
+    palmA: "#3f8a3a", palmB: "#5aa848", bushA: "#6a9a42", bushB: "#7aaa50",
+    blooms: [["#c4392f", "#e8786a", "#fff0f0"], ["#fff0f0", "#f6e7a8", "#ffffff"], ["#f6c64a", "#ff9a3c", "#fff0f0"], ["#2f7a4a", "#7fb06a", "#fff0f0"]],
+    tree: function (P, G, x, z, k, kind, q, rt) {
+      if (kind < 0.55) P.push.apply(P, G.place(G.palm, x, G.Y, z, 1.1 + k * 0.4));
+      else if (kind < 0.82) G.roundTree(P, x, z, k, "#7a9a4a", "#6a8a3a");
+      else if (kind < 0.9) G.oliveTree(P, x, z, k); else G.cypress(P, x, z, k);
+    },
+    names: { majlis: ["المجلس", "دلّة وقهوة عربية"], library: ["المكتبة", "كتب وقراءة"], court: ["الحوش", "نخلة وماء"], bedroom: ["غرفة النوم", "راحة وسكينة"],
+      dining: ["قاعة الطعام", "مائدة وضيافة"], lounge: ["قاعة الجلوس", "جلسة هادئة"], terrace: ["السطح", "نخيل وسماء"] },
+    areas: [{ kind: "dining", price: 16 }, { kind: "terrace", price: 18 }],
+    rooms: {
+      majlis: { wall: "#efdcb4", band: "#a8452f", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8d2a6", b: "#a8452f", c: "#2a2a2e", pat: "diamond" } },
+      library: { wall: "#e4d2a8", band: "#4a3220", trim: "#b98a3a", sky: "#b9d8ee", floor: { a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "planks" } },
+      court: { wall: "#e8d0a2", band: "#a87a52", trim: "#2f7a4a", sky: "#7cc4ee", floor: { a: "#efe0b8", b: "#c9a578", c: "#2f7a4a", pat: "star" } },
+      bedroom: { wall: "#f2e6c8", band: "#8a6a4a", trim: "#c99a2e", sky: "#a6c9ee", floor: { a: "#e3d2b0", b: "#b89a68", c: "#f4ead2", pat: "check" } },
+      dining: { wall: "#eedcb2", band: "#6b4528", trim: "#d6a83c", sky: "#9cc8ee", floor: { a: "#c98a5a", b: "#a85a34", c: "#efe0b8", pat: "herring" } },
+      lounge: { wall: "#ecd8ac", band: "#2f7a4a", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8d6a6", b: "#2f7a4a", c: "#a8452f", pat: "mosaic" } },
+      terrace: { wall: "#e8d0a2", band: "#d9bd84", trim: "#a8452f", sky: "#7cc4ee", floor: { a: "#efe0b8", b: "#d6bd84", c: "#a8452f", pat: "check" } }
+    },
+    walls: [
+      { n: "طين نجدي", wall: "#e8cfa0", band: "#a87a52", trim: "#d6a83c", pat: "plain" },
+      { n: "خطوط سدو", wall: "#f3e8d0", band: "#a8452f", trim: "#d6a83c", acc: "#2a2a2e", pat: "stripes" },
+      { n: "روشان الحجاز بقناطر", wall: "#d9c4a0", band: "#5a3820", trim: "#d6a83c", acc: "#a87a52", niche: "#6b4528", pat: "arches" },
+      { n: "أخضر مبلّط", wall: "#dce6d0", band: "#2f7a4a", trim: "#d6a83c", acc: "#7fb06a", tile2: "#f2f6ec", pat: "tiles" },
+      { n: "كحلي بإطارات", wall: "#1f3a5a", wall2: "#2a4a70", band: "#12263d", trim: "#e8c564", acc: "#e8c564", pat: "panels" },
+      { n: "كريمي بقناطر", wall: "#f3e8d0", band: "#b8985a", trim: "#d6a83c", acc: "#d6a83c", niche: "#c9b078", pat: "arches" }],
+    outWalls: [
+      { n: "سور طيني بمثلثات", wall: "#d2a577", band: "#a87a52", trim: "#f4efe0", pat: "plain" },
+      { n: "بلاط أخضر", wall: "#f1e6cc", band: "#2f7a4a", trim: "#2f7a4a", acc: "#2f7a4a", pat: "tiles" },
+      { n: "عقود بيضاء", wall: "#f6f1e4", band: "#e0d6bc", trim: "#d6a83c", acc: "#e0d6bc", niche: "#c9b78a", pat: "arches" },
+      { n: "سور نخيل", wall: "#5d7f3e", band: "#4a6a30", trim: "#6b4a2a", acc: "#7a9a56", pat: "hedge" }],
+    floors: [
+      { n: "معيّن سدو", a: "#e8d2a6", b: "#a8452f", c: "#2a2a2e", pat: "diamond" },
+      { n: "نجمة خضراء", a: "#efe3c0", b: "#2f7a4a", c: "#d6a83c", pat: "star" },
+      { n: "خشب النخيل", a: "#b9854a", b: "#8a5a2a", c: "#d6a566", pat: "planks" },
+      { n: "رخام أبيض", a: "#efece4", b: "#d9d5c8", c: "#b8b2a0", pat: "marble" },
+      { n: "سمكة بنية", a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "herring" },
+      { n: "فسيفساء ملوّنة", a: "#2f7a4a", b: "#d6a83c", c: "#a8452f", pat: "mosaic" }],
+    paving: [
+      { n: "حجر الرمل", a: "#e8d2a6", b: "#cdb482", c: "#a8452f", pat: "diamond" },
+      { n: "نجمة خضراء", a: "#efe3c0", b: "#2f7a4a", c: "#d6a83c", pat: "star" },
+      { n: "آجر مرصوف", a: "#c98a5a", b: "#b0703f", c: "#e6c9a0", pat: "check" },
+      { n: "رخام عاجي", a: "#f0e8d0", b: "#dcd0b0", c: "#b8a880", pat: "marble" },
+      { n: "حصى الصحراء", a: "#cbbd98", b: "#b4a57e", c: "#e0d4b2", pat: "mosaic" },
+      { n: "آجر مائل", a: "#d8b878", b: "#b89658", c: "#ecd8a8", pat: "herring" }],
+    shape: { c1: "#ecd9ae", c2: "#2f7a4a", c3: gold }
+  });
+
   // in the order of the journey; Saudi Arabia (the Kaaba) and Palestine (al-Aqsa) are always the last two
-  const ALL = [ANDALUS, ALGERIA, EGYPT, SHAM, GAZA, PALESTINE];
+  const ALL = [ANDALUS, ALGERIA, EGYPT, SHAM, GAZA, IRAQ, YEMEN, MOROCCO, TUNISIA, SAUDI, PALESTINE];
 
   /** The world of a palace as the game wants it: lawn, terrace (a rectangle), sky and light. */
   function world(th) {
