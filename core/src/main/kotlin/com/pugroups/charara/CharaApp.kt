@@ -345,8 +345,20 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         openModal(FailModal(i, note ?: "حاول مرة أخرى، ستنجح."))
     }
 
-    fun pauseMenu(i: Int) {
-        openModal(MenuModal("العودة إلى الخريطة", { goMap() }, "إعادة المرحلة من البداية", { restartLevel(i) }))
+    /** The menu of a level in progress. When `givesUp`, leaving or restarting costs a heart, and the menu says so. */
+    fun pauseMenu(i: Int, givesUp: Boolean = false) {
+        fun leave(then: () -> Unit) {
+            if (givesUp) {
+                store.loseHeart(System.currentTimeMillis())
+                save()
+                sfx.heartLose()
+            }
+            then()
+            if (givesUp) toast("خسرتَ قلبًا لأنك تركتَ المرحلة قبل أن تنتهي.", 2.6f)
+        }
+        val hearts = store.heartCount(System.currentTimeMillis())
+        val warn = if (givesUp) "إن تركتَ هذه المرحلة الآن تخسر قلبًا (عندك $hearts)." else null
+        openModal(MenuModal("العودة إلى الخريطة", { leave { goMap() } }, "إعادة المرحلة من البداية", { leave { restartLevel(i) } }, warn = warn, confirmExit = givesUp))
     }
 
     fun homeMenu() {

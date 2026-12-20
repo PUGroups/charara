@@ -149,17 +149,24 @@ class MenuModal(
     private val exitLabel: String?, private val onExit: (() -> Unit)?,
     private val newLabel: String, private val onNew: () -> Unit,
     private val confirmNew: Boolean = true,
-    private val extras: List<Pair<String, () -> Unit>> = emptyList()
+    private val extras: List<Pair<String, () -> Unit>> = emptyList(),
+    /** A warning under the first line (leaving costs a heart), and whether leaving then asks twice. */
+    private val warn: String? = null,
+    private val confirmExit: Boolean = false
 ) : Modal() {
     private var sure = false
+    private var sureExit = false
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
         val card = CardLayout(600f)
         card.title(ui, "القائمة", 44f)
         card.para(ui, "يُحفظ تقدّمك تلقائيًا على هذا الجهاز.", 24f, Pal.MUTED)
+        if (warn != null) card.para(ui, warn, 24f, Pal.hex("#ff9a8a"))
         card.space(6f)
         card.button("متابعة اللعب", true) { app.closeModal() }
         for (e in extras) card.button(e.first) { e.second.invoke() }
-        if (exitLabel != null && onExit != null) card.button(exitLabel) { onExit.invoke() }
+        if (exitLabel != null && onExit != null) {
+            card.button(if (confirmExit && sureExit) "اضغط مرة أخرى للتأكيد" else exitLabel) { if (confirmExit && !sureExit) sureExit = true else onExit.invoke() }
+        }
         card.button(if (sure) "اضغط مرة أخرى للتأكيد" else newLabel) { if (confirmNew && !sure) sure = true else onNew() }
         card.draw(ui)
     }

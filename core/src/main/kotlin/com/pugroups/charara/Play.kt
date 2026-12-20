@@ -111,6 +111,8 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     private var spentN = 0
     /** Seconds since the level opened (for the banner that announces it). */
     private var introT = 0f
+    /** The player has touched the level itself (not the header). */
+    private var touched = false
 
     override fun onWin(stars: Int, note: String?) { if (challenge != null) app.challengeWon(note) else app.finish(index, stars, note) }
     override fun onLose(note: String?) { if (challenge != null) app.challengeLost(note) else app.failed(index, note) }
@@ -132,7 +134,17 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         game = null
     }
 
-    override fun back(): Boolean { if (game?.onBack() != true) { if (challenge != null) app.challengeMenu() else app.pauseMenu(index) }; return true }
+    /**
+     * Leaving now would be giving the level up: it was touched and has been open for a while. That costs a heart in every kind of
+     * level, as in Matchington, so hearts matter also in the levels that cannot be lost. The attic keeps its own saved game and
+     * the heart challenge is optional, so neither counts.
+     */
+    private fun givesUp(): Boolean = challenge == null && level.type != LevelType.ATTIC && touched && introT > GIVE_UP_SEC
+
+    override fun back(): Boolean {
+        if (game?.onBack() != true) { if (challenge != null) app.challengeMenu() else app.pauseMenu(index, givesUp()) }
+        return true
+    }
 
     fun demo(stage: Int) { game?.demo(stage) }
 
@@ -147,6 +159,7 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         }
         drawHeader(ui, g)
         drawSpent(ui, dt)
+        if (!touched && ui.enabled && ui.ptr.down && ui.ptr.downY > HEADER_H) touched = true
         introT += dt
         // the attic opens with its own story card, so the band would only cover it
         if (introT < INTRO_SEC && level.type != LevelType.ATTIC) banner(ui)
@@ -239,6 +252,8 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
 
     companion object {
         const val HEADER_H = 96f
+        /** Seconds in a level, after the first touch, from which leaving it costs a heart. */
+        const val GIVE_UP_SEC = 15f
         const val INTRO_SEC = 1.9f
     }
 }

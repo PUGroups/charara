@@ -67,6 +67,7 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("attic_open", 100) { demo(7) }
         step("hidden", 40) { val i = firstOf(LevelType.HIDDEN); unlockTo(i); app.startLevel(i) }
         step("pause", 10) { app.pauseMenu(firstOf(LevelType.HIDDEN)) }
+        step("pause_giveup", 10) { app.closeModal(); app.pauseMenu(firstOf(LevelType.HIDDEN), true) }
         step("hub", 70) { app.goHub() }
         step("hub_room", 80) { hubDemo(1) }
         step("hub_buy", 70) { hubDemo(2) }
