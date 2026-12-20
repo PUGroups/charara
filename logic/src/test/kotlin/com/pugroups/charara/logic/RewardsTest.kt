@@ -31,10 +31,10 @@ class RewardsTest {
     }
 
     @Test fun aWonLevelPaysMoreForMoreStars() {
-        assertEquals(12, CoinRules.reward(1))
-        assertEquals(16, CoinRules.reward(2))
+        assertEquals(10, CoinRules.reward(1))
+        assertEquals(15, CoinRules.reward(2))
         assertEquals(20, CoinRules.reward(3))
-        assertEquals(12, CoinRules.reward(0))
+        assertEquals(10, CoinRules.reward(0))
         assertEquals(20, CoinRules.reward(9))
         val s = Store()
         s.gainCoins(CoinRules.reward(3))
@@ -163,13 +163,14 @@ class RewardsTest {
             when (p.kind) {
                 's' -> { assertEquals(before + p.amount, s.bonus); stars += p.amount }
                 'h' -> { assertEquals(minOf(HeartRules.MAX, hBefore + p.amount), s.heartCount(now)); hearts += p.amount }
+                'c' -> assertEquals(before, s.bonus)
                 else -> assertEquals(before, s.bonus)
             }
             assertEquals(before + (if (p.kind == 's') p.amount else 0), s.bonus)
             s.loseHeart(now)
         }
         // 600 spins: on average about 1.2 stars a spin and 0.14 hearts a spin; wide margins, it is only a sanity check
-        assertTrue(stars in 400..1100, "stars $stars")
+        assertTrue(stars in 250..800, "stars $stars")
         assertTrue(hearts in 20..200, "hearts $hearts")
     }
 
@@ -183,6 +184,50 @@ class RewardsTest {
             val tol = maxOf(40.0, want * 0.25)
             assertTrue(Math.abs(n[i] - want) <= tol, "prize $i got ${n[i]} wanted about $want")
         }
+    }
+
+    @Test fun coinsOnTheWheelAreTwoThreeAndFive() {
+        assertEquals(setOf(2, 3, 5), WheelRules.prizes.filter { it.kind == 'c' }.map { it.amount }.toSet())
+        val s = Store()
+        val r = Rng(7)
+        var now = t0
+        var got = 0
+        repeat(300) {
+            now += 31 * min
+            val c0 = s.coins
+            val p = s.spin(now, r)!!.info
+            if (p.kind == 'c') { assertEquals(c0 + p.amount, s.coins); got += p.amount } else assertEquals(c0, s.coins)
+        }
+        assertTrue(got > 0)
+    }
+
+    @Test fun coinsComeInPiecesOfFiveThreeAndTwo() {
+        assertEquals(listOf(5, 5, 5, 5), CoinRules.pieces(20))
+        assertEquals(listOf(5, 5, 5), CoinRules.pieces(15))
+        assertEquals(listOf(5, 5), CoinRules.pieces(10))
+        assertEquals(listOf(5, 3), CoinRules.pieces(8))
+        assertEquals(listOf(5, 2), CoinRules.pieces(7))
+        for (n in 0..60) assertEquals(n, CoinRules.pieces(n).sum(), "pieces of $n")
+    }
+
+    @Test fun theHeartChallengeHasTwoPlaysEachBackAfterTwentyMinutes() {
+        val s = Store()
+        assertEquals(2, s.challengesLeft(t0))
+        assertTrue(s.useChallenge(t0))
+        assertEquals(1, s.challengesLeft(t0))
+        assertTrue(s.useChallenge(t0 + min))
+        assertEquals(0, s.challengesLeft(t0 + min))
+        assertFalse(s.useChallenge(t0 + 2 * min))
+        assertEquals(18 * min, s.challengeWaitMs(t0 + 2 * min))
+        // the first play is back twenty minutes after it was used, the second a minute later
+        assertEquals(1, s.challengesLeft(t0 + 20 * min))
+        assertEquals(2, s.challengesLeft(t0 + 21 * min))
+        // it survives a save
+        val r = Store.restore(s.toJson())
+        assertEquals(0, r.challengesLeft(t0 + 2 * min))
+        assertEquals(2, r.challengesLeft(t0 + 21 * min))
+        // losing a challenge never takes a heart: nothing in the store does it
+        assertEquals(HeartRules.MAX, s.heartCount(t0 + 2 * min))
     }
 
     // ---------- the sky ----------

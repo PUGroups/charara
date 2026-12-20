@@ -116,6 +116,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         ui.create()
         ui.onBack = { back() }
         sfx = Sfx()
+        sfx.preload()
         data = GameData.load { Gdx.files.internal("data/$it.json").readString("UTF-8") }
         campaign = Campaign(data.levels)
         prefs = Gdx.app.getPreferences("qasr.v1")
@@ -132,6 +133,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     override fun render() {
         val dt = if (shots != null) 1f / 30f else minOf(Gdx.graphics.deltaTime, 0.05f)
         if (shots != null) shotMs += 132L
+        if (::sfx.isInitialized) sfx.pump()
         ui.begin(dt)
         try {
             drawFrame(dt)
@@ -199,7 +201,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     override fun pause() { if (::store.isInitialized) save() }
 
     /** The graphics may have been lost while the game was away: the map pictures are drawn again when they are next needed. */
-    override fun resume() { mapCaches.invalidate() }
+    override fun resume() { mapCaches.invalidate(); if (::sfx.isInitialized) sfx.reload() }
 
     fun setMuted(m: Boolean) { sfx.muted = m; save() }
 
@@ -229,6 +231,8 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
 
     // ---------- the heart challenge ----------
     fun startChallenge(seed: Int = (System.currentTimeMillis() / 1000L).toInt()) {
+        if (!store.useChallenge(System.currentTimeMillis())) return   // both plays are used: they come back one by one
+        save()
         go(PlayScreen(this, -1, Challenges.make(this, seed)))
     }
 

@@ -321,7 +321,7 @@ class PartyClient(val name: String, val verify: String, val stamp: String) {
         }
         for (f in fx) {
             when (f.kind) {
-                "steal" -> news(nameOf(f.a) + " سرق " + f.n + " نقطة من " + nameOf(f.b), now)
+                "steal" -> news(nameOf(f.a) + " أخذ " + f.n + " نقطة من " + nameOf(f.b), now)
                 "bet" -> news(nameOf(f.a) + (if (f.n == 1) " ربح رهانه" else " خسر رهانه"), now)
                 "shield" -> news("درع " + nameOf(f.a) + " حمى سلسلته", now)
             }

@@ -11,8 +11,20 @@ object CoinRules {
     const val HINT = 10
     const val MAX = 99_999
 
-    /** What a won level pays for the stars it was won with: 12, 16 or 20. */
-    fun reward(stars: Int): Int = 8 + 4 * stars.coerceIn(1, 3)
+    /** What a won level pays for the stars it was won with: 10, 15 or 20 (coins come in pieces of 5, 3 and 2: see [PIECES]). */
+    fun reward(stars: Int): Int = 5 + 5 * stars.coerceIn(1, 3)
+
+    /** The pieces coins are paid in: five, three and two coins. */
+    val PIECES = intArrayOf(5, 3, 2)
+
+    /** `n` coins as the pieces they come in (greedy, biggest first): 20 -> 5,5,5,5; 8 -> 5,3; 7 -> 5,2. */
+    fun pieces(n: Int): List<Int> {
+        val out = ArrayList<Int>()
+        var left = maxOf(0, n)
+        for (p in PIECES) while (left >= p) { out.add(p); left -= p }
+        if (left > 0) out.add(left)   // one coin that does not fit a piece
+        return out
+    }
 }
 
 /** Hearts: how many a player can hold and how slowly a lost one comes back. */
@@ -22,10 +34,13 @@ object HeartRules {
     const val REGEN_MS = 20L * 60_000L
     /** What winning a heart challenge gives. */
     const val CHALLENGE_REWARD = 1
+    /** The heart challenge can be played this many times; each play (won or lost) is given back after [CHALLENGE_REGEN_MS]. */
+    const val CHALLENGES = 2
+    const val CHALLENGE_REGEN_MS = 20L * 60_000L
 }
 
 /**
- * One slice of the lucky wheel. `kind`: 'n' nothing, 's' stars, 'h' hearts. `weight` is the chance in 1/1000;
+ * One slice of the lucky wheel. `kind`: 'n' nothing, 's' stars, 'h' hearts, 'c' coins. `weight` is the chance in 1/1000;
  * the weights of all prizes add up to 1000.
  */
 class Prize(val kind: Char, val amount: Int, val weight: Int, val label: String)
@@ -39,18 +54,21 @@ object WheelRules {
     const val WINDOW_MS = 30L * 60_000L
 
     val prizes: List<Prize> = listOf(
-        Prize('n', 0, 350, "حظ أوفر"),
-        Prize('s', 1, 365, "نجمة"),
-        Prize('s', 2, 110, "نجمتان"),
-        Prize('s', 3, 40, "3 نجوم"),
+        Prize('n', 0, 300, "حظ أوفر"),
+        Prize('s', 1, 300, "نجمة"),
+        Prize('s', 2, 90, "نجمتان"),
+        Prize('s', 3, 30, "3 نجوم"),
         Prize('s', 5, 10, "5 نجوم"),
-        Prize('h', 1, 100, "قلب"),
-        Prize('h', 2, 20, "قلبان"),
-        Prize('h', 5, 5, "كل القلوب")
+        Prize('h', 1, 80, "قلب"),
+        Prize('h', 2, 15, "قلبان"),
+        Prize('h', 5, 5, "كل القلوب"),
+        Prize('c', 2, 80, "عملتان"),
+        Prize('c', 3, 60, "3 عملات"),
+        Prize('c', 5, 30, "5 عملات")
     )
 
     /** The slices of the wheel in drawing order: the index of the prize each one shows. Every prize has at least one slice. */
-    val slices: List<Int> = listOf(1, 0, 5, 2, 0, 1, 4, 6, 3, 7)
+    val slices: List<Int> = listOf(1, 0, 5, 8, 2, 0, 9, 1, 4, 6, 10, 3, 7)
 
     /** Draws a prize by weight and returns its index in [prizes]. */
     fun pick(rng: Rng): Int {

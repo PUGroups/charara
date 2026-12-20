@@ -7,13 +7,14 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The lucky wheel: ten slices (see [WheelRules.slices]), a golden rim and a pointer at the top. Drawn with `Painter` only. */
+/** The lucky wheel: thirteen slices (see [WheelRules.slices]), a golden rim and a pointer at the top. Drawn with `Painter` only. */
 internal object WheelArt {
     private fun c(s: String) = Pal.hex(s)
 
     fun color(pz: Prize): Color = when (pz.kind) {
         'n' -> c("#6b5a46")
         's' -> when (pz.amount) { 1 -> c("#f4b520"); 2 -> c("#ff9f43"); 3 -> c("#ff7043"); else -> c("#e0443a") }
+        'c' -> when (pz.amount) { 2 -> c("#3aa6a0"); 3 -> c("#2f8fb5"); else -> c("#5a62c8") }
         else -> when (pz.amount) { 1 -> c("#ff6b8a"); 2 -> c("#e8505b"); else -> c("#b3263f") }
     }
 
@@ -66,6 +67,7 @@ internal object WheelArt {
             when (prize.kind) {
                 'n' -> Kit.cross(p, x, y, r * 0.3f, c("#cdbfa8"))
                 's' -> p.star(x, y, r * 0.3f, Pal.WHITE)
+                'c' -> Kit.coin(p, x, y, r * 0.3f)
                 else -> Kit.heart(p, x, y, r * 0.3f, Pal.WHITE)
             }
             if (prize.kind != 'n' && prize.amount > 1) {

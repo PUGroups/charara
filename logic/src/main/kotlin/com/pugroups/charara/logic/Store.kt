@@ -33,6 +33,9 @@ class Store {
     var coins = CoinRules.START
     /** When the heart that is coming back started to come (only meaningful while hearts < MAX). */
     var heartTs = 0L
+
+    /** When each of the heart-challenge plays is given back (0 = ready). */
+    val chalTs = LongArray(HeartRules.CHALLENGES)
     var wheelLeft = WheelRules.SPINS
     /** When the first spin of the current half hour was made (0 = never). */
     var wheelTs = 0L
@@ -125,6 +128,22 @@ class Store {
         if (hearts >= HeartRules.MAX) heartTs = now
     }
 
+    // ---------- the heart challenge: two plays, each one back after twenty minutes ----------
+    private fun chalReady(i: Int, now: Long) = chalTs[i] <= now || chalTs[i] - now > HeartRules.CHALLENGE_REGEN_MS   // a clock that went back frees it
+
+    fun challengesLeft(now: Long): Int = chalTs.indices.count { chalReady(it, now) }
+
+    /** Milliseconds until a play is back (0 while one is ready). */
+    fun challengeWaitMs(now: Long): Long =
+        if (challengesLeft(now) > 0) 0L else chalTs.minOf { it } - now
+
+    /** Uses one play (a win or a loss both use it); false when none is ready. */
+    fun useChallenge(now: Long): Boolean {
+        val i = chalTs.indices.filter { chalReady(it, now) }.minByOrNull { chalTs[it] } ?: return false
+        chalTs[i] = now + HeartRules.CHALLENGE_REGEN_MS
+        return true
+    }
+
     // ---------- coins ----------
     fun gainCoins(n: Int) { coins = minOf(CoinRules.MAX, coins + maxOf(0, n)) }
 
@@ -153,6 +172,7 @@ class Store {
         when (p.kind) {
             's' -> bonus += p.amount
             'h' -> gainHearts(p.amount, now)
+            'c' -> gainCoins(p.amount)
         }
         return SpinResult(prize, WheelRules.sliceFor(prize, rng))
     }
@@ -179,7 +199,7 @@ class Store {
                 "v" to VERSION, "lv" to lvm, "spent" to spent, "bonus" to bonus, "own" to own, "areas" to areas.toList(),
                 "pal" to palace, "room" to room, "mute" to mute,
                 "co" to coins, "hp" to hearts, "hts" to heartTs, "wl" to wheelLeft, "wts" to wheelTs,
-                "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll
+                "cts" to chalTs.toList(), "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll
             )
         )
     }
@@ -214,6 +234,7 @@ class Store {
             s.heartTs = maxOf(0L, o["hts"].long(0L))
             s.wheelLeft = o["wl"].int(WheelRules.SPINS).coerceIn(0, WheelRules.SPINS)
             s.wheelTs = maxOf(0L, o["wts"].long(0L))
+            for ((i, x) in o["cts"].list.withIndex()) if (i < s.chalTs.size) s.chalTs[i] = maxOf(0L, x.long(0L))
             s.skyTs = maxOf(0L, o["sts"].long(0L))
             s.skyDay = o["sd"].int(-1)
             s.skyToday = maxOf(0, o["st"].int(0))

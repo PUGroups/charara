@@ -103,10 +103,12 @@ class HeartsModal(private val title: String, private val startLevel: Int = -1) :
             else -> "القلب التالي بعد " + clock(st.nextHeartMs(now)) + "."
         }
         card.para(ui, line, 28f, Pal.INK, Fonts.BOLD)
-        card.para(ui, "تخسر قلبًا إذا فشلتَ في مرحلة، ويعود قلب كل " + (HeartRules.REGEN_MS / 60000L) + " دقيقة. يمكنك أيضًا كسبه الآن:", 22f, Pal.MUTED)
+        card.para(ui, "تخسر قلبًا إذا فشلتَ في مرحلة، ويعود قلب كل " + (HeartRules.REGEN_MS / 60000L) + " دقيقة. يمكنك أيضًا كسبه الآن بتحدّي القلب: لغز صعب، ولك محاولتان فقط، وتعود كل محاولة بعد " + (HeartRules.CHALLENGE_REGEN_MS / 60000L) + " دقيقة.", 22f, Pal.MUTED)
         card.space(2f)
         if (startLevel >= 0 && n > 0) card.button("ابدأ المرحلة", true) { app.closeModal(); app.startLevel(startLevel) }
-        card.button("تحدّي القلب: لغز صعب يمنحك قلبًا", startLevel < 0 || n == 0, n < HeartRules.MAX) { app.closeModal(); app.startChallenge() }
+        val ch = st.challengesLeft(now)
+        val chLabel = "تحدّي القلب (" + ch + " من " + HeartRules.CHALLENGES + ")" + (if (ch == 0) " — بعد " + clock(st.challengeWaitMs(now)) else "")
+        card.button(chLabel, startLevel < 0 || n == 0, n < HeartRules.MAX && ch > 0) { app.closeModal(); app.startChallenge() }
         card.button("عجلة الحظ" + (if (spins > 0) " (" + spins + ")" else " (بعد " + clock(st.wheelWaitMs(now)) + ")")) { app.openModal(WheelModal(startLevel)) }
         card.button(if (n == 0) "سأنتظر" else "إغلاق") { app.closeModal() }
         card.draw(ui)
@@ -152,6 +154,7 @@ class WheelModal(private val startLevel: Int = -1) : Modal() {
         when (p.kind) {
             'n' -> app.sfx.wheelNone()
             's' -> app.sfx.wheelWin()
+            'c' -> app.sfx.wheelWin()
             else -> { app.sfx.wheelWin(); app.sfx.heart() }
         }
     }
@@ -196,6 +199,7 @@ class WheelModal(private val startLevel: Int = -1) : Modal() {
                 val msg = when (p.kind) {
                     'n' -> "حظ أوفر هذه المرة"
                     's' -> "ربحتَ " + (if (p.amount == 1) "نجمة" else if (p.amount == 2) "نجمتين" else if (p.amount <= 10) p.amount.toString() + " نجوم" else p.amount.toString() + " نجمة") + "!"
+                    'c' -> "ربحتَ " + (if (p.amount == 2) "عملتين" else p.amount.toString() + " عملات") + "!"
                     else -> if (p.amount >= HeartRules.MAX) "ربحتَ كل القلوب!" else if (p.amount == 1) "ربحتَ قلبًا!" else "ربحتَ قلبين!"
                 }
                 u.text(msg, x + w / 2f, y + 30f, 38f * (0.6f + 0.4f * pop), if (p.kind == 'n') Pal.MUTED else Pal.GOLD, Al.C, Fonts.BOLD)
@@ -220,14 +224,15 @@ class ChallengeModal(private val won: Boolean, private val note: String) : Modal
         if (won) {
             card.custom(80f) { u, x, y, w -> RewardsHud.heartsRow(u, x + w / 2f, y + 40f, n) }
             card.para(ui, if (n >= HeartRules.MAX) "قلوبك ممتلئة الآن." else "ربحتَ قلبًا. لديك الآن " + n + " من " + HeartRules.MAX + ".", 28f, Pal.INK, Fonts.BOLD)
-        } else card.para(ui, "لا شيء يُخسر: جرّب تحدّيًا آخر متى شئت.", 26f, Pal.INK)
+        } else card.para(ui, if (app.store.challengesLeft(RewardsHud.now()) > 0) "لم تخسر قلبًا. بقيت لك محاولة أخرى." else "لم تخسر قلبًا. تعود المحاولة بعد " + clock(app.store.challengeWaitMs(RewardsHud.now())) + ".", 26f, Pal.INK)
         card.space(4f)
+        val left = app.store.challengesLeft(RewardsHud.now())
         if (!won || n < HeartRules.MAX) {
-            card.button("تحدٍّ آخر", !won) { app.startChallenge() }
+            card.button(if (left > 0) "تحدٍّ آخر" else "التحدي بعد " + clock(app.store.challengeWaitMs(RewardsHud.now())), !won, left > 0) { app.startChallenge() }
             card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
         } else {
             card.button("المراحل", true) { app.goMap() }
-            card.buttons2("القصر", { app.goHub(true) }, "تحدٍّ آخر", { app.startChallenge() })
+            card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
         }
         card.draw(ui)
         val pop = Ease.outBack((t / 0.35f).coerceIn(0f, 1f))

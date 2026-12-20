@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.PixmapIO
 import com.badlogic.gdx.utils.BufferUtils
 import com.badlogic.gdx.utils.ScreenUtils
+import com.pugroups.charara.logic.HeartRules
 import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.LevelType
 
@@ -136,6 +137,11 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("wheel_done", 110) { }
         step("no_hearts", 30) { app.closeModal(); for (k in 0 until 5) app.store.loseHeart(now()); app.startLevel(firstOf(LevelType.MATCH3)) }
         step("hearts_back", 30) { app.closeModal(); app.store.gainHearts(5, now()); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
+        // tubes and bolts that take ten pieces (the newer countries)
+        step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
+        step("tall_bolts", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && app.data.puzzles.nuts.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
+        step("challenge_busy", 25) { app.store.chalTs[0] = now() + HeartRules.CHALLENGE_REGEN_MS; app.store.chalTs[1] = now() + HeartRules.CHALLENGE_REGEN_MS; app.openModal(HeartsModal("قلوبك")) }
+        step("challenge_ready", 5) { app.closeModal(); app.store.chalTs.fill(0L) }
         step("challenge", 20) { app.closeModal(); app.startChallenge(2468) }
         step("challenge_hint", 45) { demo(0) }
         step("challenge_won", 40) { app.challengeWon("أحسنت، فككتَ اللغز.") }

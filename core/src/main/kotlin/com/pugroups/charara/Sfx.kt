@@ -10,8 +10,29 @@ class Sfx : Disposable {
     private val sounds = HashMap<String, Sound?>()
     private var lastPlay = HashMap<String, Long>()
 
-    private fun get(name: String): Sound? = sounds.getOrPut(name) {
-        try { Gdx.audio.newSound(Gdx.files.internal("sfx/$name.wav")) } catch (e: Exception) { null }
+    private val names: List<String> = listOf("boat","chime","cloud","combo","found","heart","heartlose","jam","letter","lift","lose","miss","open","pop1","pop2","pop3","pop4","pop5","pop6","pop7","pop8","power","right","skystar","snap","star0","star1","star2","swap","tick","wheelnone","wheeltick","wheelwin","win","wrong")
+    private var queue = ArrayDeque<String>()
+
+    /** Loads the sounds a few at a time from the first frames, so the first play never waits for decoding or fails because the sound is not ready. */
+    fun preload() { queue = ArrayDeque(names); }
+
+    fun pump(perFrame: Int = 3) {
+        var n = 0
+        while (n < perFrame) { val k = queue.removeFirstOrNull() ?: break; get(k); n++ }
+    }
+
+    /** The audio device can be lost when the app is paused for a while (Android): drop the sounds and load them again. */
+    fun reload() {
+        for (s in sounds.values) try { s?.dispose() } catch (e: Exception) { }
+        sounds.clear()
+        preload()
+    }
+
+    private fun get(name: String): Sound? {
+        sounds[name]?.let { return it }
+        val s = try { Gdx.audio.newSound(Gdx.files.internal("sfx/$name.wav")) } catch (e: Exception) { null }
+        if (s != null) sounds[name] = s
+        return s
     }
 
     fun play(name: String, volume: Float = 0.8f) {
@@ -19,7 +40,10 @@ class Sfx : Disposable {
         val now = System.currentTimeMillis()
         if (now - (lastPlay[name] ?: 0L) < 25) return
         lastPlay[name] = now
-        get(name)?.play(volume)
+        val s = get(name) ?: return
+        // play() answers -1 when the sound pool is not ready or is full: try once more
+        val id = try { s.play(volume) } catch (e: Exception) { -1L }
+        if (id == -1L) try { s.play(volume) } catch (e: Exception) { }
     }
 
     fun found() = play("found")

@@ -307,7 +307,7 @@ private fun fxLines(c: com.pugroups.charara.logic.PartyClient, fx: List<CFx>): L
     fun nm(id: Int) = c.info(id)?.name ?: "لاعب"
     for (f in fx) {
         when (f.kind) {
-            "steal" -> out.add(nm(f.a) + " سرق " + f.n + " نقطة من " + nm(f.b) to PK.cardColor(com.pugroups.charara.logic.PartyCard.STEAL))
+            "steal" -> out.add(nm(f.a) + " أخذ " + f.n + " نقطة من " + nm(f.b) to PK.cardColor(com.pugroups.charara.logic.PartyCard.STEAL))
             "bet" -> out.add((if (f.n == 1) nm(f.a) + " ربح رهانه فتضاعفت نقاطه" else nm(f.a) + " خسر رهانه") to (if (f.n == 1) PK.OK else PK.BAD))
             "shield" -> out.add("درع " + nm(f.a) + " حمى سلسلته من الانقطاع" to PK.cardColor(com.pugroups.charara.logic.PartyCard.SHIELD))
             "card" -> {

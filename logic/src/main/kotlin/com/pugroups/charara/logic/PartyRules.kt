@@ -17,7 +17,7 @@ enum class PartyCard(val key: String, val label: String, val hint: String) {
     SHIELD("shield", "الدرع", "يحمي سلسلتك من الخطأ التالي"),
     DOUBLE("double", "الرهان", "نقاط هذه الجولة مضاعفة إن أصبت، وتخسر 50 نقطة إن أخطأت"),
     FIFTY("fifty", "حذف خيارين", "يخفي خيارين، أو يكشف حرفًا"),
-    STEAL("steal", "السرقة", "إن أصبت تأخذ 40 نقطة من المتصدّر");
+    STEAL("steal", "أخذ نقاط من صديق", "إن أصبت تأخذ 40 نقطة من المتصدّر");
 
     companion object {
         fun of(key: String): PartyCard? = values().firstOrNull { it.key == key }
