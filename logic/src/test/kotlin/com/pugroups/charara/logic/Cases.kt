@@ -27,6 +27,9 @@ object Cases {
         GameData.load { File(dir, "$it.json").readText() }
     }
 
+    /** The question bank of the friends challenge. */
+    val bank: PartyBank by lazy { PartyBank.parse(File(up("assets/data"), "party.json").readText()) }
+
     // ---------- comparing ----------
     class Diffs {
         val list = ArrayList<String>()
