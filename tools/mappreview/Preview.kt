@@ -2,12 +2,8 @@ package com.pugroups.charara.tools
 
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.Al
-import com.pugroups.charara.MapArt
-import com.pugroups.charara.MapLayout
-import com.pugroups.charara.MapState
 import com.pugroups.charara.Painter
 import com.pugroups.charara.logic.Arabic
-import com.pugroups.charara.logic.LevelType
 import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Font
@@ -60,6 +56,12 @@ class AwtPainter(private val g: Graphics2D, override val viewH: Float, override 
         else g.color = col(Color((c1.r + c2.r + c3.r + c4.r) / 4, (c1.g + c2.g + c3.g + c4.g) / 4, (c1.b + c2.b + c3.b + c4.b) / 4, 1f), a)
         g.fill(p)
     }
+    override fun poly(pts: FloatArray, c: Color, a: Float) {
+        val path = Path2D.Float()
+        var i = 0
+        while (i < pts.size) { if (i == 0) path.moveTo(pts[0], pts[1] + oy) else path.lineTo(pts[i], pts[i + 1] + oy); i += 2 }
+        path.closePath(); g.color = col(c, a); g.fill(path)
+    }
     override fun gradV(x: Float, y: Float, w: Float, h: Float, top: Color, bottom: Color, a: Float) {
         g.paint = GradientPaint(x, y + oy, col(top, a), x, y + oy + h, col(bottom, a))
         g.fill(java.awt.geom.Rectangle2D.Float(x, y + oy, w, h))
@@ -92,47 +94,121 @@ class AwtPainter(private val g: Graphics2D, override val viewH: Float, override 
     }
 }
 
-private val TYPES = "MATCH3 MATCH3 WORDS MATCH3 RIDDLE WORDS MATCH3 ATTIC MATCH3 WORDS RIDDLE MATCH3 HIDDEN WORDS MATCH3 RIDDLE " +
-    "MATCH3 WORDS HIDDEN MATCH3 RIDDLE WORDS MATCH3 HIDDEN MATCH3 RIDDLE WORDS MATCH3 HIDDEN WORDS MATCH3 RIDDLE"
-
-fun state(doneCount: Int, starsPattern: IntArray): MapState {
-    val types = TYPES.split(" ").map { LevelType.valueOf(it) }.toTypedArray()
-    val done = BooleanArray(32) { it < doneCount }
-    val stars = IntArray(32) { if (it < doneCount) starsPattern[it % starsPattern.size] else 0 }
-    val cs = IntArray(4) { k -> (0 until 8).sumOf { stars[k * 8 + it] } }
-    val open = BooleanArray(4) { k -> k == 0 || done[k * 8 - 1] }
-    return MapState(types, stars, done, if (doneCount >= 32) -1 else doneCount, cs, open, arrayOf("المجلس", "المكتبة", "الفناء", "غرفة النوم"))
+private fun graphics(img: BufferedImage): Graphics2D {
+    val g = img.createGraphics()
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+    g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
+    g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+    return g
 }
 
 fun main(args: Array<String>) {
-    val out = File(args.getOrElse(0) { "/tmp/mapprev" }); out.mkdirs()
-    val time = args.getOrElse(1) { "3.7" }.toFloat()
-    val layout = MapLayout.shared
-    val scenarios = listOf("mid" to state(12, intArrayOf(3, 2, 3, 1, 3, 3, 2, 3, 3, 3, 2, 3)), "fresh" to state(0, intArrayOf(0)), "all" to state(32, intArrayOf(3, 3, 2, 3)))
-    for ((name, st) in scenarios) {
-        val h = layout.h.toInt()
-        val img = BufferedImage(720, h, BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE)
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        MapArt(layout).draw(AwtPainter(g, h.toFloat(), time), st)
+    when (args.getOrElse(0) { "sheet" }) {
+        "bounds" -> bounds(args)
+        "map" -> mapMain(args)
+        "birds" -> birdsMain(args)
+        else -> sheetMain(args)
+    }
+}
+
+/** `bounds`: prints core/.../LandmarkBounds.kt: how far each landmark reaches from its base point, found by drawing it. */
+private fun bounds(args: Array<String>) {
+    val names = com.pugroups.charara.LandmarksAll.names()
+    val w = 1400; val h = 1000; val bx = 700f; val by = 760f
+    val sb = StringBuilder()
+    sb.append("package com.pugroups.charara\n\n")
+    sb.append("/** How far each landmark reaches from its base point: left, right, top (negative) and bottom. Written by `tools/mappreview bounds`. */\n")
+    sb.append("internal object LandmarkBounds {\n    val all: Map<String, FloatArray> = mapOf(\n")
+    for ((i, n) in names.withIndex()) {
+        val img = BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB)
+        val g = graphics(img)
+        val painter = AwtPainter(g, h.toFloat(), 0f)
+        com.pugroups.charara.LandmarksAll.draw(painter, n, bx, by)
         g.dispose()
-        ImageIO.write(img, "png", File(out, "full_$name.png"))
-        // an overview at 40% and the parts at full size
-        val small = BufferedImage(288, (h * 0.4f).toInt(), BufferedImage.TYPE_INT_ARGB)
-        val sg = small.createGraphics()
-        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        sg.drawImage(img.getScaledInstance(288, (h * 0.4f).toInt(), java.awt.Image.SCALE_SMOOTH), 0, 0, null)
-        sg.dispose()
-        ImageIO.write(small, "png", File(out, "over_$name.png"))
-        var y = 0; var i = 0
+        var x0 = w; var x1 = 0; var y0 = h; var y1 = 0
+        for (yy in 0 until h) for (xx in 0 until w) {
+            val a = (img.getRGB(xx, yy) ushr 24) and 255
+            if (a >= 110) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy }
+        }
+        sb.append("        \"$n\" to floatArrayOf(${(x0 - bx).toInt()}f, ${(x1 - bx).toInt()}f, ${(y0 - by).toInt()}f, ${(y1 - by).toInt()}f)")
+        sb.append(if (i < names.size - 1) ",\n" else "\n")
+    }
+    sb.append("    )\n\n    fun of(kind: String): FloatArray = all[kind] ?: floatArrayOf(-120f, 120f, -200f, 20f)\n}\n")
+    File(args.getOrElse(1) { "/tmp/LandmarkBounds.kt" }).writeText(sb.toString())
+    println("bounds of ${names.size} landmarks written")
+}
+
+/** `sheet <out dir> [prefix]`: every landmark (whose name starts with the prefix) on a plain background, 3 to a row. */
+private fun sheetMain(args: Array<String>) {
+    val out = File(args.getOrElse(1) { "/tmp/mapprev" }); out.mkdirs()
+    val prefix = args.getOrElse(2) { "" }
+    val names = com.pugroups.charara.LandmarksAll.names().filter { it.startsWith(prefix) }
+    val cw = 400; val ch = 380
+    val rows = (names.size + 2) / 3
+    val img = BufferedImage(cw * 3, ch * rows, BufferedImage.TYPE_INT_ARGB)
+    val g = graphics(img)
+    val painter = AwtPainter(g, ch.toFloat(), 3.7f)
+    for ((i, n) in names.withIndex()) {
+        val x0 = (i % 3) * cw; val y0 = (i / 3) * ch
+        g.setClip(x0, y0, cw, ch)
+        g.paint = java.awt.GradientPaint(0f, y0.toFloat(), java.awt.Color(0x9fd8f0), 0f, y0 + ch * 0.6f, java.awt.Color(0xe6f5fb)); g.fillRect(x0, y0, cw, ch)
+        g.color = java.awt.Color(0x8cbf5a); g.fillRect(x0, y0 + (ch * 0.78f).toInt(), cw, ch)
+        painter.oy = y0.toFloat()
+        com.pugroups.charara.LandmarksAll.draw(painter, n, x0 + cw / 2f, ch * 0.80f)
+        painter.oy = 0f
+        g.color = java.awt.Color(0, 0, 0, 120); g.font = java.awt.Font("SansSerif", java.awt.Font.PLAIN, 14); g.drawString(n, x0 + 8, y0 + 18)
+    }
+    g.dispose()
+    ImageIO.write(img, "png", File(out, "sheet_${prefix.ifEmpty { "all" }}.png"))
+    println("sheet of ${names.size}: " + names.joinToString(" "))
+}
+
+/** `map <out dir> <country index, or -1 for all> [levels] [done] [seconds]`: the whole map of a country as one picture. */
+private fun mapMain(args: Array<String>) {
+    val out = File(args.getOrElse(1) { "/tmp/mapprev" }); out.mkdirs()
+    val idx = args.getOrElse(2) { "0" }.toInt()
+    val n = args.getOrElse(3) { "8" }.toInt()
+    val done = args.getOrElse(4) { "3" }.toInt()
+    val secs = args.getOrElse(5) { "4" }.toFloat()
+    val h = com.pugroups.charara.MapPreviewApi.mapHeight(n).toInt()
+    val list = if (idx < 0) (0 until com.pugroups.charara.MapPreviewApi.themeCount()).toList() else listOf(idx)
+    for (ci in list) {
+        val img = BufferedImage(720, h, BufferedImage.TYPE_INT_ARGB)
+        val g = graphics(img)
+        val painter = AwtPainter(g, h.toFloat(), secs)
+        com.pugroups.charara.MapPreviewApi.render(painter, ci, n, done, secs)
+        g.dispose()
+        val id = com.pugroups.charara.MapPreviewApi.themeId(ci)
+        ImageIO.write(img, "png", File(out, "map_$id.png"))
+        var y = 0; var k = 0
         while (y < h) {
             val hh = minOf(1280, h - y)
-            ImageIO.write(img.getSubimage(0, y, 720, hh), "png", File(out, "part_${name}_${i}.png"))
-            y += 1200; i++
+            ImageIO.write(img.getSubimage(0, y, 720, hh), "png", File(out, "map_${id}_$k.png"))
+            y += 1100; k++
         }
+        println("map $id: 720x$h, $k screens")
     }
-    println("layout h=${layout.h} nodes: " + (0 until 32).joinToString(" ") { "%d:(%d,%d)".format(it + 1, layout.nodes[it][0].toInt(), layout.nodes[it][1].toInt()) })
-    println("islands: " + layout.islands.joinToString(" | ") { "ch${it.ch} y=${it.y0.toInt()}..${it.y1.toInt()} landmark=(${it.lx.toInt()},${it.ly.toInt()}) props=${it.props.size}" })
+}
+
+/** `birds <out dir>`: every bird in three wing positions, flying right and left. */
+private fun birdsMain(args: Array<String>) {
+    val out = File(args.getOrElse(1) { "/tmp/mapprev" }); out.mkdirs()
+    val names = com.pugroups.charara.MapPreviewApi.birdNames()
+    val cw = 240; val ch = 150
+    val img = BufferedImage(cw * 4, ch * 2 * 2, BufferedImage.TYPE_INT_ARGB)
+    val g = graphics(img)
+    g.paint = java.awt.GradientPaint(0f, 0f, java.awt.Color(0x9fd8f0), 0f, img.height.toFloat(), java.awt.Color(0xe6f5fb)); g.fillRect(0, 0, img.width, img.height)
+    val painter = AwtPainter(g, img.height.toFloat(), 0f)
+    for ((i, n) in names.withIndex()) {
+        val col = i % 4; val row = i / 4
+        for (v in 0..1) {
+            val x0 = col * cw; val y0 = (row * 2 + v) * ch
+            val ph = if (v == 0) 1.1f else 4.3f
+            com.pugroups.charara.MapPreviewApi.bird(painter, i, x0 + cw / 2f, y0 + ch * 0.45f, if (v == 0) 1f else -1f, 1.5f, ph)
+        }
+        g.color = java.awt.Color(0, 0, 0, 140); g.font = java.awt.Font("SansSerif", java.awt.Font.PLAIN, 14); g.drawString(n, col * cw + 8, row * 2 * ch + 16)
+    }
+    g.dispose()
+    ImageIO.write(img, "png", File(out, "birds.png"))
+    println("birds: " + names.joinToString(" "))
 }

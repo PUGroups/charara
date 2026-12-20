@@ -31,14 +31,19 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         fun unlockTo(i: Int) { for (k in 0 until i) app.store.record(d.levels[k].id, 3) }
         fun demo(stage: Int) { (app.screen as? PlayScreen)?.demo(stage) }
         fun hubDemo(stage: Int) { (app.screen as? HubScreen)?.demo(stage) }
-        fun mapDemo(stage: Int) { (app.screen as? MapScreen)?.demo(stage) }
+        fun mapDemo(c: Int, frac: Float) { (app.screen as? MapScreen)?.demoShow(c, frac) }
+        fun mapSky() { (app.screen as? MapScreen)?.demoSky() }
         step("welcome", 60) { }
         step("hub_empty", 60) { app.closeModal() }
         step("map", 40) { unlockTo(11); app.goMap() }
-        step("map_top", 30) { mapDemo(1) }
-        step("map_ch3", 30) { mapDemo(2) }
-        step("map_ch2", 30) { mapDemo(3) }
-        step("map_bottom", 30) { mapDemo(4) }
+        step("map_algeria_top", 30) { mapDemo(1, 0f) }
+        step("map_andalus_top", 30) { mapDemo(0, 0f) }
+        step("map_andalus_bottom", 30) { mapDemo(0, 1f) }
+        step("map_egypt_top", 30) { mapDemo(2, 0f) }
+        step("map_egypt_bottom", 30) { mapDemo(2, 1f) }
+        step("map_sham_top", 30) { mapDemo(3, 0f) }
+        step("map_sham_bottom", 30) { mapDemo(3, 1f) }
+        step("map_sky", 16) { mapDemo(1, 0.5f); mapSky() }
         step("match", 20) { val i = firstOf(LevelType.MATCH3); unlockTo(i); app.startLevel(i) }
         step("match_move", 9) { demo(0) }
         step("match_after", 80) { }

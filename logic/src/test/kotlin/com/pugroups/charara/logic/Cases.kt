@@ -63,6 +63,17 @@ object Cases {
         else -> v.toString()
     }
 
+    /** The keys that only this version saves (hearts, wheel, sky, bought areas, bonus stars). */
+    private val newKeys = setOf("areas", "bonus", "hp", "hts", "wl", "wts", "sts", "sd", "st")
+
+    /** A saved store as the web game would have written it: the new keys dropped and the version put back to 1. */
+    fun legacy(v: Any?): Any? {
+        val m = (v as? Map<*, *>) ?: return v
+        val out = LinkedHashMap<String, Any?>()
+        for ((k, x) in m) if (k !in newKeys) out[k as String] = if (k == "v") 1 else x
+        return out
+    }
+
     // ---------- canonical text of the match-3 state and events ----------
     fun canonEvents(events: List<MatchEvent>): String = events.joinToString("\n") { e ->
         when (e) {
@@ -366,7 +377,7 @@ object Cases {
         val fx = fixture("store")
         for ((i, c) in fx["restores"].list.withIndex()) {
             val text = if (c["in"].isNull) null else Json.write(c["in"].raw)
-            d.eq("store restore $i", sorted(Json.parse(Store.restore(text).toJson())), sorted(c["out"].raw))
+            d.eq("store restore $i", sorted(legacy(Json.parse(Store.restore(text).toJson()))), sorted(c["out"].raw))
         }
         val st = Store()
         for ((n, step) in fx["steps"].list.withIndex()) {
@@ -384,7 +395,7 @@ object Cases {
             d.eq("store step $n earned", st.earned(), step["earned"].int)
             if (d.failed()) break
         }
-        d.eq("store final", sorted(Json.parse(st.toJson())), sorted(fx["final"].raw))
+        d.eq("store final", sorted(legacy(Json.parse(st.toJson()))), sorted(fx["final"].raw))
         val camp = Campaign(data.levels)
         for ((i, c) in fx["campaign"].list.withIndex()) {
             val s = Store.restore(Json.write(c["store"].raw))
@@ -434,6 +445,15 @@ object Cases {
         val g = data
         d.eq("levels count", g.levels.size, 32)
         d.eq("chapters", g.chapters, 4)
+        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham"))
+        for ((ci, c) in g.countries.withIndex()) {
+            if (g.levelsOf(ci).isEmpty()) d.note("country ${c.id} has no levels")
+            if (c.room !in g.rooms.indices) d.note("country ${c.id} points at room ${c.room}")
+            if (c.name.isEmpty() || c.theme.isEmpty()) d.note("country ${c.id} has no name or theme")
+        }
+        // the levels of a country are stored together, in order
+        var last = -1
+        for (l in g.levels) { if (l.ch < last) d.note("level ${l.id} comes after a later country"); last = l.ch }
         g.levels.forEachIndexed { i, l ->
             val ok = when (l.type) {
                 LevelType.MATCH3 -> l.ref in g.match.indices

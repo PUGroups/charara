@@ -1,175 +1,387 @@
 package com.pugroups.charara
 
 import com.badlogic.gdx.graphics.Color
-import com.pugroups.charara.logic.LevelType
+import com.pugroups.charara.logic.Rng
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Vertical drag-to-scroll with a little inertia. */
-class Scroller {
-    var offset = 0f
-    private var vel = 0f
-    private var dragging = false
-
-    fun update(ui: Ui, dt: Float, content: Float, view: Float) {
-        val max = maxOf(0f, content - view)
-        val p = ui.ptr
-        if (ui.enabled && p.down && (dragging || p.travel > 14f) && p.downY > 0f) {
-            dragging = true
-            offset -= p.dy
-            vel = -p.dy / maxOf(dt, 0.001f)
-        } else {
-            dragging = false
-            offset += vel * dt
-            vel *= Math.pow(0.02, dt.toDouble()).toFloat()
-            if (abs(vel) < 8f) vel = 0f
-        }
-        if (p.wheel != 0f && ui.enabled) offset += p.wheel * 60f
-        if (offset < 0f) { offset = 0f; vel = 0f }
-        if (offset > max) { offset = max; vel = 0f }
-    }
-
-    /** Stops any glide (before moving the view by hand). */
-    fun stop() { vel = 0f }
-
-    val isDragging get() = dragging
-}
-
 /**
- * The 32 levels as a winding road over a sea with four islands, one chapter (one room of the palace) each: the map of a casual
- * word game. Level 1 is at the bottom; a cloud bank hides what comes after level 32. The picture is `MapArt`.
+ * The map: one picture for each country (Andalusia, Algeria, Egypt, the Levant), each with its own road of levels, its famous
+ * buildings, a river, boats, clouds and birds. Swipe sideways, or use the arrows at the bottom, to go from one country to the
+ * next; swipe up and down to walk along the road. What never changes in a picture is kept in textures (`MapCache`), so the
+ * scrolling is smooth. Touching a small cloud or a boat makes a sound and, rarely, drops a star.
  */
 class MapScreen(private val app: CharaApp) : Screen {
-    private val sc = Scroller()
-    private val layout = MapLayout.shared
-    private val art = MapArt(layout)
-    private var painter: UiPainter? = null
-    private var placed = false
+    /** One country as shown on the map: its layout, its moving things, its scroll and the player's progress. */
+    private inner class CView(val idx: Int) {
+        val country = app.data.countries[idx]
+        val first = app.data.levelsOf(idx).first
+        val n = app.data.levelsOf(idx).count()
+        val L: CountryLayout = app.mapCaches.layout(Themes.of(country.theme), n)
+        val sky = Sky(L)
+        val sc = Scroller()
+        var placed = false
+        val st: MapState
+
+        init {
+            val d = app.data
+            val store = app.store
+            val curG = app.campaign.current(store)
+            st = MapState(
+                Array(n) { d.levels[first + it].type },
+                IntArray(n) { store.stars(d.levels[first + it].id) },
+                BooleanArray(n) { store.done(d.levels[first + it].id) },
+                if (curG >= first && curG < first + n) curG - first else -1
+            )
+        }
+    }
+
+    private class FlyStar(val x0: Float, val y0: Float) { var t = 0f }
+
+    private val views = HashMap<Int, CView>()
+    private lateinit var view: CView
+    private var from: CView? = null
+    private var slideT = 1f
+    private var slideDir = 1
+    /** What the finger that is down is doing: 0 not decided, 1 scrolling up and down, 2 swiping sideways. */
+    private var gesture = 0
     private var goal = -1f
-    private lateinit var state: MapState
+    private var painter: UiPainter? = null
+    private val rng = Rng((System.nanoTime() and 0x3fffffffL).toInt())
+    private val flying = ArrayList<FlyStar>()
+    /** Stars found in the sky that are still on their way to the counter (the counter shows the balance without them). */
+    private var pending = 0
+    private var bump = 0f
+    private var demoCountry = -1
+    private var demoFrac = 0f
+    private var demoSky = false
 
     override fun show() {
         val d = app.data
-        val st = app.store
-        val n = d.levels.size
-        val chapters = d.chapters
-        val done = BooleanArray(n) { st.done(d.levels[it].id) }
-        val stars = IntArray(n) { st.stars(d.levels[it].id) }
-        val chStars = IntArray(chapters)
-        for (i in 0 until n) { val ch = d.levels[i].ch; if (ch in 0 until chapters) chStars[ch] += stars[i] }
-        val open = BooleanArray(chapters) { c -> val i = app.campaign.chapterStart(c); i >= 0 && app.campaign.unlocked(st, i) }
-        val names = Array(chapters) { d.rooms[it].name }
-        state = MapState(Array(n) { d.levels[it].type }, stars, done, app.campaign.current(st), chStars, open, names)
+        val nC = d.countries.size
+        val cur = app.campaign.current(app.store)
+        val curCountry = if (cur >= 0) d.levels[cur].ch else nC - 1
+        val c = (if (app.mapCountry in 0 until nC) app.mapCountry else curCountry).coerceIn(0, nC - 1)
+        app.mapCountry = c
+        view = viewOf(c)
+        if (app.mapNewCountry) {
+            app.mapNewCountry = false
+            app.toast("فُتحت دولة جديدة: «" + view.country.name + "»!", 3.2f)
+        }
     }
 
     override fun back(): Boolean { app.goHub(); return true }
 
-    private fun nodeY(i: Int) = layout.nodes[i][1]
+    private fun viewOf(c: Int): CView = views.getOrPut(c) { CView(c) }
 
-    private fun focusOn(i: Int, ui: Ui) = (nodeY(i) - ui.h * 0.58f).coerceIn(0f, maxOf(0f, layout.h - ui.h))
+    private fun maxOffset(v: CView, ui: Ui) = max(0f, v.L.h - ui.h)
 
-    /** Screenshot runs only: scrolls the map to a fixed place. */
-    fun demo(stage: Int) {
-        sc.stop()
-        goal = -1f
-        sc.offset = when (stage) { 1 -> 0f; 2 -> 900f; 3 -> 1700f; 4 -> 2600f; else -> sc.offset }
+    private fun focusOn(v: CView, i: Int, ui: Ui) = (v.L.nodes[i][1] - ui.h * 0.58f).coerceIn(0f, maxOffset(v, ui))
+
+    /** Puts a country's map where the player will want to see it the first time it is shown. */
+    private fun ensurePlaced(v: CView, ui: Ui) {
+        if (v.placed) return
+        v.placed = true
+        val cur = app.campaign.current(app.store)
+        val local = if (cur >= 0) cur - v.first else -1
+        v.sc.offset = when {
+            local in 0 until v.n -> focusOn(v, local, ui)
+            cur < 0 || local >= v.n -> focusOn(v, v.n - 1, ui)   // all done here: the trophy and the great building
+            else -> maxOffset(v, ui)                              // not reached yet: the start, by the sea
+        }
+        v.sky.warm(v.sc.offset, ui.h)
     }
+
+    private fun switchTo(idx: Int, instant: Boolean = false) {
+        val d = app.data
+        if (idx !in 0 until d.countries.size || idx == view.idx) return
+        val old = view
+        view = viewOf(idx)
+        app.mapCountry = idx
+        goal = -1f
+        if (instant) { from = null; slideT = 1f }
+        else { from = old; slideDir = if (idx > old.idx) 1 else -1; slideT = 0f; app.sfx.tick() }
+        if (!app.campaign.unlocked(app.store, view.first)) {
+            app.toast("هذه الدولة تُفتح بعد أن تُنهي «" + d.countries[idx - 1].name + "».")
+        }
+    }
+
+    /** Screenshot runs only: shows country `c`, scrolled `frac` of the way down (0 the top of the map, 1 the bottom). */
+    fun demoShow(c: Int, frac: Float) { demoCountry = c; demoFrac = frac }
+
+    /** Screenshot runs only: touches a cloud and lets a star fall. */
+    fun demoSky() { demoSky = true }
 
     override fun draw(ui: Ui, dt: Float) {
         val store = app.store
-        val levels = app.data.levels
-        val st = state
-        val cur = st.current
-        if (!placed) {
-            placed = true
-            sc.offset = focusOn(if (cur >= 0) cur else levels.size - 1, ui)
+        val p = ui.ptr
+        if (demoCountry >= 0) {
+            switchTo(demoCountry, true)
+            ensurePlaced(view, ui)
+            view.sc.stop()
+            view.sc.offset = demoFrac * maxOffset(view, ui)
+            demoCountry = -1
         }
-        // the glide of the "where am I" button
-        if (goal >= 0f) {
-            if (sc.isDragging) goal = -1f
+        ensurePlaced(view, ui)
+        from?.let { ensurePlaced(it, ui) }
+        val v = view
+        val nC = app.data.countries.size
+
+        // sideways or up and down: decided once the finger has moved a little
+        if (ui.enabled && p.down && gesture == 0 && p.travel > 14f && slideT >= 1f) {
+            gesture = if (abs(p.x - p.downX) > 1.3f * abs(p.y - p.downY)) 2 else 1
+        }
+        if (p.released && gesture == 2 && ui.enabled) {
+            val dx = p.x - p.downX
+            if (abs(dx) > 70f) switchTo(v.idx + (if (dx < 0f) 1 else -1))
+        }
+        if (!p.down) gesture = 0
+        if (slideT < 1f) {
+            slideT = min(1f, slideT + dt / 0.36f)
+            if (slideT >= 1f) from = null
+        }
+        val steady = slideT >= 1f
+        if (goal >= 0f && steady) {
+            if (v.sc.isDragging) goal = -1f
             else {
-                sc.stop()
-                sc.offset += (goal - sc.offset) * min(1f, dt * 6f)
-                if (abs(goal - sc.offset) < 1.5f) { sc.offset = goal; goal = -1f }
+                v.sc.stop()
+                v.sc.offset += (goal - v.sc.offset) * min(1f, dt * 6f)
+                if (abs(goal - v.sc.offset) < 1.5f) { v.sc.offset = goal; goal = -1f }
             }
         }
-        sc.update(ui, dt, layout.h, ui.h)
+        v.sc.update(ui, dt, v.L.h, ui.h, gesture != 2 && steady)
 
-        // taps on the buttons are looked at first, so that a button over the map does not also touch a level under it
+        // where the buttons are; a tap on one is looked at first, so that a button over the map does not also touch a level under it
         val gearBox = floatArrayOf(14f, 14f, 78f, 78f)
-        val palBox = floatArrayOf(14f, ui.h - 98f, 214f, 84f)
-        val curY = if (cur >= 0) nodeY(cur) - sc.offset else -1000f
-        val curOff = cur >= 0 && (curY < 120f || curY > ui.h - 120f)
+        val palBox = floatArrayOf(14f, ui.h - 98f, 200f, 84f)
         val locBox = floatArrayOf(Ui.DW - 14f - 82f, ui.h - 98f, 82f, 82f)
-        val tapGear = ui.tapped(gearBox[0], gearBox[1], gearBox[2], gearBox[3])
-        val tapPal = ui.tapped(palBox[0], palBox[1], palBox[2], palBox[3])
-        val tapLoc = curOff && ui.tapped(locBox[0], locBox[1], locBox[2], locBox[3])
+        val pill = floatArrayOf(226f, ui.h - 92f, 394f, 64f)
+        val prevBox = floatArrayOf(pill[0], pill[1] - 6f, 78f, 76f)
+        val nextBox = floatArrayOf(pill[0] + pill[2] - 78f, pill[1] - 6f, 78f, 76f)
+        val curG = app.campaign.current(store)
+        val curC = if (curG >= 0) app.data.levels[curG].ch else -1
+        val curLocal = if (curC == v.idx) curG - v.first else -1
+        val curY = if (curLocal >= 0) v.L.nodes[curLocal][1] - v.sc.offset else -1000f
+        val curOff = curLocal >= 0 && (curY < 120f || curY > ui.h - 120f)
+        val showLoc = steady && curG >= 0 && (curC != v.idx || curOff)
+        val tapGear = steady && ui.tapped(gearBox[0], gearBox[1], gearBox[2], gearBox[3])
+        val tapPal = steady && ui.tapped(palBox[0], palBox[1], palBox[2], palBox[3])
+        val tapLoc = showLoc && ui.tapped(locBox[0], locBox[1], locBox[2], locBox[3])
+        val tapPrev = steady && v.idx > 0 && ui.tapped(prevBox[0], prevBox[1], prevBox[2], prevBox[3])
+        val tapNext = steady && v.idx < nC - 1 && ui.tapped(nextBox[0], nextBox[1], nextBox[2], nextBox[3])
+        val tapPill = steady && ui.tapped(pill[0], pill[1], pill[2], pill[3])
+        val hudTap = tapGear || tapPal || tapLoc || tapPrev || tapNext || tapPill
 
-        // the map
-        var pp = painter
-        if (pp == null) { pp = UiPainter(ui); painter = pp }
-        pp.oy = -sc.offset
-        art.draw(pp, st)
-
-        // level taps
-        if (!tapGear && !tapPal && !tapLoc) for (i in levels.indices) {
-            val y = nodeY(i) - sc.offset
-            if (y < -60f || y > ui.h + 60f) continue
-            val x = layout.nodes[i][0]
-            if (ui.tapped(x - 46f, y - 46f, 92f, 92f)) {
-                if (!app.campaign.unlocked(store, i)) { app.sfx.miss(); app.toast("أكمل المرحلة السابقة أولًا.") }
-                else { app.sfx.tick(); app.startLevel(i) }
-                break
+        // the levels first, then the sky
+        if (steady && !hudTap && ui.enabled && p.tap) {
+            var used = false
+            for (i in 0 until v.n) {
+                val y = v.L.nodes[i][1] - v.sc.offset
+                if (y < -60f || y > ui.h + 60f) continue
+                val x = v.L.nodes[i][0]
+                if (ui.tapped(x - 46f, y - 46f, 92f, 92f)) {
+                    val gi = v.first + i
+                    if (!app.campaign.unlocked(store, gi)) { app.sfx.miss(); app.toast("أكمل المرحلة السابقة أولًا.") }
+                    else { app.sfx.tick(); app.startLevel(gi) }
+                    used = true
+                    break
+                }
+            }
+            if (!used) skyTap(v)
+        }
+        if (demoSky) {
+            val h = v.sky.anyCloud(v.sc.offset, ui.h)
+            if (h != null) {
+                demoSky = false
+                v.sky.touched(h)
+                store.bonus += 1
+                reward(v, h)
             }
         }
 
-        hud(ui, dt, gearBox, palBox, locBox, curOff, curY)
+        // the world
+        val f = from
+        if (f != null) {
+            val e = slideT * slideT * (3f - 2f * slideT)
+            drawView(ui, dt, f, -slideDir * e * CountryLayout.W)
+            drawView(ui, dt, v, slideDir * (1f - e) * CountryLayout.W)
+        } else drawView(ui, dt, v, 0f)
+
+        hud(ui, dt, v, gearBox, palBox, locBox, pill, prevBox, nextBox, showLoc, curOff, curY, curC, curG, store.balance())
         if (tapGear) { app.sfx.tick(); app.homeMenu() }
-        if (tapPal) { app.sfx.tick(); app.goHub() }
-        if (tapLoc) { app.sfx.tick(); goal = focusOn(cur, ui) }
+        if (tapPal) { app.sfx.tick(); store.room = v.country.room; app.goHub() }
+        if (tapLoc) {
+            app.sfx.tick()
+            if (curC != v.idx) {
+                switchTo(curC)
+                val t = view
+                ensurePlaced(t, ui)
+                t.sc.stop()
+                t.sc.offset = focusOn(t, curG - t.first, ui)
+            } else goal = focusOn(v, curLocal, ui)
+        }
+        if (tapPrev) switchTo(v.idx - 1)
+        if (tapNext) switchTo(v.idx + 1)
+    }
+
+    // ---------- the sky ----------
+    private fun skyTap(v: CView) {
+        val p = app.ui.ptr
+        val h = v.sky.hit(p.tapX, p.tapY + v.sc.offset) ?: return
+        v.sky.touched(h)
+        if (h.kind == 0) app.sfx.cloud() else app.sfx.boat()
+        if (app.store.skyTap(System.currentTimeMillis(), rng)) reward(v, h)
+    }
+
+    /** A star has dropped out of a cloud or a boat: sparks where it was, and the star flies to the counter. */
+    private fun reward(v: CView, h: SkyHit) {
+        v.sky.sparkle(h.x, h.y)
+        app.sfx.skyStar()
+        flying.add(FlyStar(h.x, h.y - v.sc.offset))
+        pending++
+        app.save()
+    }
+
+    // ---------- drawing ----------
+    private fun drawView(ui: Ui, dt: Float, v: CView, ox: Float) {
+        val cache = app.mapCaches.cache(ui, v.L)
+        val pp = painter ?: UiPainter(ui).also { painter = it }
+        v.sky.update(dt, v.sc.offset, ui.h)
+        cache.draw(ui, ox, v.sc.offset)
+        pp.ox = ox
+        pp.oy = -v.sc.offset
+        v.sky.drawBack(pp)
+        v.sky.drawClouds(pp)
+        MapNodes.draw(pp, v.L, v.st)
+        v.sky.drawFront(pp)
+        pp.ox = 0f
+        pp.oy = 0f
     }
 
     // ---------- the buttons over the map ----------
-    private fun hud(ui: Ui, dt: Float, gear: FloatArray, pal: FloatArray, loc: FloatArray, curOff: Boolean, curY: Float) {
-        // a soft shade at the top and the bottom so that the buttons read on any sea
+    private fun hud(
+        ui: Ui, dt: Float, v: CView, gear: FloatArray, pal: FloatArray, loc: FloatArray, pill: FloatArray,
+        prev: FloatArray, next: FloatArray, showLoc: Boolean, curOff: Boolean, curY: Float, curC: Int, curG: Int, balance: Int
+    ) {
+        val nC = app.data.countries.size
+        // a soft shade at the top and the bottom so that the buttons read on any picture
         ui.gradV(-ui.ox, 0f, ui.w, 150f, SHADE_TOP, SHADE_NONE)
         ui.gradV(-ui.ox, ui.h - 150f, ui.w, 150f, SHADE_NONE, SHADE_TOP)
-        // the gear
         gear(ui, gear[0] + gear[2] / 2f, gear[1] + gear[3] / 2f, 36f, ui.held(gear[0], gear[1], gear[2], gear[3]))
-        // the stars to spend
-        val bal = app.store.balance().toString()
-        val cw = ui.textW(bal, 32f) + 92f
+
+        // the stars to spend (a star still flying is not counted yet)
+        val full = balance.toString()
+        val cw = ui.textW(full, 32f) + 92f
         val cx = Ui.DW - 16f - cw
-        ui.rrect(cx, 30f + 3f, cw, 54f, 27f, Pal.hex("#07384d"), 0.55f)
-        ui.rrect(cx, 30f, cw, 54f, 27f, Pal.hex("#0d6b8c"))
-        ui.rrect(cx + 3f, 33f, cw - 6f, 48f, 24f, Pal.hex("#0a5675"))
-        ui.icon("star", cx + 36f, 57f, 36f, Pal.hex("#ffd34e"))
-        ui.text(bal, cx + cw - 22f, 57f, 32f, Pal.WHITE, Al.R)
-        // the palace ribbon
+        if (bump > 0f) bump = max(0f, bump - dt)
+        val pop = if (bump > 0f) sin(bump / 0.4f * PI.toFloat()) * 0.12f else 0f
+        val chipY = 30f - 54f * pop / 2f
+        ui.rrect(cx - cw * pop / 2f, chipY + 3f, cw * (1f + pop), 54f * (1f + pop), 27f, Pal.hex("#07384d"), 0.55f)
+        ui.rrect(cx - cw * pop / 2f, chipY, cw * (1f + pop), 54f * (1f + pop), 27f, Pal.hex("#0d6b8c"))
+        ui.rrect(cx + 3f - cw * pop / 2f, chipY + 3f, (cw - 6f) * (1f + pop), 48f * (1f + pop), 24f, Pal.hex("#0a5675"))
+        ui.icon("star", cx + 36f, 57f, 36f * (1f + pop * 2f), Pal.hex("#ffd34e"))
+        ui.text((balance - pending).coerceAtLeast(0).toString(), cx + cw - 22f, 57f, 32f, Pal.WHITE, Al.R)
+
         palaceRibbon(ui, pal, ui.held(pal[0], pal[1], pal[2], pal[3]))
-        // "where am I"
-        if (curOff) {
+        pager(ui, v, pill, prev, next, nC)
+
+        if (showLoc) {
             val down = ui.held(loc[0], loc[1], loc[2], loc[3])
             val cx2 = loc[0] + loc[2] / 2f
             val cy2 = loc[1] + loc[3] / 2f + (if (down) 3f else 0f)
-            val up = curY < ui.h / 2f
             val bob = sin(ui.time * 5f) * 3f
             ui.circle(cx2, cy2 + 5f, 38f, Pal.BLACK, 0.25f)
             ui.circle(cx2, cy2, 39f, Pal.hex("#b9741a"))
             ui.circle(cx2, cy2, 35f, Pal.hex("#ffcf3f"))
             ui.ellipse(cx2, cy2 - 14f, 24f, 12f, Pal.hex("#fff1a6"), 0.5f)
-            val d = if (up) -1f else 1f
-            val ay = cy2 + bob * d
-            ui.quad(cx2 - 15f, ay - 8f * d, cx2 + 15f, ay - 8f * d, cx2, ay + 11f * d, cx2, ay + 11f * d,
-                Pal.hex("#6b3f12"), Pal.hex("#6b3f12"), Pal.hex("#6b3f12"), Pal.hex("#6b3f12"))
+            val brown = Pal.hex("#6b3f12")
+            if (curC != v.idx) {
+                // the level to play is in another country: the arrow points that way (west is on the left)
+                val d = if (curC < v.idx) -1f else 1f
+                val ax = cx2 + bob * d
+                ui.quad(ax - 8f * d, cy2 - 15f, ax - 8f * d, cy2 + 15f, ax + 12f * d, cy2, ax + 12f * d, cy2, brown, brown, brown, brown)
+            } else {
+                val d = if (curY < ui.h / 2f) -1f else 1f
+                val ay = cy2 + bob * d
+                ui.quad(cx2 - 15f, ay - 8f * d, cx2 + 15f, ay - 8f * d, cx2, ay + 11f * d, cx2, ay + 11f * d, brown, brown, brown, brown)
+            }
+        }
+
+        // the stars that are flying to the counter
+        val ex = cx + 36f
+        val ey = 57f
+        var i = flying.size - 1
+        while (i >= 0) {
+            val f = flying[i]
+            f.t += dt / 0.95f
+            if (f.t >= 1f) {
+                flying.removeAt(i)
+                pending = max(0, pending - 1)
+                bump = 0.4f
+                app.sfx.tick()
+            } else {
+                for (k in 0..2) {
+                    val t = (f.t - k * 0.045f).coerceIn(0f, 1f)
+                    val e = t * t * (3f - 2f * t)
+                    val mx = (f.x0 + ex) / 2f - 70f
+                    val my = min(f.y0, ey) - 170f
+                    val u = 1f - e
+                    val x = u * u * f.x0 + 2f * u * e * mx + e * e * ex
+                    val y = u * u * f.y0 + 2f * u * e * my + e * e * ey
+                    val size = (30f + 34f * sin(t * PI.toFloat())) * (1f - 0.22f * k)
+                    if (k == 0) ui.glow(x, y, 64f, Pal.hex("#fff1a6"), 0.55f)
+                    ui.icon("star", x, y, size, Pal.hex("#ffd34e"), 1f - 0.3f * k)
+                }
+            }
+            i--
         }
     }
 
     private val SHADE_TOP = Color(0.04f, 0.30f, 0.40f, 0.55f)
     private val SHADE_NONE = Color(0.04f, 0.30f, 0.40f, 0f)
+
+    /** The bar at the bottom: arrows to the next and the previous country, the name of this one and a dot for each. */
+    private fun pager(ui: Ui, v: CView, pill: FloatArray, prev: FloatArray, next: FloatArray, nC: Int) {
+        val x = pill[0]; val y = pill[1]; val w = pill[2]; val h = pill[3]
+        ui.rrect(x, y + 3f, w, h, 32f, Pal.hex("#07384d"), 0.55f)
+        ui.rrect(x, y, w, h, 32f, Pal.hex("#0d6b8c"))
+        ui.rrect(x + 3f, y + 3f, w - 6f, h - 6f, 29f, Pal.hex("#0a5675"))
+        val locked = !app.campaign.unlocked(app.store, v.first)
+        val mid = x + w / 2f
+        val name = v.country.name
+        val tw = ui.textW(name, 28f)
+        val lockW = if (locked) 34f else 0f
+        ui.text(name, mid + lockW / 2f, y + 25f, 28f, Pal.WHITE, Al.C)
+        if (locked) ui.icon("lock", mid + lockW / 2f - tw / 2f - 20f, y + 25f, 30f, Pal.hex("#ffd34e"))
+        val gap = 22f
+        val x0 = mid - (nC - 1) * gap / 2f
+        for (k in 0 until nC) {
+            val cur = k == v.idx
+            ui.circle(x0 + k * gap, y + 49f, if (cur) 6.5f else 4.5f, if (cur) Pal.hex("#ffd34e") else Pal.WHITE, if (cur) 1f else 0.45f)
+        }
+        arrow(ui, prev, -1f, v.idx > 0)
+        arrow(ui, next, 1f, v.idx < nC - 1)
+    }
+
+    /** A round gold arrow button; `d` is -1 for the one that points left (west). */
+    private fun arrow(ui: Ui, b: FloatArray, d: Float, on: Boolean) {
+        val cx = b[0] + b[2] / 2f
+        val cy = b[1] + 6f + 32f
+        val down = on && ui.held(b[0], b[1], b[2], b[3])
+        val y = cy + (if (down) 2f else 0f)
+        val a = if (on) 1f else 0.3f
+        ui.circle(cx, y + 3f, 26f, Pal.BLACK, 0.25f * a)
+        ui.circle(cx, y, 26f, Pal.hex("#b9741a"), a)
+        ui.circle(cx, y, 23f, Pal.hex("#ffcf3f"), a)
+        ui.ellipse(cx, y - 9f, 15f, 7f, Pal.hex("#fff1a6"), 0.5f * a)
+        val brown = Pal.hex("#6b3f12")
+        ui.line(cx - 5f * d, y - 11f, cx + 6f * d, y, 6f, brown, a)
+        ui.line(cx + 6f * d, y, cx - 5f * d, y + 11f, 6f, brown, a)
+    }
 
     private fun gear(ui: Ui, cx: Float, cy: Float, r: Float, down: Boolean) {
         val y = cy + (if (down) 3f else 0f)

@@ -198,6 +198,7 @@ class J(val raw: Any?) {
     fun str(default: String): String = raw as? String ?: default
     fun int(default: Int): Int = (raw as? Number)?.let { toInt32(it.toDouble()) } ?: default
     fun dbl(default: Double): Double = (raw as? Number)?.toDouble() ?: default
+    fun long(default: Long): Long = (raw as? Number)?.toLong() ?: default
     fun bool(default: Boolean): Boolean = raw as? Boolean ?: default
     fun has(key: String): Boolean = (raw as? Map<*, *>)?.get(key) != null
     fun strings(): List<String> = list.map { it.str }

@@ -12,6 +12,12 @@ enum class LevelType(val key: String) {
 /** One step of the campaign. `ref` indexes the data list of its type (the attic has only one game). */
 class Level(val id: String, val ch: Int, val type: LevelType, val ref: Int, val name: String)
 
+/**
+ * A country of the journey: its levels (`Level.ch` is the index of the country), its own map, and the room of the palace that
+ * opens with it. `theme` picks the look of the map (see core/CountryArt).
+ */
+class Country(val id: String, val name: String, val sub: String, val theme: String, val room: Int)
+
 // ---------- match-3 ----------
 class Goal(val t: String, val k: Int = 0, val n: Int = 0)
 
@@ -121,12 +127,19 @@ class World(
 
 /** Everything the game reads from its data files. */
 class GameData(
-    val levels: List<Level>, val typeLabels: Map<LevelType, String>,
+    val levels: List<Level>, val countries: List<Country>, val typeLabels: Map<LevelType, String>,
     val match: List<MatchCfg>, val words: List<WordsLevel>, val quiz: List<QuizLevel>,
     val things: Map<String, Thing>, val hidden: List<HiddenScene>, val attic: AtticData, val rooms: List<Room>,
     val garden: List<Part>, val world: World
 ) {
-    val chapters: Int get() = (levels.maxOfOrNull { it.ch } ?: -1) + 1
+    val chapters: Int get() = maxOf(countries.size, (levels.maxOfOrNull { it.ch } ?: -1) + 1)
+
+    /** The levels of one country, as indexes into [levels] (they are stored one country after the other). */
+    fun levelsOf(country: Int): IntRange {
+        val a = levels.indexOfFirst { it.ch == country }
+        if (a < 0) return IntRange.EMPTY
+        return a..levels.indexOfLast { it.ch == country }
+    }
 
     fun slot(id: String): Slot? {
         for (r in rooms) for (s in r.slots) if (s.id == id) return s
@@ -148,6 +161,8 @@ class GameData(
             val levels = lv["levels"].list.map {
                 Level(it["id"].str, it["ch"].int, LevelType.of(it["type"].str), it["ref"].int, it["name"].str)
             }
+
+            val countries = lv["countries"].list.map { Country(it["id"].str, it["name"].str, it["sub"].str(""), it["theme"].str(it["id"].str), it["room"].int(0)) }
 
             val match = J(Json.parse(read("match"))).list.map { parseMatchCfg(it) }
 
@@ -238,7 +253,7 @@ class GameData(
                 wj["sky"]["top"].str, wj["sky"]["horizon"].str, wj["light"]["sky"].str, wj["light"]["ground"].str, wj["light"]["sun"].str
             )
             val garden = pj["garden"].list.map { part(it) }
-            return GameData(levels, labels, match, words, quiz, things, hidden, attic, rooms, garden, world)
+            return GameData(levels, countries, labels, match, words, quiz, things, hidden, attic, rooms, garden, world)
         }
     }
 }

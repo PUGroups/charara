@@ -12,8 +12,10 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.g2d.NinePatch
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.g2d.TextureRegion
+import com.badlogic.gdx.graphics.glutils.FrameBuffer
 import com.badlogic.gdx.graphics.glutils.HdpiUtils
 import com.badlogic.gdx.math.MathUtils
+import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.utils.Disposable
 import com.badlogic.gdx.utils.viewport.ExtendViewport
@@ -93,13 +95,14 @@ class Ui : InputAdapter(), Disposable {
     var time = 0f
     var onBack: (() -> Unit)? = null
 
+    // the drawing shapes live in the sprite atlas (tools/add-shapes.py), so shapes and sprites are drawn from one texture
     private lateinit var white: TextureRegion
     private lateinit var circleR: TextureRegion
     private lateinit var ringR: TextureRegion
     private lateinit var softR: TextureRegion
     private lateinit var rr: NinePatch
-    private lateinit var rrTex: Texture
-    private val textures = ArrayList<Texture>()
+    private lateinit var rrReg: TextureRegion
+    private val bakeProj = Matrix4()
     private val gl = GlyphLayout()
     private val visCache = HashMap<String, String>()
     private val tmp = Vector2()
@@ -108,46 +111,16 @@ class Ui : InputAdapter(), Disposable {
     fun create() {
         batch = SpriteBatch()
         art.load()
-        white = TextureRegion(tex(1, 1) { pm, _ -> pm.setColor(Color.WHITE); pm.fill() })
-        circleR = TextureRegion(tex(128, 128) { pm, n -> shape(pm, n) { x, y -> sdCircle(x, y, 63.2f) } })
-        ringR = TextureRegion(tex(128, 128) { pm, n -> shape(pm, n) { x, y -> maxOf(sdCircle(x, y, 63.2f), -(sdCircle(x, y, 63.2f - 6f))) } })
-        softR = TextureRegion(tex(128, 128) { pm, n ->
-            for (j in 0 until n) for (i in 0 until n) {
-                val d = hypot(i + 0.5f - n / 2f, j + 0.5f - n / 2f) / (n / 2f)
-                val a = (1f - d).coerceIn(0f, 1f)
-                pm.setColor(1f, 1f, 1f, a * a * (3f - 2f * a)); pm.drawPixel(i, j)
-            }
-        })
-        val rt = tex(128, 128) { pm, n -> shape(pm, n) { x, y -> sdRound(x, y, 63f, 63f, 60f) } }
-        rrTex = rt
-        rr = NinePatch(TextureRegion(rt), 60, 60, 60, 60)
+        // the middle of the white block only: its edge would blend with the clear gap around it
+        val w0 = art.r("shape_white")
+        white = TextureRegion(w0.texture, w0.regionX + 2, w0.regionY + 2, 4, 4)
+        circleR = art.r("shape_circle")
+        ringR = art.r("shape_ring")
+        softR = art.r("shape_soft")
+        rrReg = art.r("shape_rr")
+        rr = NinePatch(rrReg, 60, 60, 60, 60)
         Gdx.input.inputProcessor = this
         Gdx.input.setCatchKey(Input.Keys.BACK, true)
-    }
-
-    // ---------- generated textures ----------
-    private fun tex(w: Int, h: Int, fill: (Pixmap, Int) -> Unit): Texture {
-        val pm = Pixmap(w, h, Pixmap.Format.RGBA8888)
-        pm.blending = Pixmap.Blending.None
-        fill(pm, w)
-        val t = Texture(pm)
-        t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
-        pm.dispose()
-        textures.add(t)
-        return t
-    }
-    private fun sdCircle(x: Float, y: Float, r: Float) = hypot(x, y) - r
-    /** Signed distance to a rounded box centred at the origin (half sizes hx, hy, corner radius r). */
-    private fun sdRound(x: Float, y: Float, hx: Float, hy: Float, r: Float): Float {
-        val qx = abs(x) - hx + r
-        val qy = abs(y) - hy + r
-        return hypot(maxOf(qx, 0f), maxOf(qy, 0f)) + minOf(maxOf(qx, qy), 0f) - r
-    }
-    private fun shape(pm: Pixmap, n: Int, sd: (Float, Float) -> Float) {
-        for (j in 0 until n) for (i in 0 until n) {
-            val d = sd(i + 0.5f - n / 2f, j + 0.5f - n / 2f)
-            pm.setColor(1f, 1f, 1f, (0.5f - d).coerceIn(0f, 1f)); pm.drawPixel(i, j)
-        }
     }
 
     // ---------- frame ----------
@@ -173,6 +146,36 @@ class Ui : InputAdapter(), Disposable {
             p.dx = p.x - p.lastX; p.dy = p.y - p.lastY
             p.lastX = p.x; p.lastY = p.y
             p.travel = maxOf(p.travel, hypot(p.x - p.downX, p.y - p.downY))
+        }
+    }
+
+    /**
+     * Draws with `draw` into a frame buffer instead of the screen. The buffer shows the design space [0, wd] x [0, ht] (y down, as
+     * everywhere), `scale` pixels per unit. This is how the pictures that never change (the maps) are kept as textures. The
+     * buffer comes out with v = 0 at the bottom: draw it with `image(..., v = 1f, v2 = 0f)`.
+     */
+    fun renderTo(fb: FrameBuffer, wd: Float, ht: Float, scale: Float, draw: () -> Unit) {
+        batch.end()
+        val oldW = w; val oldH = h; val oldOx = ox; val oldPx = fonts.pxPerUnit
+        fb.begin()
+        Gdx.gl.glClearColor(0f, 0f, 0f, 0f)
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+        bakeProj.setToOrtho2D(0f, 0f, wd, ht)
+        batch.projectionMatrix = bakeProj
+        w = wd; h = ht; ox = 0f; fonts.pxPerUnit = scale
+        batch.begin()
+        // the alpha channel must add up like the colours do, or the soft edges would come out see-through
+        batch.setBlendFunctionSeparate(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA)
+        try {
+            draw()
+        } finally {
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+            batch.end()
+            fb.end()
+            w = oldW; h = oldH; ox = oldOx; fonts.pxPerUnit = oldPx
+            viewport.apply()
+            batch.projectionMatrix = camera.combined
+            batch.begin()
         }
     }
 
@@ -288,8 +291,10 @@ class Ui : InputAdapter(), Disposable {
         val rad = min(r, min(wd, ht) / 2f)
         val xs = floatArrayOf(x, x + rad, x + wd - rad, x + wd)
         val ys = floatArrayOf(y, y + rad, y + ht - rad, y + ht)
-        val us = floatArrayOf(0f, 60f / 128f, 68f / 128f, 1f)
-        val vs = us
+        val reg = rrReg
+        val fr = floatArrayOf(0f, 60f / 128f, 68f / 128f, 1f)
+        val us = FloatArray(4) { reg.u + (reg.u2 - reg.u) * fr[it] }
+        val vs = FloatArray(4) { reg.v + (reg.v2 - reg.v) * fr[it] }
         fun at(yy: Float): Float {
             val k = if (ht <= 0f) 0f else ((yy - y) / ht).coerceIn(0f, 1f)
             return Color.toFloatBits(top.r + (bottom.r - top.r) * k, top.g + (bottom.g - top.g) * k, top.b + (bottom.b - top.b) * k, (top.a + (bottom.a - top.a) * k) * a)
@@ -302,7 +307,7 @@ class Ui : InputAdapter(), Disposable {
             v[5] = ox + xs[i + 1]; v[6] = h - ys[j]; v[7] = ct; v[8] = us[i + 1]; v[9] = vs[j]
             v[10] = ox + xs[i + 1]; v[11] = h - ys[j + 1]; v[12] = cb; v[13] = us[i + 1]; v[14] = vs[j + 1]
             v[15] = ox + xs[i]; v[16] = h - ys[j + 1]; v[17] = cb; v[18] = us[i]; v[19] = vs[j + 1]
-            batch.draw(rrTex, v, 0, 20)
+            batch.draw(reg.texture, v, 0, 20)
         }
     }
 
@@ -465,7 +470,6 @@ class Ui : InputAdapter(), Disposable {
         batch.dispose()
         art.dispose()
         fonts.dispose()
-        for (t in textures) t.dispose()
     }
 
     companion object {

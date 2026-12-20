@@ -35,6 +35,12 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     private var toastLeft = 0f
     private var shotRunner: ShotRunner? = null
 
+    /** The pictures of the maps (kept in textures while they are in use). */
+    internal val mapCaches = MapCaches()
+    /** The country whose map was shown last (-1 before the first time), and whether a new country has just opened. */
+    var mapCountry = -1
+    var mapNewCountry = false
+
     override fun create() {
         ui = Ui()
         ui.create()
@@ -90,6 +96,9 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
 
     override fun pause() { if (::store.isInitialized) save() }
 
+    /** The graphics may have been lost while the game was away: the map pictures are drawn again when they are next needed. */
+    override fun resume() { mapCaches.invalidate() }
+
     fun setMuted(m: Boolean) { sfx.muted = m; save() }
 
     // ---------- navigation ----------
@@ -111,6 +120,7 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
 
     fun startLevel(i: Int) {
         if (data.levels.getOrNull(i) == null || !campaign.unlocked(store, i)) return
+        mapCountry = data.levels[i].ch
         go(PlayScreen(this, i))
     }
 
@@ -162,6 +172,7 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
         val next = if (i + 1 < data.levels.size) i + 1 else -1
         val last = next < 0
         val newRoom = !last && data.levels[next].ch != lv.ch
+        if (newRoom) { mapCountry = data.levels[next].ch; mapNewCountry = true }
         val extra = when {
             newRoom -> "فُتحت غرفة جديدة في القصر: «" + data.rooms[data.levels[next].ch].name + "»."
             r.gain > 0 && affordable() -> "رصيدك " + store.balance() + " ★ يكفي لتجهيز شيء جديد في القصر."
@@ -197,6 +208,7 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     override fun dispose() {
         if (::store.isInitialized) save()
         screen?.hide()
+        mapCaches.dispose()
         ui.dispose()
         sfx.dispose()
     }
