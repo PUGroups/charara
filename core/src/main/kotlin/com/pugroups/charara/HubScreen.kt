@@ -494,6 +494,11 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
 class WelcomeModal : Modal() {
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
         val card = CardLayout(640f)
+        val logo = app.logo
+        if (logo != null) card.custom(150f) { u, x, y, w ->
+            u.ellipse(x + w / 2f, y + 138f, 54f, 9f, Pal.BLACK, 0.35f)
+            u.image(logo, x + w / 2f - 66f, y + 4f, 132f, 132f)
+        }
         card.title(ui, "قصر شرارة", 54f)
         card.para(ui, "قصرٌ فارغ في حديقة، ينتظر من يجهّزه.", 26f, Pal.MUTED)
         val steps = listOf(

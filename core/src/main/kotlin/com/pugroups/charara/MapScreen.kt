@@ -174,7 +174,11 @@ class MapScreen(private val app: CharaApp) : Screen {
         val tapPrev = steady && v.idx > 0 && ui.tapped(prevBox[0], prevBox[1], prevBox[2], prevBox[3])
         val tapNext = steady && v.idx < nC - 1 && ui.tapped(nextBox[0], nextBox[1], nextBox[2], nextBox[3])
         val tapPill = steady && ui.tapped(pill[0], pill[1], pill[2], pill[3])
-        val hudTap = tapGear || tapPal || tapLoc || tapPrev || tapNext || tapPill
+        val heartBox = RewardsHud.heartsBox(app, HEART_X, HEART_Y)
+        val wheelBox = RewardsHud.wheelBox(WHEEL_CX, WHEEL_CY)
+        val tapHeart = steady && ui.tapped(heartBox[0], heartBox[1], heartBox[2], heartBox[3])
+        val tapWheel = steady && ui.tapped(wheelBox[0], wheelBox[1], wheelBox[2], wheelBox[3])
+        val hudTap = tapGear || tapPal || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapWheel
 
         // the levels first, then the sky
         if (steady && !hudTap && ui.enabled && p.tap) {
@@ -213,6 +217,8 @@ class MapScreen(private val app: CharaApp) : Screen {
 
         hud(ui, dt, v, gearBox, palBox, locBox, pill, prevBox, nextBox, showLoc, curOff, curY, curC, curG, store.balance())
         if (tapGear) { app.sfx.tick(); app.homeMenu() }
+        if (tapHeart) { app.sfx.tick(); app.openModal(HeartsModal("قلوبك")) }
+        if (tapWheel) { app.sfx.tick(); app.openModal(WheelModal()) }
         if (tapPal) { app.sfx.tick(); store.room = v.country.room; app.goHub() }
         if (tapLoc) {
             app.sfx.tick()
@@ -286,6 +292,10 @@ class MapScreen(private val app: CharaApp) : Screen {
         ui.icon("star", cx + 36f, 57f, 36f * (1f + pop * 2f), Pal.hex("#ffd34e"))
         ui.text((balance - pending).coerceAtLeast(0).toString(), cx + cw - 22f, 57f, 32f, Pal.WHITE, Al.R)
 
+        // the hearts to play with, and the lucky wheel
+        RewardsHud.drawHearts(app, ui, HEART_X, HEART_Y)
+        RewardsHud.drawWheel(app, ui, WHEEL_CX, WHEEL_CY)
+
         palaceRibbon(ui, pal, ui.held(pal[0], pal[1], pal[2], pal[3]))
         pager(ui, v, pill, prev, next, nC)
 
@@ -340,6 +350,11 @@ class MapScreen(private val app: CharaApp) : Screen {
             i--
         }
     }
+
+    private val HEART_X = 104f
+    private val HEART_Y = 30f
+    private val WHEEL_CX = Ui.DW - 16f - 42f
+    private val WHEEL_CY = 152f
 
     private val SHADE_TOP = Color(0.04f, 0.30f, 0.40f, 0.55f)
     private val SHADE_NONE = Color(0.04f, 0.30f, 0.40f, 0f)

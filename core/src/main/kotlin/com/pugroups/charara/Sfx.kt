@@ -43,6 +43,11 @@ class Sfx : Disposable {
     fun cloud() = play("cloud", 0.7f)
     fun boat() = play("boat", 0.65f)
     fun skyStar() = play("skystar", 0.85f)
+    fun heart() = play("heart")
+    fun heartLose() = play("heartlose")
+    fun wheelTick() = play("wheeltick", 0.55f)
+    fun wheelWin() = play("wheelwin")
+    fun wheelNone() = play("wheelnone")
 
     override fun dispose() {
         for (s in sounds.values) s?.dispose()

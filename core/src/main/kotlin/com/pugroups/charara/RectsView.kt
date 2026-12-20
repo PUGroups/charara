@@ -137,6 +137,6 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
             while (st.canUndo) st.undo()
             api.sfx.swap()
         }
-        ui.text("اللمسة على مستطيل ترفعه", 696f, by + 54f, 22f, Pal.MUTED, Al.R, Fonts.MED)
+        ui.text("المس مستطيلًا لحذفه", 696f, by + 54f, 22f, Pal.MUTED, Al.R, Fonts.MED)
     }
 }

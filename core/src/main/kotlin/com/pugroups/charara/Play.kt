@@ -9,8 +9,8 @@ class GameApi(val app: CharaApp, private val play: PlayScreen) {
     val data get() = app.data
     val level get() = play.level
 
-    fun win(stars: Int, note: String?) { if (play.alive) app.finish(play.index, stars, note) }
-    fun lose(note: String?) { if (play.alive) app.failed(play.index, note) }
+    fun win(stars: Int, note: String?) { if (play.alive) { if (play.challenge != null) app.challengeWon(note) else app.finish(play.index, stars, note) } }
+    fun lose(note: String?) { if (play.alive) { if (play.challenge != null) app.challengeLost(note) else app.failed(play.index, note) } }
     fun toast(msg: String, sec: Float = 2.6f) { if (play.alive) app.toast(msg, sec) }
     fun title(t: String) { play.title = t }
     fun pill(t: String) { play.pill = t }
@@ -33,8 +33,8 @@ abstract class GameView {
 }
 
 /** The header (back, title, hint, sound) and the running game. */
-class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
-    val level = app.data.levels[index]
+class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Challenge? = null) : Screen {
+    val level = challenge?.level ?: app.data.levels[index]
     var title = level.name
     var pill = ""
     var hintOn = false
@@ -45,7 +45,7 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
 
     override fun show() {
         val api = GameApi(app, this)
-        game = when (level.type) {
+        game = if (challenge != null) challenge.make(api) else when (level.type) {
             LevelType.HIDDEN -> HiddenView(api, app.data.hidden[level.ref])
             LevelType.MATCH3 -> MatchView(api, app.data.match[level.ref])
             LevelType.WORDS -> WordsView(api, app.data.words[level.ref])
@@ -68,7 +68,7 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
         game = null
     }
 
-    override fun back(): Boolean { if (game?.onBack() != true) app.pauseMenu(index); return true }
+    override fun back(): Boolean { if (game?.onBack() != true) { if (challenge != null) app.challengeMenu() else app.pauseMenu(index) }; return true }
 
     fun demo(stage: Int) { game?.demo(stage) }
 
@@ -102,7 +102,8 @@ class PlayScreen(private val app: CharaApp, val index: Int) : Screen {
         ui.circle(bx, y, 50f, Pal.hex("#8a5a0d"), a)
         ui.circle(bx, y, 45f, Pal.hex("#fff6d6"), a)
         ui.circle(bx, y, 38f, Pal.hex("#f4b520"), a)
-        ui.text((index + 1).toString(), bx, y, 44f, Pal.WHITE, Al.C, Fonts.BOLD, a)
+        if (challenge != null) Kit.heart(UiPainter(ui), bx, y - 2f, 44f, Pal.WHITE, a)
+        else ui.text((index + 1).toString(), bx, y, 44f, Pal.WHITE, Al.C, Fonts.BOLD, a)
         ui.text(app.typeLabel(level.type), bx, y + 84f, 46f, Pal.hex("#4a2c0f"), Al.C, Fonts.BOLD, a)
     }
 

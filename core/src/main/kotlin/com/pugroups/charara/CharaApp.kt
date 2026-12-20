@@ -3,8 +3,11 @@ package com.pugroups.charara
 import com.badlogic.gdx.ApplicationAdapter
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.Preferences
+import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.Texture
 import com.pugroups.charara.logic.Campaign
 import com.pugroups.charara.logic.GameData
+import com.pugroups.charara.logic.HeartRules
 import com.pugroups.charara.logic.Level
 import com.pugroups.charara.logic.LevelType
 import com.pugroups.charara.logic.Store
@@ -26,6 +29,23 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     lateinit var campaign: Campaign
     lateinit var store: Store
     private lateinit var prefs: Preferences
+
+    private var logoTex: Texture? = null
+    private var logoTried = false
+
+    /** The app's logo (the same picture as the launcher icon), loaded when first wanted. */
+    val logo: Texture?
+        get() {
+            if (!logoTried) {
+                logoTried = true
+                logoTex = try {
+                    Texture(Gdx.files.internal("art/logo.png"), Pixmap.Format.RGBA8888, true).also {
+                        it.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear)
+                    }
+                } catch (e: Exception) { null }
+            }
+            return logoTex
+        }
 
     var screen: Screen? = null
         private set
@@ -120,8 +140,31 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
 
     fun startLevel(i: Int) {
         if (data.levels.getOrNull(i) == null || !campaign.unlocked(store, i)) return
+        if (store.heartCount(System.currentTimeMillis()) <= 0) { openModal(HeartsModal("نفدت قلوبك", i)); return }
         mapCountry = data.levels[i].ch
         go(PlayScreen(this, i))
+    }
+
+    // ---------- the heart challenge ----------
+    fun startChallenge(seed: Int = (System.currentTimeMillis() / 1000L).toInt()) {
+        go(PlayScreen(this, -1, Challenges.make(this, seed)))
+    }
+
+    fun challengeWon(note: String?) {
+        store.gainHearts(HeartRules.CHALLENGE_REWARD, System.currentTimeMillis())
+        save()
+        sfx.win()
+        sfx.heart()
+        openModal(ChallengeModal(true, note ?: ""))
+    }
+
+    fun challengeLost(note: String?) {
+        sfx.lose()
+        openModal(ChallengeModal(false, note ?: ""))
+    }
+
+    fun challengeMenu() {
+        openModal(MenuModal("العودة إلى الخريطة", { goMap() }, "تحدٍّ جديد", { startChallenge() }, false))
     }
 
     fun back() {
@@ -184,7 +227,10 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     }
 
     fun failed(i: Int, note: String?) {
+        store.loseHeart(System.currentTimeMillis())
+        save()
         sfx.lose()
+        sfx.heartLose()
         openModal(FailModal(i, note ?: "حاول مرة أخرى، ستنجح."))
     }
 
@@ -198,7 +244,10 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
             sfx.muted = false
             save()
             goHub()
-        }))
+        }, true, listOf<Pair<String, () -> Unit>>(
+            "عجلة الحظ" to { openModal(WheelModal()) },
+            "القلوب وتحدّي القلب" to { openModal(HeartsModal("قلوبك")) }
+        )))
     }
 
     fun typeLabel(t: LevelType): String = data.typeLabels[t] ?: ""
@@ -209,6 +258,7 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
         if (::store.isInitialized) save()
         screen?.hide()
         mapCaches.dispose()
+        logoTex?.dispose()
         ui.dispose()
         sfx.dispose()
     }

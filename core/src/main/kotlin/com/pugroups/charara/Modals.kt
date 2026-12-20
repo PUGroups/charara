@@ -122,11 +122,15 @@ class ResultModal(
 class FailModal(private val level: Int, private val note: String) : Modal() {
     override fun back(app: CharaApp) { app.goMap() }
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        val hearts = app.store.heartCount(System.currentTimeMillis())
         val card = CardLayout(600f)
         card.space(30f)
         card.para(ui, note, 26f, Pal.MUTED)
-        card.space(6f)
-        card.button("حاول مرة أخرى", true) { app.startLevel(level) }
+        card.custom(66f) { u, x, y, w -> RewardsHud.heartsRow(u, x + w / 2f, y + 33f, hearts, 50f) }
+        card.para(ui, if (hearts == 0) "نفدت قلوبك." else "خسرتَ قلبًا. بقي لك " + hearts + ".", 24f, Pal.INK)
+        card.space(2f)
+        if (hearts > 0) card.button("حاول مرة أخرى", true) { app.startLevel(level) }
+        else card.button("اكسب قلبًا", true) { app.openModal(HeartsModal("نفدت قلوبك", level)) }
         card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
         card.draw(ui)
         Ribbon.draw(ui, "لم تنجح هذه المرة", Ui.DW / 2f, card.top + 2f, 500f, Pal.hex("#ff8a75"), Pal.hex("#d94a3a"), Pal.hex("#8f2a22"))
@@ -136,7 +140,9 @@ class FailModal(private val level: Int, private val note: String) : Modal() {
 /** The pause / home menu. The "start over" button asks twice, like the web version. */
 class MenuModal(
     private val exitLabel: String?, private val onExit: (() -> Unit)?,
-    private val newLabel: String, private val onNew: () -> Unit
+    private val newLabel: String, private val onNew: () -> Unit,
+    private val confirmNew: Boolean = true,
+    private val extras: List<Pair<String, () -> Unit>> = emptyList()
 ) : Modal() {
     private var sure = false
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
@@ -145,8 +151,9 @@ class MenuModal(
         card.para(ui, "يُحفظ تقدّمك تلقائيًا على هذا الجهاز.", 24f, Pal.MUTED)
         card.space(6f)
         card.button("متابعة اللعب", true) { app.closeModal() }
+        for (e in extras) card.button(e.first) { e.second.invoke() }
         if (exitLabel != null && onExit != null) card.button(exitLabel) { onExit.invoke() }
-        card.button(if (sure) "اضغط مرة أخرى للتأكيد" else newLabel) { if (!sure) sure = true else onNew() }
+        card.button(if (sure) "اضغط مرة أخرى للتأكيد" else newLabel) { if (confirmNew && !sure) sure = true else onNew() }
         card.draw(ui)
     }
 }

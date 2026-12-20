@@ -87,10 +87,23 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         )
         for ((name, type) in kinds) {
             step(name, 20) { app.closeModal(); val i = firstOf(type); unlockTo(i); app.startLevel(i) }
-            step(name + "_hint", 14) { demo(0) }
+            step(name + "_hint", 45) { demo(0) }
             step(name + "_move", if (type == LevelType.ARROWS) 7 else 36) { demo(1) }
             if (type == LevelType.ARROWS || type == LevelType.BLOCKS) step(name + "_after", 40) { }
         }
+        // hearts, the lucky wheel and the heart challenge
+        fun now() = System.currentTimeMillis()
+        step("hearts_map", 50) { app.closeModal(); app.goMap() }
+        step("hearts_modal", 30) { app.openModal(HeartsModal("قلوبك")) }
+        step("wheel", 30) { app.openModal(WheelModal()) }
+        step("wheel_spin", 70) { (app.modal as? WheelModal)?.demoSpin(app) }
+        step("wheel_done", 110) { }
+        step("no_hearts", 30) { app.closeModal(); for (k in 0 until 5) app.store.loseHeart(now()); app.startLevel(firstOf(LevelType.MATCH3)) }
+        step("hearts_back", 30) { app.closeModal(); app.store.gainHearts(5, now()); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
+        step("challenge", 20) { app.closeModal(); app.startChallenge(2468) }
+        step("challenge_hint", 45) { demo(0) }
+        step("challenge_won", 40) { app.challengeWon("أحسنت، فككتَ اللغز.") }
+        step("challenge_lost", 30) { app.closeModal(); app.challengeLost("انتهت محاولاتك.") }
     }
 
     private fun step(name: String, wait: Int, act: () -> Unit) { steps.add(Step(name, wait, act)) }
