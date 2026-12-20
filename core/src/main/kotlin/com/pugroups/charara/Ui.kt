@@ -371,9 +371,14 @@ class Ui : InputAdapter(), Disposable {
         col(c, a); batch.draw(r, ox + x, h - y - ht, wd, ht)
     }
 
+    /**
+     * A whole picture (or the part of it between (u, v) and (u2, v2), where v = 0 is the TOP row of the file), upright.
+     * SpriteBatch.draw(texture, x, y, w, h, u, v, u2, v2) gives (u, v) to the bottom-left corner of the quad, so
+     * the rows must be swapped here or every picture comes out upside down.
+     */
     fun image(t: Texture, x: Float, y: Float, wd: Float, ht: Float, c: Color = Pal.WHITE, a: Float = 1f, u: Float = 0f, v: Float = 0f, u2: Float = 1f, v2: Float = 1f) {
         col(c, a)
-        batch.draw(t, ox + x, h - y - ht, wd, ht, u, v, u2, v2)
+        batch.draw(t, ox + x, h - y - ht, wd, ht, u, v2, u2, v)
     }
 
     // ---------- text ----------
