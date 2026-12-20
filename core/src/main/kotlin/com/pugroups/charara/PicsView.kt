@@ -69,12 +69,13 @@ class PicsView(private val api: GameApi, private val cfg: PicsCfg) : GameView() 
         }
     }
 
-    override fun hint() {
-        if (over) return
+    override fun hint(): Boolean {
+        if (over) return false
         val h = board.hint()
-        if (h == null) { api.toast("كل الكلمات وُجدت."); return }
+        if (h == null) { api.toast("كل الكلمات وُجدت."); return false }
         hintWord = h.first; hintCell = h.second; hintAt = t
         api.sfx.chime()
+        return true
     }
 
     override fun onBack(): Boolean { if (dragging) { dragging = false; from = -1; return true }; return false }

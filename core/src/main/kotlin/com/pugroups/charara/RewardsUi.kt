@@ -38,6 +38,22 @@ internal object RewardsHud {
         if (n < HeartRules.MAX) ui.text(clock(st.nextHeartMs(t)), x + 20f, y + 27f + dy, 26f, Pal.hex("#ffd0d6"), Al.L, Fonts.MED)
     }
 
+    fun coinsW(app: CharaApp, ui: Ui): Float = maxOf(112f, ui.textW(app.store.coins.toString(), 32f) + 88f)
+
+    fun coinsBox(app: CharaApp, ui: Ui, x: Float, y: Float) = floatArrayOf(x, y, coinsW(app, ui), 54f)
+
+    /** The coins in hand: the money that hints cost. */
+    fun drawCoins(app: CharaApp, ui: Ui, x: Float, y: Float) {
+        val w = coinsW(app, ui)
+        val down = ui.held(x, y, w, 54f)
+        val dy = if (down) 2f else 0f
+        ui.rrect(x, y + 3f + dy, w, 54f, 27f, Pal.hex("#2d1c05"), 0.6f)
+        ui.rrect(x, y + dy, w, 54f, 27f, Pal.hex("#a8710f"))
+        ui.rrect(x + 3f, y + 3f + dy, w - 6f, 48f, 24f, Pal.hex("#6f4a0a"))
+        Kit.coin(UiPainter(ui), x + w - 36f, y + 27f + dy, 38f)
+        ui.text(app.store.coins.toString(), x + w - 64f, y + 27f + dy, 32f, Pal.WHITE, Al.R)
+    }
+
     fun wheelBox(cx: Float, cy: Float) = floatArrayOf(cx - 42f, cy - 46f, 84f, 108f)
 
     fun drawWheel(app: CharaApp, ui: Ui, cx: Float, cy: Float) {

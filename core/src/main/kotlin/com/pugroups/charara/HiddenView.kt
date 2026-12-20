@@ -58,14 +58,15 @@ class HiddenView(private val api: GameApi, private val cfg: HiddenScene) : GameV
         return if (left > 0) Math.ceil(left).toInt() else 0
     }
 
-    override fun hint() {
-        if (over) return
+    override fun hint(): Boolean {
+        if (over) return false
         val h = Hidden.hint(st, cfg, things, System.currentTimeMillis())
-        if (h.r == "cool") { api.toast("التلميح التالي بعد " + secsAr(Math.ceil(h.left / 1000.0).toInt()) + ".", 1.8f); return }
-        if (h.r != "ok") return
+        if (h.r == "cool") { api.toast("التلميح التالي بعد " + secsAr(Math.ceil(h.left / 1000.0).toInt()) + ".", 1.8f); return false }
+        if (h.r != "ok") return false
         api.sfx.lift()
         ringI = h.i; ringX = h.x.toFloat(); ringY = h.y.toFloat(); ringT = t
         noteStars()
+        return true
     }
 
     private fun noteStars() {

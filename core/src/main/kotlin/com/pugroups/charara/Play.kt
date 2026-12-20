@@ -1,8 +1,17 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.GameData
 import com.pugroups.charara.logic.Level
 import com.pugroups.charara.logic.LevelType
+
+/** A number of coins as it is said: "عملة واحدة", "عملتان", "10 عملات", "12 عملة". */
+internal fun coinsAr(n: Int): String = when {
+    n == 1 -> "عملة واحدة"
+    n == 2 -> "عملتان"
+    n in 3..10 -> "$n عملات"
+    else -> "$n عملة"
+}
 
 /** Where a game runs: the campaign's play screen, the heart challenge, or a race of the friends challenge. */
 interface GameHost {
@@ -13,6 +22,10 @@ interface GameHost {
     fun changeTitle(t: String)
     fun changePill(t: String)
     fun changeHint(on: Boolean)
+    /** What one hint costs here, in coins (0: they are free). */
+    val hintPrice: Int
+    /** A hint has just been paid for. */
+    fun spentCoins(n: Int) {}
 }
 
 /** What a game may ask of the screen that hosts it. */
@@ -28,6 +41,27 @@ class GameApi(val app: CharaApp, private val host: GameHost) {
     fun title(t: String) { host.changeTitle(t) }
     fun pill(t: String) { host.changePill(t) }
     fun enableHint(on: Boolean) { host.changeHint(on) }
+
+    /**
+     * Gives a hint for coins. `give` makes the hint and says whether it did; hints that have nothing to show cost nothing. With
+     * fewer coins than the price nothing is given, and the player is told what a hint costs and how to get coins.
+     */
+    fun payHint(give: () -> Boolean): Boolean {
+        if (!host.alive) return false
+        val price = host.hintPrice
+        val st = app.store
+        if (price > 0 && st.coins < price) {
+            app.toast("التلميح يكلّف " + coinsAr(price) + " وعندك " + st.coins + ". اكسب عملات بالفوز في المراحل.", 3.2f)
+            app.sfx.miss()
+            return false
+        }
+        if (!give()) return false
+        if (price > 0 && st.payCoins(price)) {
+            app.save()
+            host.spentCoins(price)
+        }
+        return true
+    }
     fun exit() = app.goMap()
 }
 
@@ -52,7 +86,8 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
 abstract class GameView {
     /** Draws and updates; `top` is the y where the header ends. */
     abstract fun draw(ui: Ui, dt: Float, top: Float)
-    open fun hint() {}
+    /** Gives a hint; true when one was given (that is what the player pays for). */
+    open fun hint(): Boolean = false
     /** Seconds until the hint button works again (0 when ready). */
     open fun hintLeft(): Int = 0
     open fun dispose() {}
@@ -70,6 +105,10 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     var hintOn = false
     override var alive = true
     private var game: GameView? = null
+    private var api: GameApi? = null
+    /** Seconds left of the little note that shows the coins after a hint was paid for, and what it cost. */
+    private var spentT = 0f
+    private var spentN = 0
     /** Seconds since the level opened (for the banner that announces it). */
     private var introT = 0f
 
@@ -78,10 +117,13 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     override fun changeTitle(t: String) { title = t }
     override fun changePill(t: String) { pill = t }
     override fun changeHint(on: Boolean) { hintOn = on }
+    override val hintPrice: Int get() = CoinRules.HINT
+    override fun spentCoins(n: Int) { spentT = 2.6f; spentN = n }
 
     override fun show() {
-        val api = GameApi(app, this)
-        game = if (challenge != null) challenge.make(api) else makeGameView(api, level, app.data)
+        val a = GameApi(app, this)
+        api = a
+        game = if (challenge != null) challenge.make(a) else makeGameView(a, level, app.data)
     }
 
     override fun hide() {
@@ -94,6 +136,9 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
 
     fun demo(stage: Int) { game?.demo(stage) }
 
+    /** Screenshot runs only: what the header's hint button does. */
+    fun demoPay() { api?.payHint { game?.hint() == true } }
+
     override fun draw(ui: Ui, dt: Float) {
         val g = game
         if (g != null) g.draw(ui, dt, HEADER_H)
@@ -101,6 +146,7 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
             ui.text("هذه المرحلة غير متاحة بعد.", Ui.DW / 2f, ui.h / 2f, 30f, Pal.MUTED, Al.C)
         }
         drawHeader(ui, g)
+        drawSpent(ui, dt)
         introT += dt
         // the attic opens with its own story card, so the band would only cover it
         if (introT < INTRO_SEC && level.type != LevelType.ATTIC) banner(ui)
@@ -144,11 +190,15 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         if (hintOn) {
             val left = g?.hintLeft() ?: 0
             val cool = left > 0
-            if (ui.iconButton("hint", lx, 16f, 64f, if (cool) Pal.MUTED else Pal.GOLD)) { if (!cool) g?.hint() else app.sfx.miss() }
+            val price = hintPrice
+            val poor = price > 0 && app.store.coins < price
+            if (ui.iconButton("hint", lx, 16f, 64f, if (cool || poor) Pal.MUTED else Pal.GOLD)) {
+                if (cool) app.sfx.miss() else api?.payHint { g?.hint() == true }
+            }
             if (cool) {
                 ui.circle(lx + 8f, 16f + 56f, 17f, Pal.RED)
                 ui.text(left.toString(), lx + 8f, 16f + 56f, 20f, Pal.WHITE, Al.C)
-            }
+            } else if (price > 0) priceBadge(ui, lx + 40f, 16f + 60f, price, poor)
             lx += 64f + 12f
         }
         if (pill.isNotEmpty()) {
@@ -157,6 +207,34 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
             ui.rrect(px, 26f, tw, 44f, 22f, Pal.hex("#3a2a1c"))
             ui.text(pill, px + tw / 2f, 48f, 24f, Pal.INK, Al.C, Fonts.MED)
         }
+    }
+
+    /** The price of a hint, in coins, on the corner of the hint button. */
+    private fun priceBadge(ui: Ui, cx: Float, cy: Float, price: Int, poor: Boolean) {
+        val s = price.toString()
+        val w = ui.textW(s, 19f) + 40f
+        val x = cx - w / 2f
+        ui.rrect(x - 2f, cy - 16f, w + 4f, 32f, 16f, Pal.hex("#8a5a0d"))
+        ui.rrect(x, cy - 14f, w, 28f, 14f, Pal.hex("#26180d"))
+        Kit.coin(UiPainter(ui), x + 15f, cy, 22f)
+        ui.text(s, x + w - 9f, cy, 19f, if (poor) Pal.hex("#ff9a8a") else Pal.WHITE, Al.R)
+    }
+
+    /** After a hint was paid for: the coins that are left, and what the hint took. */
+    private fun drawSpent(ui: Ui, dt: Float) {
+        if (spentT <= 0f) return
+        spentT -= dt
+        val a = (spentT / 0.35f).coerceIn(0f, 1f)
+        val rise = 1f - (spentT / 2.6f).coerceIn(0f, 1f)
+        val left = app.store.coins.toString()
+        val took = "-$spentN"
+        val w = ui.textW(left, 26f) + ui.textW(took, 24f) + 96f
+        val x = 14f
+        val y = HEADER_H + 12f - 8f * rise
+        ui.card(x, y, w, 46f, 23f, Pal.hex("#140c07"), Pal.GOLD2, 2f, a)
+        Kit.coin(UiPainter(ui), x + 26f, y + 23f, 30f, a)
+        ui.text(left, x + 48f, y + 23f, 26f, Pal.GOLD, Al.L, Fonts.BOLD, a)
+        ui.text(took, x + w - 16f, y + 23f, 24f, Pal.hex("#ff9a8a"), Al.R, Fonts.BOLD, a)
     }
 
     companion object {

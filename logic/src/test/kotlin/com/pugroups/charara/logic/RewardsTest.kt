@@ -12,6 +12,48 @@ class RewardsTest {
     private val min = 60_000L
     private val t0 = 1_800_000_000_000L
 
+    // ---------- coins ----------
+    @Test fun newPlayersStartWithCoins() {
+        assertEquals(CoinRules.START, Store().coins)
+    }
+
+    @Test fun payingTakesCoinsOnlyWhenTheyAreThere() {
+        val s = Store()
+        assertTrue(s.payCoins(CoinRules.HINT))
+        assertEquals(CoinRules.START - CoinRules.HINT, s.coins)
+        assertFalse(s.payCoins(s.coins + 1))
+        assertEquals(CoinRules.START - CoinRules.HINT, s.coins)
+        assertTrue(s.payCoins(s.coins))
+        assertEquals(0, s.coins)
+        assertFalse(s.payCoins(1))
+        assertFalse(s.payCoins(-5))
+        assertEquals(0, s.coins)
+    }
+
+    @Test fun aWonLevelPaysMoreForMoreStars() {
+        assertEquals(12, CoinRules.reward(1))
+        assertEquals(16, CoinRules.reward(2))
+        assertEquals(20, CoinRules.reward(3))
+        assertEquals(12, CoinRules.reward(0))
+        assertEquals(20, CoinRules.reward(9))
+        val s = Store()
+        s.gainCoins(CoinRules.reward(3))
+        assertEquals(CoinRules.START + 20, s.coins)
+        s.gainCoins(-7)
+        assertEquals(CoinRules.START + 20, s.coins)
+        s.gainCoins(10_000_000)
+        assertEquals(CoinRules.MAX, s.coins)
+    }
+
+    @Test fun coinsSurviveTheSaveAndOldSavesGetTheStart() {
+        val s = Store()
+        s.payCoins(30)
+        val back = Store.restore(s.toJson())
+        assertEquals(CoinRules.START - 30, back.coins)
+        assertEquals(CoinRules.START, Store.restore("{\"v\":2,\"lv\":{}}").coins)
+        assertEquals(0, Store.restore("{\"v\":2,\"lv\":{},\"co\":-4}").coins)
+    }
+
     // ---------- hearts ----------
     @Test fun heartsStartFull() {
         val s = Store()

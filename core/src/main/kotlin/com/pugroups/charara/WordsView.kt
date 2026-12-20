@@ -93,15 +93,16 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
         else { wheel.wheel.clear(); for (ch in letters) wheel.wheel.key(ch); wheel.submitNow() }
     }
 
-    override fun hint() {
-        if (over) return
+    override fun hint(): Boolean {
+        if (over) return false
         val h = Words.hint(st, cfg)
-        if (h == null) { api.toast("لا توجد حروف مخفية."); return }
+        if (h == null) { api.toast("لا توجد حروف مخفية."); return false }
         api.sfx.lift()
         sync()
         glowAt[Words.key(h.r, h.c)] = t
         if (Words.done(st)) finish()
         else if (st.hints == 2) api.toast("بعد تلميحين لن تنال أكثر من نجمة واحدة.", 2.6f)
+        return true
     }
 
     override fun draw(ui: Ui, dt: Float, top: Float) {

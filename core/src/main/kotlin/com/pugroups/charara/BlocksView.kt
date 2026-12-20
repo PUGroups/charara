@@ -54,13 +54,14 @@ class BlocksView(private val api: GameApi, private val cfg: BlocksCfg) : GameVie
         api.sfx.swap()
     }
 
-    override fun hint() {
-        if (over) return
+    override fun hint(): Boolean {
+        if (over) return false
         val h = game.hint()
-        if (h == null) { api.toast("لا مكان لأي قطعة الآن."); return }
+        if (h == null) { api.toast("لا مكان لأي قطعة الآن."); return false }
         game.hints++
         hint = h; hintAt = t
         api.sfx.chime()
+        return true
     }
 
     override fun onBack(): Boolean { if (drag >= 0) { drag = -1; return true }; return false }

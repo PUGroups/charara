@@ -80,7 +80,7 @@ object Ribbon {
 /** "You won": stars, what was earned, and where to go next. */
 class ResultModal(
     private val level: Int, private val next: Int, private val stars: Int, private val gain: Int, private val best: Int,
-    private val note: String, private val extra: String
+    private val note: String, private val extra: String, private val coins: Int = 0
 ) : Modal() {
     private var t = 0f
     private var sounded = 0
@@ -108,6 +108,13 @@ class ResultModal(
             u.text("+$gain", x + w / 2f + 22f, y + 24f, 40f, Pal.GOLD, Al.C)
             u.icon("star", x + w / 2f - tw / 2f - 14f, y + 24f, 36f, Pal.GOLD)
         } else card.para(ui, "لا نجوم جديدة. أفضل نتيجة لك: $best", 24f, Pal.MUTED)
+        if (coins > 0) card.custom(44f) { u, x, y, w ->
+            val s = "+$coins"
+            val tw = u.textW(s, 34f)
+            val tx = x + w / 2f + 20f
+            u.text(s, tx, y + 22f, 34f, Pal.hex("#ffd34e"), Al.C)
+            Kit.coin(UiPainter(u), tx - tw / 2f - 26f, y + 22f, 36f)
+        }
         if (extra.isNotEmpty()) card.para(ui, extra, 24f, Pal.INK)
         card.space(4f)
         if (next >= 0) card.button("المرحلة التالية", true) { app.startLevel(next) }

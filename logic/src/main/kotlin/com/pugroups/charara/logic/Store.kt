@@ -29,6 +29,8 @@ class Store {
     var room = 0
     var mute = false
     var hearts = HeartRules.MAX
+    /** The coins in hand: won levels pay them, hints cost them. */
+    var coins = CoinRules.START
     /** When the heart that is coming back started to come (only meaningful while hearts < MAX). */
     var heartTs = 0L
     var wheelLeft = WheelRules.SPINS
@@ -121,6 +123,16 @@ class Store {
         if (hearts >= HeartRules.MAX) heartTs = now
     }
 
+    // ---------- coins ----------
+    fun gainCoins(n: Int) { coins = minOf(CoinRules.MAX, coins + maxOf(0, n)) }
+
+    /** Takes `n` coins; false, and nothing taken, when there are fewer. */
+    fun payCoins(n: Int): Boolean {
+        if (n < 0 || coins < n) return false
+        coins -= n
+        return true
+    }
+
     // ---------- the lucky wheel ----------
     private fun wheelFresh(now: Long) = wheelTs == 0L || now < wheelTs || now - wheelTs >= WheelRules.WINDOW_MS
 
@@ -164,7 +176,7 @@ class Store {
             linkedMapOf<String, Any?>(
                 "v" to VERSION, "lv" to lvm, "spent" to spent, "bonus" to bonus, "own" to own, "areas" to areas.toList(),
                 "pal" to palace, "room" to room, "mute" to mute,
-                "hp" to hearts, "hts" to heartTs, "wl" to wheelLeft, "wts" to wheelTs,
+                "co" to coins, "hp" to hearts, "hts" to heartTs, "wl" to wheelLeft, "wts" to wheelTs,
                 "sts" to skyTs, "sd" to skyDay, "st" to skyToday
             )
         )
@@ -195,6 +207,7 @@ class Store {
             s.palace = o["pal"].str("andalus")
             s.room = maxOf(0, o["room"].int(0))
             s.mute = o["mute"].truthy
+            s.coins = o["co"].int(CoinRules.START).coerceIn(0, CoinRules.MAX)
             s.hearts = o["hp"].int(HeartRules.MAX).coerceIn(0, HeartRules.MAX)
             s.heartTs = maxOf(0L, o["hts"].long(0L))
             s.wheelLeft = o["wl"].int(WheelRules.SPINS).coerceIn(0, WheelRules.SPINS)

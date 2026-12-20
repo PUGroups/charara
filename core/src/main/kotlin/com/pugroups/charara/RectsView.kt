@@ -61,16 +61,17 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
         }
     }
 
-    override fun hint() {
-        if (over) return
+    override fun hint(): Boolean {
+        if (over) return false
         val b = st.hint()
-        if (b == null) { api.toast("كل المستطيلات في أماكنها."); return }
+        if (b == null) { api.toast("كل المستطيلات في أماكنها."); return false }
         hints++
         hintBox = b
         hintAt = t
         api.sfx.chime()
         tryPlace(b)
         if (hints == 3) api.toast("بعد تلميحين تنقص نجمة.", 2.4f)
+        return true
     }
 
     override fun onBack(): Boolean { if (dragging) { dragging = false; from = -1; return true }; return false }

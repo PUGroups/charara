@@ -87,12 +87,13 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
         else { w.wheel.clear(); for (ch in letters) w.wheel.key(ch); w.submitNow() }
     }
 
-    override fun hint() {
-        if (over || st.solved[st.at]) return
+    override fun hint(): Boolean {
+        if (over || st.solved[st.at]) return false
         val h = Quiz.hint(st, cfg)
-        if (h == null) { api.toast("لا مزيد من التلميحات لهذا اللغز."); return }
+        if (h == null) { api.toast("لا مزيد من التلميحات لهذا اللغز."); return false }
         api.sfx.lift()
         if (Quiz.mistakes(st) == 2) api.toast("بعد خطأ أو تلميح واحد لن تنال النجوم الثلاث.", 2.6f)
+        return true
     }
 
     override fun draw(ui: Ui, dt: Float, top: Float) {

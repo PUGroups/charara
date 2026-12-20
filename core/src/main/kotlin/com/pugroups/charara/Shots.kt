@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.PixmapIO
 import com.badlogic.gdx.utils.BufferUtils
 import com.badlogic.gdx.utils.ScreenUtils
+import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.LevelType
 
 /** What the CI screenshot run should capture, and where to write the PNG files. */
@@ -107,6 +108,11 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
                 step("blocks_clear2", 14) { }
             }
         }
+        // coins: the price on the hint button, the note after paying for one, and the message when there are too few
+        step("hint_paid", 20) { app.closeModal(); val i = firstOf(LevelType.WORDS); unlockTo(i); app.startLevel(i) }
+        step("hint_paid2", 25) { (app.screen as? PlayScreen)?.demoPay() }
+        step("hint_poor", 30) { app.store.coins = 3; (app.screen as? PlayScreen)?.demoPay() }
+        step("hint_poor2", 5) { app.store.coins = CoinRules.START }
         // hearts, the lucky wheel and the heart challenge
         fun now() = System.currentTimeMillis()
         step("hearts_map", 50) { app.closeModal(); app.goMap() }

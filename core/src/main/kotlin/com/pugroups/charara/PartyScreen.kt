@@ -22,6 +22,7 @@ internal class RaceRun(val no: Int, private val screen: PartyScreen, override va
     override fun changeTitle(t: String) {}
     override fun changePill(t: String) {}
     override fun changeHint(on: Boolean) {}
+    override val hintPrice: Int get() = 0
 
     fun draw(ui: Ui, dt: Float, top: Float) { view?.draw(ui, dt, top) }
     fun demo(stage: Int) { view?.demo(stage) }

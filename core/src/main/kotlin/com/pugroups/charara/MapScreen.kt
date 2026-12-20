@@ -1,6 +1,7 @@
 package com.pugroups.charara
 
 import com.badlogic.gdx.graphics.Color
+import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.Rng
 import kotlin.math.PI
 import kotlin.math.abs
@@ -177,9 +178,11 @@ class MapScreen(private val app: CharaApp) : Screen {
         val heartBox = RewardsHud.heartsBox(app, HEART_X, HEART_Y)
         val wheelBox = RewardsHud.wheelBox(WHEEL_CX, WHEEL_CY)
         val tapHeart = steady && ui.tapped(heartBox[0], heartBox[1], heartBox[2], heartBox[3])
+        val coinBox = RewardsHud.coinsBox(app, ui, HEART_X + heartBox[2] + 10f, HEART_Y)
+        val tapCoins = steady && ui.tapped(coinBox[0], coinBox[1], coinBox[2], coinBox[3])
         val tapWheel = steady && ui.tapped(wheelBox[0], wheelBox[1], wheelBox[2], wheelBox[3])
         val tapFriends = steady && ui.tapped(FRIEND_CX - 46f, FRIEND_CY - 46f, 92f, 130f)
-        val hudTap = tapGear || tapPal || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapWheel || tapFriends
+        val hudTap = tapGear || tapPal || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapCoins || tapWheel || tapFriends
 
         // the levels first, then the sky
         if (steady && !hudTap && ui.enabled && p.tap) {
@@ -219,6 +222,10 @@ class MapScreen(private val app: CharaApp) : Screen {
         hud(ui, dt, v, gearBox, palBox, locBox, pill, prevBox, nextBox, showLoc, curOff, curY, curC, curG, store.balance())
         if (tapGear) { app.sfx.tick(); app.homeMenu() }
         if (tapHeart) { app.sfx.tick(); app.openModal(HeartsModal("قلوبك")) }
+        if (tapCoins) {
+            app.sfx.tick()
+            app.toast("العملات تُكسب بالفوز في المراحل (من 12 إلى 20)، والتلميح الواحد يكلّف " + coinsAr(CoinRules.HINT) + ".", 3.6f)
+        }
         if (tapWheel) { app.sfx.tick(); app.openModal(WheelModal()) }
         if (tapFriends) { app.sfx.tick(); app.goParty() }
         if (tapPal) { app.sfx.tick(); app.data.palaceOf(v.country.id)?.let { store.palace = it.id; store.room = 0 }; app.goHub() }
@@ -296,6 +303,7 @@ class MapScreen(private val app: CharaApp) : Screen {
 
         // the hearts to play with, and the lucky wheel
         RewardsHud.drawHearts(app, ui, HEART_X, HEART_Y)
+        RewardsHud.drawCoins(app, ui, HEART_X + RewardsHud.heartsW(app) + 10f, HEART_Y)
         RewardsHud.drawWheel(app, ui, WHEEL_CX, WHEEL_CY)
         PartyArt.button(ui, FRIEND_CX, FRIEND_CY, ui.held(FRIEND_CX - 46f, FRIEND_CY - 46f, 92f, 130f))
 

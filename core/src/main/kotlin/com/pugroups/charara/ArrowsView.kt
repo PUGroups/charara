@@ -78,12 +78,13 @@ class ArrowsView(private val api: GameApi, private val cfg: ArrowsCfg) : GameVie
         }
     }
 
-    override fun hint() {
-        if (over) return
+    override fun hint(): Boolean {
+        if (over) return false
         val id = game.board.hint()
-        if (id < 0) { api.toast("لا سهم حرّ الآن."); return }
+        if (id < 0) { api.toast("لا سهم حرّ الآن."); return false }
         hintId = id; hintAt = t
         api.sfx.chime()
+        return true
     }
 
     override fun demo(stage: Int) {

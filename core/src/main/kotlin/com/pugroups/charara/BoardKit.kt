@@ -25,6 +25,19 @@ internal object Kit {
         p.poly(floatArrayOf(cx - s * 0.5f, cy - s * 0.02f, cx + s * 0.5f, cy - s * 0.02f, cx, cy + s * 0.5f), c, a)
     }
 
+    /** A gold coin: a darker rim, a lit face with a groove, and a small crescent stamped on it. */
+    fun coin(p: Painter, cx: Float, cy: Float, s: Float, a: Float = 1f) {
+        val r = s * 0.5f
+        p.circle(cx, cy + s * 0.05f, r, Pal.hex("#6b3f0a"), a * 0.55f)
+        p.circle(cx, cy, r, Pal.hex("#b8780f"), a)
+        p.circle(cx, cy, r * 0.84f, Pal.hex("#ffd34e"), a)
+        p.ring(cx, cy, r * 0.66f, Pal.hex("#e2a21f"), a)
+        // the crescent: a dark disc with a disc of the colour of the face cut out of it
+        p.circle(cx - r * 0.04f, cy + r * 0.02f, r * 0.38f, Pal.hex("#b8780f"), a)
+        p.circle(cx + r * 0.12f, cy - r * 0.06f, r * 0.32f, Pal.hex("#ffd34e"), a)
+        p.ellipse(cx - r * 0.3f, cy - r * 0.5f, r * 0.34f, r * 0.12f, Pal.hex("#fff3b0"), a * 0.7f)
+    }
+
     fun check(p: Painter, cx: Float, cy: Float, s: Float, c: Color, a: Float = 1f) {
         val w = s * 0.16f
         p.line(cx - s * 0.30f, cy + s * 0.02f, cx - s * 0.08f, cy + s * 0.25f, w, c, a)

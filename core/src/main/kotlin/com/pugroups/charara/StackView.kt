@@ -87,15 +87,16 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         }
     }
 
-    override fun hint() {
-        if (over || fly != null) return
+    override fun hint(): Boolean {
+        if (over || fly != null) return false
         val m = st.hint()
-        if (m == null) { api.toast("لا يوجد ما يُنصح به الآن: جرّب التراجع."); return }
+        if (m == null) { api.toast("لا يوجد ما يُنصح به الآن: جرّب التراجع."); return false }
         hints++
         hintFrom = m.from; hintTo = m.to; hintAt = t
         sel = m.from
         api.sfx.lift()
         if (hints == 3) api.toast("بعد ثلاثة تلميحات تنقص نجمة.", 2.4f)
+        return true
     }
 
     override fun onBack(): Boolean { if (sel >= 0) { sel = -1; return true }; return false }

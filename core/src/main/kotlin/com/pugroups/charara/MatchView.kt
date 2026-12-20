@@ -224,20 +224,21 @@ class MatchView(private val api: GameApi, private val cfg: MatchCfg) : GameView(
     // ---------- hints ----------
     private fun clearHint() { for (v in tiles.values) v.hint = false; hintUntil = 0f }
 
-    override fun hint() = showHint()
+    override fun hint(): Boolean = showHint()
 
     override fun demo(stage: Int) {
         val h = Match.hint(s) ?: return
         attempt(h.first, h.second)
     }
 
-    private fun showHint() {
-        if (busy || over != null || s.over != null) return
-        val h = Match.hint(s) ?: return
+    private fun showHint(): Boolean {
+        if (busy || over != null || s.over != null) return false
+        val h = Match.hint(s) ?: return false
         clearHint()
         for (p in listOf(h.first, h.second)) s.g[p.r][p.c]?.let { tiles[it.id]?.hint = true }
         hintUntil = t + 2.6f
         idleAt = t + 7.5f
+        return true
     }
 
     // ---------- drawing ----------

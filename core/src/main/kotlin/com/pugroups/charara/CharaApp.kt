@@ -6,6 +6,7 @@ import com.badlogic.gdx.Preferences
 import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
 import com.pugroups.charara.logic.Campaign
+import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.GameData
 import com.pugroups.charara.logic.HeartRules
 import com.pugroups.charara.logic.Level
@@ -132,6 +133,16 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         val dt = if (shots != null) 1f / 30f else minOf(Gdx.graphics.deltaTime, 0.05f)
         if (shots != null) shotMs += 132L
         ui.begin(dt)
+        try {
+            drawFrame(dt)
+        } catch (e: Exception) {
+            frameFailed(e)
+        }
+        ui.end()
+        shotRunner?.frame()
+    }
+
+    private fun drawFrame(dt: Float) {
         val m = modal
         ui.enabled = m == null
         screen?.draw(ui, dt)
@@ -141,8 +152,29 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             m.draw(this, ui, dt)
         }
         drawToast(dt)
-        ui.end()
-        shotRunner?.frame()
+    }
+
+    private var failRun = 0
+    private var failMs = 0L
+
+    /**
+     * A mistake while drawing one frame must not close the game on a phone: it is written down, shown, and the player is taken
+     * one page back. If the page we land on fails as well, right away and again, the error is let through, since going on would
+     * only freeze the game. The screenshot runs let every error through so that the build sees it.
+     */
+    private fun frameFailed(e: Exception) {
+        if (shots != null) throw e
+        val now = System.currentTimeMillis()
+        failRun = if (now - failMs < 2000L) failRun + 1 else 1
+        failMs = now
+        try { Gdx.app.error("charara", "a frame failed", e) } catch (x: Exception) { }
+        try { Gdx.files.local("crash.txt").writeString(e.stackTraceToString().take(4000), false) } catch (x: Exception) { }
+        if (failRun >= 3) throw e
+        val note = e.javaClass.simpleName + (e.message?.let { ": " + it.take(70) } ?: "")
+        if (modal != null) closeModal()
+        else if (screen is MapScreen) goHub()
+        else if (screen !is HubScreen) goMap()
+        toast("حدث عطل: $note", 6f)
     }
 
     // ---------- saving ----------
@@ -286,6 +318,8 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         val best0 = store.stars(lv.id)
         val before = openStoryRooms()
         val r = store.record(lv.id, stars)
+        val coinGain = CoinRules.reward(stars)
+        store.gainCoins(coinGain)
         save()
         val next = if (i + 1 < data.levels.size) i + 1 else -1
         val last = next < 0
@@ -300,7 +334,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             else -> ""
         }
         sfx.win()
-        openModal(ResultModal(i, next, stars, r.gain, maxOf(best0, stars), note ?: "", extra))
+        openModal(ResultModal(i, next, stars, r.gain, maxOf(best0, stars), note ?: "", extra, coinGain))
     }
 
     fun failed(i: Int, note: String?) {

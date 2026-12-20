@@ -55,12 +55,13 @@ class ProverbView(private val api: GameApi, private val cfg: ProverbCfg) : GameV
         plen = 0
     }
 
-    override fun hint() {
-        if (over) return
+    override fun hint(): Boolean {
+        if (over) return false
         val i = board.hint()
-        if (i == null) { api.toast("لا كلمات أخرى في اللوحة."); return }
+        if (i == null) { api.toast("لا كلمات أخرى في اللوحة."); return false }
         hintWord = i; hintAt = t
         api.sfx.chime()
+        return true
     }
 
     override fun onBack(): Boolean { if (dragging) { dragging = false; plen = 0; return true }; return false }

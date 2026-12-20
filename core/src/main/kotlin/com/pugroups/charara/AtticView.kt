@@ -105,14 +105,19 @@ class AtticView(private val api: GameApi, override val d: AtticData) : GameView(
         return ev
     }
 
-    override fun hint(scope: String, i: Int) { run(AtticIntent.Hint(scope, i, nowMs())) }
+    /** Asks the game for a hint; true when it gave one (and that is what costs coins). */
+    private fun giveHint(scope: String, i: Int): Boolean =
+        run(AtticIntent.Hint(scope, i, nowMs())).none { it is AtticEvent.Cool || it is AtticEvent.NoHint }
 
-    /** The hint button of the header. */
-    override fun hint() {
-        if (intro) return
-        if (gears.open) hint("gears", -1)
-        else if (lock.open) hint("lock", lock.active)
-        else hint("scene", -1)
+    /** The hint buttons inside the sheets pay for themselves. */
+    override fun hint(scope: String, i: Int) { api.payHint { giveHint(scope, i) } }
+
+    /** The hint button of the header (the screen takes the coins). */
+    override fun hint(): Boolean {
+        if (intro) return false
+        return if (gears.open) giveHint("gears", -1)
+        else if (lock.open) giveHint("lock", lock.active)
+        else giveHint("scene", -1)
     }
 
     override fun onBack(): Boolean {

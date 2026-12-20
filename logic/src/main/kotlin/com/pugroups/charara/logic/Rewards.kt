@@ -1,5 +1,20 @@
 package com.pugroups.charara.logic
 
+/**
+ * Coins: the small money of the game. A won level pays them and every hint costs them; stars stay for the palace. A player who is
+ * out of coins can always play a level again to earn some.
+ */
+object CoinRules {
+    /** What a new player has (and what a save from before coins is given, once). */
+    const val START = 50
+    /** The price of one hint, in every kind of level. */
+    const val HINT = 10
+    const val MAX = 99_999
+
+    /** What a won level pays for the stars it was won with: 12, 16 or 20. */
+    fun reward(stars: Int): Int = 8 + 4 * stars.coerceIn(1, 3)
+}
+
 /** Hearts: how many a player can hold and how slowly a lost one comes back. */
 object HeartRules {
     const val MAX = 5
