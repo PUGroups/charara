@@ -3,6 +3,9 @@
 // Adds word-wheel levels (a ring of letters and a small crossword) to assets/data/words.json from tools/content/lexicon.txt.
 // The first BASE wheels came from the web game and are never touched; everything after them is rebuilt on each run, so it is safe to run again.
 // The words come only from the curated lexicon (plain spelling, three to seven letters, no hamza on waw or ya).
+//
+// node tools/content/gen-words.js --din plan.json   also adds the Islamic wheels of the countries after the Levant: plan.json is a list of
+// {"name", "n" (letters in the ring), "limit" (words in the crossword)} in level order; their words come from tools/content/lexicon-din.txt.
 const fs = require("fs"), path = require("path");
 
 const ROOT = path.join(__dirname, "..", "..");
@@ -129,7 +132,7 @@ function layout(first, cands, rng, limit) {
 
 // ---------- candidate rings ----------
 const rings = new Map();
-function addRing(m) { const n = size(m); if (n >= 5 && n <= 7) { const k = ringKey(m); if (!rings.has(k)) rings.set(k, m); } }
+function addRing(m, into) { into = into || rings; const n = size(m); if (n >= 5 && n <= 7) { const k = ringKey(m); if (!into.has(k)) into.set(k, m); } }
 const wc = words.map(counts);
 words.forEach(function (_, i) { addRing(wc[i]); });
 for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) { const m = unionMax(wc[i], wc[j]); if (size(m) <= 7) addRing(m); }
@@ -191,6 +194,74 @@ const extra = picked.map(function (r, i) {
   return { name: NAMES[i % NAMES.length], letters: letters, w: r.layout.w, h: r.layout.h, words: ws, accept: accept };
 });
 
+// ---------- phase 2: Islamic wheels (only with --din) ----------
+function readWords(file) {
+  const set = new Set();
+  fs.readFileSync(file, "utf8").split("\n").forEach(function (line) {
+    if (line.trim()[0] === "#") return;
+    line.split(/\s+/).forEach(function (w) {
+      if (!w || /[ءؤئى]/.test(w)) return;
+      const n = norm(w);
+      if (/^[\u0627-\u064A]+$/.test(n) && n.length >= 3 && n.length <= 7) set.add(n);
+    });
+  });
+  return Array.from(set).sort();
+}
+const extra2 = [];
+const DIN = process.argv.indexOf("--din");
+if (DIN > 0) {
+  const plan2 = JSON.parse(fs.readFileSync(process.argv[DIN + 1], "utf8"));
+  const din = readWords(path.join(__dirname, "lexicon-din.txt"));
+  const dc = din.map(counts), rings2 = new Map();
+  for (let i = 0; i < din.length; i++) {
+    addRing(dc[i], rings2);
+    for (let j = i + 1; j < din.length; j++) { const m = unionMax(dc[i], dc[j]); if (size(m) <= 7) addRing(m, rings2); }
+  }
+  const r2 = new Rng(97531);
+  for (let t = 0; t < 200000; t++) {
+    const m = unionMax(unionMax(dc[r2.int(din.length)], dc[r2.int(din.length)]), dc[r2.int(din.length)]);
+    if (size(m) <= 7) addRing(m, rings2);
+  }
+  const ring2 = [];
+  rings2.forEach(function (m, key) {
+    const cands = din.filter(function (w) { return within(w, m); });
+    if (cands.length >= 6) ring2.push({ key: key, m: m, n: size(m), cands: cands });
+  });
+  console.log("islamic rings with 6+ words", ring2.length);
+  const allWords = Array.from(new Set(words.concat(din))).sort();
+  plan2.forEach(function (p, pi) {
+    const pool = ring2.filter(function (R) { return R.n === p.n && R.cands.length >= p.limit && !usedRing.has(R.key); });
+    new Rng(7001 + pi).shuffle(pool);
+    let best = null;
+    pool.slice(0, 1500).forEach(function (R) {
+      for (let t = 0; t < 8; t++) {
+        const rng = new Rng(hash(R.key) + t * 977 + pi);
+        const longest = R.cands.reduce(function (a, w) { return w.length > a.length ? w : a; }, "");
+        const l = layout(t % 2 ? R.cands[rng.int(R.cands.length)] : longest, R.cands, rng, p.limit);
+        if (l.words.length !== p.limit) continue;
+        const usedL = {}; l.words.forEach(function (w) { Array.from(w.w).forEach(function (c) { usedL[c] = 1; }); });
+        if (!Object.keys(R.m).every(function (k) { return usedL[k]; })) continue;
+        let rep = 0;
+        l.words.forEach(function (w) { rep += usedWords[w.w] || 0; });
+        const sc = l.crossings * 3 - l.w * l.h * 0.3 - rep * 5;
+        if (!best || sc > best.sc) best = { sc: sc, R: R, l: l };
+      }
+    });
+    if (!best) { console.log("no Islamic wheel for", JSON.stringify(p)); process.exit(1); }
+    usedRing.add(best.R.key);
+    best.l.words.forEach(function (w) { usedWords[w.w] = (usedWords[w.w] || 0) + 1; });
+    const m = best.R.m, placed = {};
+    best.l.words.forEach(function (w) { placed[w.w] = 1; });
+    const accept = [];
+    allWords.forEach(function (w) { if (!placed[w] && w.length >= 3 && w.length <= best.R.n && within(w, m) && !BAD.test(w)) accept.push(w); });
+    const letters = Array.from(best.R.key);
+    new Rng(hash(best.R.key)).shuffle(letters);
+    const ws = best.l.words.slice().sort(function (a, b) { return a.r - b.r || a.c - b.c; });
+    extra2.push({ name: p.name, letters: letters, w: best.l.w, h: best.l.h, words: ws, accept: accept });
+  });
+  extra2.forEach(function (l, i) { console.log("din", i, l.name, l.letters.join(""), l.w + "x" + l.h, l.words.map(function (w) { return w.w; }).join(" ")); });
+}
+
 if (LIST) extra.forEach(function (l, i) { console.log(i, l.name, l.letters.join(" "), l.w + "x" + l.h, "words:", l.words.map(function (w) { return w.w; }).join(" "), "| accept(" + l.accept.length + "):", l.accept.join(" ")); });
-fs.writeFileSync(FILE, JSON.stringify(base.concat(extra)));
-console.log("written", base.length + extra.length, "word wheels (", extra.length, "new )");
+fs.writeFileSync(FILE, JSON.stringify(base.concat(extra, extra2)));
+console.log("written", base.length + extra.length + extra2.length, "word wheels (", extra.length + extra2.length, "new )");

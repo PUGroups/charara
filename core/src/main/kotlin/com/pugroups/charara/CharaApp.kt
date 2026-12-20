@@ -370,7 +370,12 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         }, true, listOf<Pair<String, () -> Unit>>(
             "تحدّي الأصدقاء" to { goParty() },
             "عجلة الحظ" to { openModal(WheelModal()) },
-            "القلوب وتحدّي القلب" to { openModal(HeartsModal("قلوبك")) }
+            "القلوب وتحدّي القلب" to { openModal(HeartsModal("قلوبك")) },
+            (if (store.openAll) "إيقاف فتح كل المراحل" else "فتح كل المراحل للتجربة") to {
+                store.openAll = !store.openAll
+                save()
+                goHub()
+            }
         )))
     }
 

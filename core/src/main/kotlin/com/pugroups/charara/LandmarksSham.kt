@@ -188,57 +188,74 @@ internal object LandmarksSham {
         Arch.finial(p, x, base - h - 35f, 12f, true)
     }
 
-    /** The Dome of the Rock with the grey dome of Al-Aqsa behind it, on the stone platform with its cypresses. */
-    fun domeOfTheRock(p: Painter, bx: Float, by: Float) {
-        p.groundShadow(bx, by + 6f, 190f, 14f)
-        // the platform
-        p.rect(bx - 180f, by - 10f, 360f, 14f, LS)
-        p.rect(bx - 180f, by - 2f, 360f, 6f, LS_SH)
-        for (i in 0..8) Arch.roundOpen(p, bx - 168f + i * 42f, by + 4f, 9f, 8f, K.DARK, 0.5f)
-        // Al-Aqsa behind and to the right: a long hall with a grey dome
-        val ax = bx + 82f
-        Arch.dome(p, ax + 18f, by - 70f, 26f, 28f, LEAD_FIX, LEAD_FIX_L)
-        Arch.box(p, ax - 64f, by - 62f, 150f, 52f, K.LIME, K.LIME_SH, 40f)
-        for (i in 0..6) Arch.pointedOpen(p, ax - 52f + i * 21f, by - 10f, 9f, 28f, K.DARK, 0.85f)
-        p.rect(ax - 66f, by - 66f, 154f, 5f, K.TRIM)
-        Arch.box(p, ax + 2f, by - 82f, 34f, 22f, K.LIME, K.LIME_SH, 10f)
-        p.ellipse(ax + 19f, by - 82f, 24f, 24f, LEAD_FIX)
-        p.ellipse(ax + 11f, by - 92f, 10f, 9f, LEAD_FIX_L, 0.6f)
-        Arch.finial(p, ax + 19f, by - 104f, 10f, true, K.STONE_D)
-        // the Dome of the Rock: the octagon with blue tiles over white marble, the golden dome on its drum
-        val cx = bx - 46f
-        val ow = 190f
-        // the golden dome first: the drum and the walls are drawn over its lower half
-        p.ellipse(cx, by - 114f, 50f, 66f, K.GOLDEN_D)
-        p.ellipse(cx - 2f, by - 116f, 47f, 63f, K.GOLDEN)
-        p.ellipse(cx - 18f, by - 148f, 16f, 24f, K.GOLDEN_L, 0.55f)
-        Arch.finial(p, cx, by - 178f, 14f, true)
-        // the octagon: a front face and two angled faces
-        p.quad(cx - ow / 2f - 22f, by - 10f, cx - ow / 2f, by - 10f, cx - ow / 2f, by - 84f, cx - ow / 2f - 22f, by - 84f, K.MARBLE_SH, K.MARBLE_SH, K.MARBLE_SH, K.MARBLE_SH)
-        p.quad(cx + ow / 2f, by - 10f, cx + ow / 2f + 22f, by - 10f, cx + ow / 2f + 22f, by - 84f, cx + ow / 2f, by - 84f, K.MARBLE_SH, K.MARBLE_SH, K.MARBLE_SH, K.MARBLE_SH)
-        p.rect(cx - ow / 2f, by - 84f, ow, 74f, K.MARBLE)
-        p.rect(cx - ow / 2f, by - 84f, ow, 34f, K.TILE_B)
-        p.rect(cx - ow / 2f, by - 50f, ow, 3f, K.TILE_L)
-        // the tiled upper wall: blind arches in rows
-        for (i in 0..8) {
-            val x = cx - ow / 2f + 12f + i * 21.2f
-            Arch.pointedOpen(p, x, by - 52f, 12f, 28f, K.TILE_L, 0.95f)
-            Arch.pointedOpen(p, x, by - 54f, 6f, 20f, K.WIN, 0.9f)
+    /** The Citadel of Aleppo: a steep mound faced with stone in its moat, walls and towers on top, the great gate tower at the end of a long bridge on arches. */
+    fun aleppo(p: Painter, bx: Float, by: Float) {
+        p.groundShadow(bx, by + 8f, 222f, 14f)
+        p.ellipse(bx, by + 6f, 232f, 15f, K.RIVER_D)
+        p.ellipse(bx, by + 3f, 222f, 11f, K.RIVER)
+        val topY = by - 72f
+        val ls = Color.valueOf("#d9ccae")
+        // inside the walls: the minaret and the dome of a small mosque
+        Minarets.mamluk(p, bx - 112f, topY - 30f, 22f, 118f, ls, LS_SH, K.TRIM, LEAD_FIX, LEAD_FIX_L)
+        Arch.dome(p, bx - 6f, topY - 80f, 30f, 28f, LEAD_FIX, LEAD_FIX_L)
+        Arch.finial(p, bx - 6f, topY - 106f, 12f, true)
+        p.rect(bx - 30f, topY - 80f, 48f, 38f, ls)
+        p.rect(bx - 2f, topY - 80f, 20f, 38f, LS_SH)
+        p.rect(bx - 33f, topY - 82f, 54f, 4f, K.TRIM)
+        for (wx in floatArrayOf(-22f, -8f, 6f)) Arch.window(p, bx + wx, topY - 72f, 5f, 12f, K.DARK, false)
+        // the mound with its courses of stone
+        p.quad(bx - 158f, topY, bx + 158f, topY, bx + 216f, by, bx - 216f, by, ls, ls, LS_SH, LS_SH)
+        for (k in 1..5) {
+            val y = topY + k * 12f
+            val half = 158f + 58f * (k * 12f / 72f)
+            p.line(bx - half, y, bx + half, y, 1f, LS_SH, 0.55f)
+            var x = -half + (if (k % 2 == 0) 14f else 28f)
+            while (x < half) { p.line(bx + x, y, bx + x, y + 12f, 1f, LS_SH, 0.35f); x += 28f }
         }
-        for (i in 0..8) {
-            val x = cx - ow / 2f + 12f + i * 21.2f
-            Arch.pointedOpen(p, x, by - 10f, 12f, 34f, K.TILE_B, 0.95f)
-            Arch.pointedOpen(p, x, by - 11f, 7f, 28f, K.DARK, 0.85f)
+        // the curtain wall with its slits and merlons, and the towers
+        p.rect(bx - 164f, topY - 44f, 328f, 44f, ls)
+        p.rect(bx + 80f, topY - 44f, 84f, 44f, LS_SH, 0.7f)
+        Arch.merlons(p, bx - 166f, topY - 44f, 332f, 22, 9f, ls, LS_SH)
+        for (i in 0..12) Arch.window(p, bx - 150f + i * 25f, topY - 34f, 5f, 14f, K.DARK, false)
+        for (tx in floatArrayOf(-178f, -66f)) {
+            val h = if (tx < -100f) 90f else 74f
+            p.rect(bx + tx - 24f, topY - h, 48f, h, ls)
+            p.rect(bx + tx + 6f, topY - h, 18f, h, LS_SH)
+            Arch.merlons(p, bx + tx - 27f, topY - h, 54f, 4, 10f, ls, LS_SH)
+            Arch.window(p, bx + tx - 3f, topY - h + 22f, 7f, 18f, K.DARK, false)
         }
-        p.rect(cx - ow / 2f - 3f, by - 88f, ow + 6f, 6f, K.TRIM)
-        // the drum and the golden dome
-        p.rect(cx - 52f, by - 118f, 104f, 34f, K.TILE_B)
-        p.rect(cx + 26f, by - 118f, 26f, 34f, K.TILE_L, 0.35f)
-        for (i in 0..5) Arch.pointedOpen(p, cx - 40f + i * 16f, by - 86f, 7f, 22f, K.TILE_L, 0.95f)
-        p.rect(cx - 54f, by - 122f, 108f, 6f, K.TRIM)
-        // cypresses and a small domed kiosk
-        Arch.cypress(p, bx - 190f, by + 14f, 1.1f)
-        Arch.cypress(p, bx - 170f, by + 18f, 0.9f)
-        Arch.cypress(p, bx + 190f, by + 14f, 1.05f)
+        // the great gate tower
+        val gx = bx + 100f
+        p.rect(gx - 38f, topY - 108f, 76f, 108f, ls)
+        p.rect(gx + 12f, topY - 108f, 26f, 108f, LS_SH)
+        p.rect(gx - 42f, topY - 112f, 84f, 8f, K.TRIM)
+        for (i in 0..6) p.rect(gx - 36f + i * 11.5f, topY - 104f, 6f, 8f, LS_SH)
+        Arch.merlons(p, gx - 42f, topY - 112f, 84f, 6, 11f, ls, LS_SH)
+        Arch.pointedOpen(p, gx, topY + 4f, 30f, 56f, K.DARK, 0.92f)
+        Arch.pointedOpen(p, gx, topY + 4f, 20f, 46f, K.WIN_GLOW, 0.25f)
+        Arch.window(p, gx - 20f, topY - 86f, 7f, 18f, K.DARK, false)
+        Arch.window(p, gx + 13f, topY - 86f, 7f, 18f, K.DARK, false)
+        // the long bridge rising to the gate on seven arches
+        val x0 = bx - 222f
+        val x1 = gx - 4f
+        val y0 = by - 14f
+        val y1 = topY + 4f
+        fun deckY(x: Float) = y0 + (x - x0) / (x1 - x0) * (y1 - y0)
+        for (i in 0..6) {
+            val xa = x0 + i * 40f
+            val xb = xa + 40f
+            val ya = deckY(xa)
+            val yb = deckY(xb)
+            p.poly(floatArrayOf(xa, ya, xb, yb, xb, by, xa, by), ls)
+            val xm = (xa + xb) / 2f
+            val hh = by - deckY(xm) - 14f
+            if (hh > 20f) {
+                Arch.roundOpen(p, xm, by, 26f, hh, Color.valueOf("#5e5340"))
+                Arch.roundOpen(p, xm + 1.5f, by, 21f, hh - 4f, Color.valueOf("#463d2e"), 0.55f)
+            }
+            p.poly(floatArrayOf(xa, ya - 7f, xb, yb - 7f, xb, yb + 2f, xa, ya + 2f), LS_SH)
+            p.line(xa, ya - 7f, xb, yb - 7f, 2f, K.TRIM)
+        }
+        p.rect(x0 - 6f, y0 - 10f, 10f, 22f, ls)
     }
 }

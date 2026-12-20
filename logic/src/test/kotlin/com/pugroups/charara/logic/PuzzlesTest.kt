@@ -324,8 +324,8 @@ class PuzzlesTest {
 
     @Test fun theWholeCampaignIsInOrderAndUnlocksOneByOne() {
         val camp = Campaign(data.levels)
-        assertEquals(128, data.levels.size)
-        for (ch in 0 until 4) assertEquals(32, camp.chapterSize(ch))
+        assertEquals(192, data.levels.size)
+        for (ch in 0 until 6) assertEquals(32, camp.chapterSize(ch))
         val s = Store()
         assertTrue(camp.unlocked(s, 0))
         assertFalse(camp.unlocked(s, 1))
@@ -333,13 +333,29 @@ class PuzzlesTest {
             assertTrue(camp.unlocked(s, i), "level ${l.id} should be open after the ones before it")
             s.record(l.id, 3)
         }
-        assertEquals(128 * 3, camp.totalStars())
+        assertEquals(192 * 3, camp.totalStars())
         // the ids of the old levels did not move, so saved games keep their stars
         assertEquals((1..32).map { "L$it" }, data.levels.map { it.id }.filter { it.startsWith("L") })
         // every kind of puzzle appears in at least two countries, and no two levels in a row have the same kind
         for (t in listOf(LevelType.WATER, LevelType.NUTS, LevelType.RECTS, LevelType.ARROWS, LevelType.BLOCKS, LevelType.PICS, LevelType.PROVERB))
             assertTrue(data.levels.filter { it.type == t }.map { it.ch }.toSet().size >= 2, "$t is in one country only")
         for (i in 1 until data.levels.size) assertTrue(data.levels[i].type != data.levels[i - 1].type || data.levels[i].ch != data.levels[i - 1].ch)
+    }
+
+    @Test fun theTestSwitchOpensEveryLevelAndIsSaved() {
+        val camp = Campaign(data.levels)
+        val s = Store()
+        assertFalse(s.openAll)
+        assertFalse(camp.unlocked(s, data.levels.size - 1))
+        s.openAll = true
+        for (i in data.levels.indices) assertTrue(camp.unlocked(s, i), "level $i should be open in the test mode")
+        for (ch in 0 until camp.chapterCount()) assertTrue(camp.roomOpen(s, ch))
+        // it survives saving and loading, and a fresh game starts with it off
+        assertTrue(Store.restore(s.toJson()).openAll)
+        assertFalse(Store.restore(Store().toJson()).openAll)
+        // levels that were not played are still not done: nothing is awarded
+        assertEquals(0, s.earned())
+        assertEquals(0, camp.current(s))
     }
 
     @Test fun dataPointsAtRealThings() {

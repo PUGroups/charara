@@ -26,13 +26,22 @@ class AreaModal(private val title: String, private val sub: String, private val 
 
 /** The list of palaces, one for each country: the ones whose country has been reached can be chosen. */
 class PalacePickerModal : Modal() {
+    /** The page being shown (the list is paged when it is too long for the screen); -1 until the first draw. */
+    private var page = -1
+
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
         val data = app.data
         val store = app.store
         val card = CardLayout(640f)
         card.title(ui, "قصور الدول", 44f)
         card.para(ui, "لكل دولة قصرها وحديقتها وغرفها. تُفتح قصور الدول بإنهاء مراحل الدولة التي قبلها.", 23f, Pal.MUTED)
-        for ((pi, p) in data.palaces.withIndex()) {
+        val pages = if (data.palaces.size <= PER_PAGE + 1) 1 else (data.palaces.size + PER_PAGE - 1) / PER_PAGE
+        if (page < 0) page = maxOf(0, data.palaces.indexOfFirst { it.id == store.palace }) / PER_PAGE
+        page = page.coerceIn(0, pages - 1)
+        val from = if (pages == 1) 0 else page * PER_PAGE
+        val to = if (pages == 1) data.palaces.size else minOf(data.palaces.size, from + PER_PAGE)
+        for (pi in from until to) {
+            val p = data.palaces[pi]
             val ch = data.chapterOf(p)
             val reached = app.campaign.roomOpen(store, ch)
             val here = p.id == store.palace
@@ -57,8 +66,17 @@ class PalacePickerModal : Modal() {
                 }
             }
         }
+        if (pages > 1) {
+            // the first button is on the right: "back" there, "next" on the left, as the eye moves in Arabic
+            card.buttons2(
+                "السابق", { if (page > 0) { page--; app.sfx.tick() } },
+                "التالي  " + (page + 1) + "/" + pages, { if (page < pages - 1) { page++; app.sfx.tick() } }
+            )
+        }
         card.space(2f)
         card.button("إغلاق") { app.closeModal() }
         card.draw(ui)
     }
+
+    private companion object { const val PER_PAGE = 6 }
 }

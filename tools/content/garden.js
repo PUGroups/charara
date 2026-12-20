@@ -128,6 +128,19 @@ AL.Garden = (function () {
       P.push(bx(5.1, 0.3, 5.1, x, Y + 3.54, z, th.stoneA), bx(4.6, 0.2, 4.6, x, Y + 3.84, z, th.stoneB), bx(3.6, 0.2, 3.6, x, Y + 4.04, z, th.stoneA), bx(5.2, 0.1, 5.2, x, Y + 3.5, z, gold, "metal"));
       P.push(cy(0.9, 1.0, 0.3, x, Y + 0.5, z, th.stoneB, "matte", 12), cy(0.8, 0.8, 0.04, x, Y + 0.78, z, th.water, "water", 12), cy(0.1, 0.14, 0.7, x, Y + 0.5, z, th.stoneA, "matte", 8), sp(0.1, x, Y + 1.3, z, gold, "metal"));
     },
+    /** Four stone piers under a flat roof and a low grey dome, with a basin of water in the middle: a loggia. */
+    loggia: function (P, th, x, z) {
+      P.push(bx(5.0, 0.3, 5.0, x, Y, z, th.stoneB), bx(4.6, 0.12, 4.6, x, Y + 0.3, z, th.kioskFloor));
+      [-1, 1].forEach(function (a) { [-1, 1].forEach(function (b) {
+        const px = x + a * 2.0, pz = z + b * 2.0;
+        P.push(bx(0.7, 0.3, 0.7, px, Y + 0.42, pz, th.stoneB), bx(0.52, 2.3, 0.52, px, Y + 0.72, pz, th.stoneA), bx(0.74, 0.22, 0.74, px, Y + 3.02, pz, th.stoneB));
+      }); });
+      [-1, 1].forEach(function (s) { P.push(bx(4.0, 0.34, 0.4, x, Y + 3.0, z + s * 2.0, th.stoneA), bx(0.4, 0.34, 4.0, x + s * 2.0, Y + 3.0, z, th.stoneA)); });
+      P.push(bx(5.2, 0.24, 5.2, x, Y + 3.34, z, th.stoneB), bx(5.3, 0.08, 5.3, x, Y + 3.58, z, gold, "metal"), sp(1.5, x, Y + 3.66, z, th.dome, "gloss", true, 16),
+        cy(0.04, 0.04, 0.5, x, Y + 5.1, z, gold, "metal", 6), sp(0.1, x, Y + 5.65, z, gold, "metal", false, 8));
+      P.push(cy(0.9, 1.0, 0.3, x, Y + 0.42, z, th.stoneB, "matte", 12), cy(0.8, 0.8, 0.04, x, Y + 0.7, z, th.water, "water", 12), cy(0.1, 0.14, 0.7, x, Y + 0.42, z, th.stoneA, "matte", 8),
+        sp(0.1, x, Y + 1.22, z, gold, "metal"));
+    },
     /** Eight columns ringed in black and white stone under a pointed grey dome. */
     ablaq: function (P, th, x, z) {
       P.push(cy(2.5, 2.6, 0.3, x, Y, z, "#efe9da", "matte", 8), cy(2.1, 2.1, 0.04, x, Y + 0.3, z, th.kioskFloor, "matte", 8));

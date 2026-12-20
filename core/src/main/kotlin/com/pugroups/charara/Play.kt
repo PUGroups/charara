@@ -79,6 +79,7 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.BLOCKS -> BlocksView(api, d.puzzles.blocks[level.ref])
     LevelType.PICS -> PicsView(api, d.puzzles.pics[level.ref])
     LevelType.PROVERB -> ProverbView(api, d.puzzles.proverbs[level.ref])
+    LevelType.TRIVIA -> TriviaView(api, d.trivia[level.ref])
     else -> null
 }
 

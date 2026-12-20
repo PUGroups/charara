@@ -46,6 +46,10 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("map_egypt_bottom", 30) { mapDemo(2, 1f) }
         step("map_sham_top", 30) { mapDemo(3, 0f) }
         step("map_sham_bottom", 30) { mapDemo(3, 1f) }
+        step("map_gaza_top", 30) { mapDemo(4, 0f) }
+        step("map_gaza_bottom", 30) { mapDemo(4, 1f) }
+        step("map_palestine_top", 30) { mapDemo(5, 0f) }
+        step("map_palestine_bottom", 30) { mapDemo(5, 1f) }
         step("map_sky", 16) { mapDemo(1, 0.5f); mapSky() }
         step("match", 20) { val i = firstOf(LevelType.MATCH3); unlockTo(i); app.startLevel(i) }
         step("match_move", 9) { demo(0) }
@@ -90,19 +94,28 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("hub_sham", 80) { hubDemo(19) }
         step("hub_sham_room", 90) { hubDemo(20) }
         step("hub_sham_over", 90) { hubDemo(21) }
+        step("hub_gaza", 80) { hubDemo(22) }
+        step("hub_gaza_over", 90) { hubDemo(23) }
+        step("hub_palestine", 80) { hubDemo(24) }
+        step("hub_palestine_over", 90) { hubDemo(25) }
         step("result_win", 50) { app.closeModal(); app.finish(firstOf(LevelType.WORDS), 2, "وجدتَ كل الكلمات المطلوبة.") }
         step("result_room", 50) { app.closeModal(); app.finish(7, 3, null) }
         step("result_fail", 40) { app.closeModal(); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
         // the puzzle kinds that came later: the level opens, a hint is shown, then one scripted move
         val kinds = listOf(
             "water" to LevelType.WATER, "nuts" to LevelType.NUTS, "rects" to LevelType.RECTS, "arrows" to LevelType.ARROWS,
-            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB
+            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB, "trivia" to LevelType.TRIVIA
         )
         for ((name, type) in kinds) {
             step(name, 20) { app.closeModal(); val i = firstOf(type); unlockTo(i); app.startLevel(i) }
             step(name + "_hint", 45) { demo(0) }
             step(name + "_move", if (type == LevelType.ARROWS) 7 else 36) { demo(1) }
             if (type == LevelType.ARROWS || type == LevelType.BLOCKS) step(name + "_after", 40) { }
+            if (type == LevelType.TRIVIA) {
+                // the next question, then a hint that crosses two wrong answers out
+                step("trivia_next", 45) { demo(2) }
+                step("trivia_use_hint", 40) { demo(3) }
+            }
             if (type == LevelType.BLOCKS) {
                 // a line of blocks completes: the first frames of its pop-ups once closed the app on a phone
                 step("blocks_clear", 3) { demo(2) }

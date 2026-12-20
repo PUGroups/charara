@@ -67,7 +67,7 @@ object Cases {
     }
 
     /** The keys that only this version saves (hearts, wheel, sky, bought areas, bonus stars). */
-    private val newKeys = setOf("areas", "bonus", "co", "hp", "hts", "wl", "wts", "sts", "sd", "st", "pal")
+    private val newKeys = setOf("areas", "bonus", "co", "hp", "hts", "wl", "wts", "sts", "sd", "st", "pal", "oa")
 
     /** A saved store as the web game would have written it: the new keys dropped and the version put back to 1. */
     fun legacy(v: Any?): Any? {
@@ -448,9 +448,15 @@ object Cases {
     fun dataFiles(): List<String> {
         val d = Diffs()
         val g = data
-        d.eq("levels count", g.levels.size, 128)
-        d.eq("chapters", g.chapters, 4)
-        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham"))
+        d.eq("levels count", g.levels.size, 192)
+        d.eq("chapters", g.chapters, 6)
+        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "palestine"))
+        // the last summits of the game, whatever is added later: the Kaaba (Saudi Arabia), then al-Aqsa (Palestine)
+        run {
+            val ids = g.countries.map { it.id }
+            d.eq("the last country", ids.last(), "palestine")
+            if ("saudi" in ids) d.eq("the one before the last", ids[ids.size - 2], "saudi")
+        }
         for ((ci, c) in g.countries.withIndex()) {
             if (g.levelsOf(ci).isEmpty()) d.note("country ${c.id} has no levels")
             if (g.palaceOf(c.id) == null) d.note("country ${c.id} has no palace")
@@ -473,14 +479,16 @@ object Cases {
                 LevelType.BLOCKS -> l.ref in g.puzzles.blocks.indices
                 LevelType.PICS -> l.ref in g.puzzles.pics.indices
                 LevelType.PROVERB -> l.ref in g.puzzles.proverbs.indices
+                LevelType.TRIVIA -> l.ref in g.trivia.indices
             }
             if (!ok) d.note("level $i (${l.id}) points at missing data ${l.type.key}[${l.ref}]")
         }
-        d.eq("match levels", g.match.size, 25)
-        d.eq("word wheels", g.words.size, 16)
-        d.eq("riddle sets", g.quiz.size, 10)
-        d.eq("hidden scenes", g.hidden.size, 8)
-        d.eq("palaces", g.palaces.map { it.country }, listOf("andalus", "algeria", "egypt", "sham"))
+        d.eq("match levels", g.match.size, 33)
+        d.eq("word wheels", g.words.size, 22)
+        d.eq("riddle sets", g.quiz.size, 16)
+        d.eq("hidden scenes", g.hidden.size, 12)
+        d.eq("contest levels", g.trivia.size, 16)
+        d.eq("palaces", g.palaces.map { it.country }, g.countries.map { it.id })
         val patterns = setOf("star", "diamond", "check", "planks", "marble", "mosaic", "zellige", "herring")
         val ids = HashSet<String>()
         for (info in g.palaces) {

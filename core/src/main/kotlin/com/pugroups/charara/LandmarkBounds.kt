@@ -21,8 +21,17 @@ internal object LandmarkBounds {
         "sham.sidon" to floatArrayOf(-182f, 127f, -148f, 27f),
         "sham.krak" to floatArrayOf(-162f, 175f, -276f, 21f),
         "sham.palmyra" to floatArrayOf(-179f, 234f, -130f, 10f),
-        "sham.umayyad" to floatArrayOf(-158f, 157f, -210f, 19f),
-        "sham.rock" to floatArrayOf(-202f, 201f, -205f, 17f)
+        "sham.aleppo" to floatArrayOf(-232f, 231f, -251f, 20f),
+        "sham.umayyadTop" to floatArrayOf(-193f, 192f, -256f, 24f),
+        "palestine.acre" to floatArrayOf(-198f, 181f, -215f, 26f),
+        "palestine.hisham" to floatArrayOf(-262f, 253f, -138f, 15f),
+        "palestine.ibrahimi" to floatArrayOf(-201f, 200f, -238f, 13f),
+        "palestine.damascus" to floatArrayOf(-246f, 244f, -235f, 13f),
+        "palestine.aqsa" to floatArrayOf(-316f, 346f, -296f, 33f),
+        "gaza.port" to floatArrayOf(-192f, 219f, -167f, 27f),
+        "gaza.basha" to floatArrayOf(-243f, 243f, -136f, 12f),
+        "gaza.hashim" to floatArrayOf(-161f, 154f, -215f, 13f),
+        "gaza.omari" to floatArrayOf(-231f, 238f, -315f, 12f)
     )
 
     fun of(kind: String): FloatArray = all[kind] ?: floatArrayOf(-120f, 120f, -200f, 20f)

@@ -39,6 +39,8 @@ class Store {
     var skyTs = 0L
     var skyDay = -1
     var skyToday = 0
+    /** A test switch (gear menu): every level and every story room of the palaces is open, so the far countries can be reached at once. */
+    var openAll = false
 
     fun earned(): Int = lv.values.sumOf { it.s }
     fun owns(slotId: String): Boolean = own[slotId]?.isNotEmpty() == true
@@ -177,7 +179,7 @@ class Store {
                 "v" to VERSION, "lv" to lvm, "spent" to spent, "bonus" to bonus, "own" to own, "areas" to areas.toList(),
                 "pal" to palace, "room" to room, "mute" to mute,
                 "co" to coins, "hp" to hearts, "hts" to heartTs, "wl" to wheelLeft, "wts" to wheelTs,
-                "sts" to skyTs, "sd" to skyDay, "st" to skyToday
+                "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll
             )
         )
     }
@@ -215,6 +217,7 @@ class Store {
             s.skyTs = maxOf(0L, o["sts"].long(0L))
             s.skyDay = o["sd"].int(-1)
             s.skyToday = maxOf(0, o["st"].int(0))
+            s.openAll = o["oa"].truthy
             if (s.balance() < 0) s.spent = s.earned() + s.bonus   // a damaged save must not leave a negative balance
             return s
         }
@@ -226,7 +229,8 @@ class Store {
  * country (a chapter) open with the first level of the chapter.
  */
 class Campaign(private val levels: List<Level>) {
-    fun unlocked(store: Store, i: Int): Boolean = i == 0 || (i > 0 && i < levels.size && store.done(levels[i - 1].id))
+    fun unlocked(store: Store, i: Int): Boolean =
+        i == 0 || (i > 0 && i < levels.size && (store.openAll || store.done(levels[i - 1].id)))
     fun indexOf(id: String): Int = levels.indexOfFirst { it.id == id }
 
     /** The level to play next: the first one not yet finished, -1 when everything is done. */
@@ -261,7 +265,7 @@ class Campaign(private val levels: List<Level>) {
     fun roomOpen(store: Store, ch: Int, room: RoomInfo, bought: Boolean): Boolean {
         if (!roomOpen(store, ch)) return false
         if (room.area) return bought
-        return chapterDone(store, ch) >= levelsNeeded(ch, room.unlock)
+        return store.openAll || chapterDone(store, ch) >= levelsNeeded(ch, room.unlock)
     }
 
     fun totalStars(): Int = levels.size * 3

@@ -127,6 +127,7 @@ fun main(args: Array<String>) {
         "map" -> mapMain(args)
         "birds" -> birdsMain(args)
         "boards" -> boardsMain(args)
+        "one" -> oneMain(args)
         else -> sheetMain(args)
     }
 }
@@ -181,6 +182,24 @@ private fun sheetMain(args: Array<String>) {
     g.dispose()
     ImageIO.write(img, "png", File(out, "sheet_${prefix.ifEmpty { "all" }}.png"))
     println("sheet of ${names.size}: " + names.joinToString(" "))
+}
+
+/** `one <out dir> <landmark> [zoom]`: one landmark, bigger, on a plain sky and lawn. */
+private fun oneMain(args: Array<String>) {
+    val out = File(args.getOrElse(1) { "/tmp/mapprev" }); out.mkdirs()
+    val kind = args.getOrElse(2) { "palestine.aqsa" }
+    val zoom = args.getOrElse(3) { "2" }.toFloat()
+    val w = 720; val h = 470
+    val img = BufferedImage((w * zoom).toInt(), (h * zoom).toInt(), BufferedImage.TYPE_INT_ARGB)
+    val g = graphics(img)
+    g.scale(zoom.toDouble(), zoom.toDouble())
+    g.paint = java.awt.GradientPaint(0f, 0f, java.awt.Color(0x9fd8f0), 0f, h * 0.7f, java.awt.Color(0xe6f5fb)); g.fillRect(0, 0, w, h)
+    g.color = java.awt.Color(0x8cbf5a); g.fillRect(0, (h * 0.8f).toInt(), w, h)
+    val painter = AwtPainter(g, h.toFloat(), 3.7f)
+    com.pugroups.charara.LandmarksAll.draw(painter, kind, w / 2f, h * 0.84f)
+    g.dispose()
+    ImageIO.write(img, "png", File(out, "one_$kind.png"))
+    println("one $kind")
 }
 
 /** `map <out dir> <country index, or -1 for all> [levels] [done] [seconds]`: the whole map of a country as one picture. */

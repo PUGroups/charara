@@ -21,8 +21,17 @@ internal object Landmarks {
         "sham.sidon" to LandmarksSham::seaCastle,
         "sham.krak" to LandmarksSham::krak,
         "sham.palmyra" to LandmarksSham::palmyra,
-        "sham.umayyad" to LandmarksSham::umayyad,
-        "sham.rock" to LandmarksSham::domeOfTheRock
+        "sham.aleppo" to LandmarksSham::aleppo,
+        "sham.umayyadTop" to { p: Painter, x: Float, y: Float -> LandmarksSham.umayyad(Scaled(p, x, y, 1.22f), x, y) },
+        "palestine.acre" to LandmarksPalestine::acre,
+        "palestine.hisham" to LandmarksPalestine::hisham,
+        "palestine.ibrahimi" to LandmarksPalestine::ibrahimi,
+        "palestine.damascus" to LandmarksPalestine::damascusGate,
+        "palestine.aqsa" to LandmarksHoly::aqsa,
+        "gaza.port" to LandmarksGaza::port,
+        "gaza.basha" to LandmarksGaza::qasrAlBasha,
+        "gaza.hashim" to LandmarksGaza::sayyidHashim,
+        "gaza.omari" to LandmarksGaza::omari
     )
 
     fun draw(p: Painter, kind: String, bx: Float, by: Float, s: Float = 1f) {

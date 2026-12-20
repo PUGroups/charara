@@ -37,6 +37,7 @@ internal object MapNodes {
         LevelType.BLOCKS -> K.BLOCKS
         LevelType.PICS -> K.PICS
         LevelType.PROVERB -> K.PROVERB
+        LevelType.TRIVIA -> K.TRIVIA
     }
 
     fun cup(p: Painter, cx: Float, cy: Float, s: Float, body: Color, rim: Color, a: Float) {

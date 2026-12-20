@@ -3,7 +3,8 @@ package com.pugroups.charara.logic
 /** The kinds of level; `key` is the name used in the data files. */
 enum class LevelType(val key: String) {
     MATCH3("match3"), WORDS("words"), RIDDLE("riddle"), HIDDEN("hidden"), ATTIC("attic"),
-    WATER("water"), NUTS("nuts"), RECTS("rects"), ARROWS("arrows"), BLOCKS("blocks"), PICS("pics"), PROVERB("proverb");
+    WATER("water"), NUTS("nuts"), RECTS("rects"), ARROWS("arrows"), BLOCKS("blocks"), PICS("pics"), PROVERB("proverb"),
+    TRIVIA("trivia");
 
     companion object {
         fun of(key: String): LevelType = values().first { it.key == key }
@@ -159,7 +160,7 @@ class GameData(
     val levels: List<Level>, val countries: List<Country>, val typeLabels: Map<LevelType, String>,
     val match: List<MatchCfg>, val words: List<WordsLevel>, val quiz: List<QuizLevel>,
     val things: Map<String, Thing>, val hidden: List<HiddenScene>, val attic: AtticData, val palaces: List<PalaceInfo>,
-    val puzzles: Puzzles, private val read: (String) -> String
+    val puzzles: Puzzles, val trivia: List<TriviaLevel>, private val read: (String) -> String
 ) {
     val chapters: Int get() = maxOf(countries.size, (levels.maxOfOrNull { it.ch } ?: -1) + 1)
 
@@ -203,7 +204,7 @@ class GameData(
             m["goals"].list.map { g -> Goal(g["t"].str, g["k"].int(0), g["n"].int(0)) }
         )
 
-        /** `read("levels")` must return the text of data/levels.json, and so on for match, words, quiz, hidden, attic, puzzles, palaces/index; a palace is read later, as `read("palaces/andalus")`. */
+        /** `read("levels")` must return the text of data/levels.json, and so on for match, words, quiz, trivia, hidden, attic, puzzles, palaces/index; a palace is read later, as `read("palaces/andalus")`. */
         fun load(read: (String) -> String): GameData {
             val lv = J(Json.parse(read("levels")))
             val labels = LinkedHashMap<LevelType, String>()
@@ -263,7 +264,10 @@ class GameData(
             )
 
             val puzzles = Puzzles.parse(read("puzzles"))
-            return GameData(levels, countries, labels, match, words, quiz, things, hidden, attic, parseIndex(read("palaces/index")), puzzles, read)
+            val trivia = J(Json.parse(read("trivia"))).list.map { l ->
+                TriviaLevel(l["name"].str, l["topic"].str, l["qs"].list.map { q -> TriviaQ(q["q"].str, q["o"].strings(), q["n"].str) })
+            }
+            return GameData(levels, countries, labels, match, words, quiz, things, hidden, attic, parseIndex(read("palaces/index")), puzzles, trivia, read)
         }
 
         /** data/palaces/index.json: the palaces, their rooms and the cost of every place. */

@@ -133,6 +133,7 @@ internal object K {
     val ARROWS = c("#9ad66b")
     val BLOCKS = c("#ff8a3d")
     val PROVERB = c("#e6c35c")
+    val TRIVIA = c("#2fd0a0")
     val CLOUD = c("#ffffff")
     val CLOUD_SH = c("#cfe3ec")
     val CLOUD_TXT = c("#5f8fa6")

@@ -556,6 +556,10 @@ class HubScreen(private val app: CharaApp, private val bump: Boolean) : Screen {
             19 -> { store.palace = "sham"; store.room = 0; app.goHub() }
             20 -> { chooseRoom(0); dress(0, 4, 2, intArrayOf(0, 1, 2, 3, 4, 5, 6)) }
             21 -> { toOverview(); dress(1, 3, 1, intArrayOf(0, 1, 4)); dress(2, 1, 0, intArrayOf(0, 1, 2, 4)); dress(3, 5, 3, intArrayOf(1, 3, 6)) }
+            22 -> { store.palace = "gaza"; store.room = 0; app.goHub() }
+            23 -> { toOverview(); dress(0, 2, 1, intArrayOf(0, 1, 2, 3, 5)); dress(1, 4, 0, intArrayOf(0, 1, 4)); dress(2, 1, 2, intArrayOf(0, 2, 6)) }
+            24 -> { store.palace = "palestine"; store.room = 0; app.goHub() }
+            25 -> { toOverview(); dress(0, 3, 2, intArrayOf(0, 1, 2, 3, 4)); dress(1, 5, 1, intArrayOf(0, 3, 5)); dress(2, 0, 3, intArrayOf(1, 2, 6)) }
         }
     }
 

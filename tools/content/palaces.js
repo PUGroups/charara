@@ -1,5 +1,5 @@
 /*
- * DATA (portable): the four palaces, one for each country of the map. A theme says what a palace looks like (the lawn and the terrace, the pavilion and
+ * DATA (portable): the palaces, one for each country of the map. A theme says what a palace looks like (the lawn and the terrace, the pavilion and
  * the gates of the garden, the trees, the colours of every room, the wall looks, the tiles) and rooms.js / garden.js turn it into parts.
  */
 var AL = window.AL = window.AL || {};
@@ -230,7 +230,116 @@ AL.Palaces = (function () {
     shape: { c1: "#efe9da", c2: "#7c838a", c3: gold }
   });
 
-  const ALL = [ANDALUS, ALGERIA, EGYPT, SHAM];
+  // ---------------------------------------------------------------- 5. Palestine: Jerusalem stone, red cross-stitch (tatreez), olive groves, blue glass of Hebron
+  const PALESTINE = theme({
+    id: "palestine", name: "قصر فلسطين", sub: "حجر القدس وزيتون وتطريز", country: "palestine", pre: "ps.", shift: 4,
+    world: { lawn: { y: -0.7, r: 90, a: "#7fa84f", b: "#739c46", stripe: 2.4 }, terrace: { a: "#efe6cf", b: "#e0d3b2", c: "#c9b88e" }, sky: { top: "#7cbfec", horizon: "#e8f1ee" }, light: { sky: "#eaf3ff", ground: "#807656", sun: "#fff1d6" } },
+    kiosk: "dome", gate: "arch", blue: "#2f6f8f", dome: "#9aa3a8", kioskFloor: "#c9bfa6", sand: "#efe6cf", edge: "#bfae86", water: "#55bfe4", path: "#f3ecd8", ring: "#8e2a22", stone: "#efe6cf", bedStone: "#e6dcc0",
+    pondWall: "#6b7f3a", pondA: "#e6dcc0", pondB: "#cbbd98", lily: "#f6a0c0", lampMetal: "#4a3a22", lampGlass: "#ffc067", wall: "#e8dcc0", wallTop: "#8e2a22",
+    palmA: "#4a8a3a", palmB: "#62a04a", bushA: "#5f8f42", bushB: "#6e9e4c",
+    blooms: [["#c4392f", "#e8786a", "#fff0f0"], ["#fff0f0", "#f6e7a8", "#ffffff"], ["#f6c64a", "#ff9a3c", "#fff0f0"], ["#7a4bc8", "#b98ae8", "#fff0f0"]],
+    tree: function (P, G, x, z, k, kind, q, rt) {
+      if (kind < 0.55) G.oliveTree(P, x, z, k); else if (kind < 0.7) G.cypress(P, x, z, k);
+      else if (kind < 0.86) G.fruitTree(P, x, z, k, rt, "#4b9a3e", "#3d8a36", "#f08a1c"); else G.blossomTree(P, x, z, k, "#f6f0f0", "#e8e0e0");
+    },
+    names: { majlis: ["الديوان", "قهوة وضيافة"], library: ["المكتبة", "كتب القدس"], court: ["الحوش", "ساحة الدار وزيتونة"], bedroom: ["غرفة النوم", "راحة وسكينة"],
+      dining: ["قاعة الطعام", "زيت وزعتر وخبز"], lounge: ["قاعة الجلوس", "جلسة هادئة"], terrace: ["السطح", "سماء وأسوار"] },
+    areas: [{ kind: "terrace", price: 16 }, { kind: "dining", price: 20 }],
+    rooms: {
+      majlis: { wall: "#efe4c8", band: "#a23b2c", trim: "#c99a2e", sky: "#8ec9f0", floor: { a: "#e8dcc0", b: "#c9b88e", c: "#a23b2c", pat: "star" } },
+      library: { wall: "#e6dcc0", band: "#3d4a2a", trim: "#b98a3a", sky: "#b9d8ee", floor: { a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "herring" } },
+      court: { wall: "#eadfc4", band: "#2f6f8f", trim: "#2f6f8f", sky: "#7cc4ee", floor: { a: "#efe6cf", b: "#c9b88e", c: "#6b8a3a", pat: "diamond" } },
+      bedroom: { wall: "#f0e6d0", band: "#8a6a4a", trim: "#c99a2e", sky: "#a6c9ee", floor: { a: "#e3d2b0", b: "#b89a68", c: "#f4ead2", pat: "check" } },
+      dining: { wall: "#efe2c0", band: "#5a6b2a", trim: "#c99a2e", sky: "#9cc8ee", floor: { a: "#f1e9d6", b: "#2a5fa0", c: "#b4342d", pat: "star" } },
+      lounge: { wall: "#ecdcc0", band: "#8e2a22", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8dcc0", b: "#a23b2c", c: "#1f6e57", pat: "mosaic" } },
+      terrace: { wall: "#eadfc4", band: "#c9b88e", trim: "#6b8a3a", sky: "#7cc4ee", floor: { a: "#efe6cf", b: "#d9ccaa", c: "#6b8a3a", pat: "check" } }
+    },
+    walls: [
+      { n: "حجر القدس", wall: "#efe4c8", band: "#a8895a", trim: "#c99a2e", pat: "plain" },
+      { n: "تطريز أحمر", wall: "#f3ead4", band: "#8e2a22", trim: "#d6a83c", acc: "#c4533f", pat: "stripes" },
+      { n: "زجاج الخليل الأزرق", wall: "#d8e6f0", band: "#1f4e9a", trim: "#d6a83c", acc: "#3f7fc4", tile2: "#f3f7fb", pat: "tiles" },
+      { n: "زيتوني بقناطر", wall: "#dfe3c4", band: "#5a6b2a", trim: "#d6a83c", acc: "#a3b062", niche: "#7a8a45", pat: "arches" },
+      { n: "فخّار الخليل", wall: "#ecd2b6", band: "#a5472a", trim: "#d6a83c", acc: "#c9863a", tile2: "#f6e4cf", pat: "tiles" },
+      { n: "أخضر ليلي بإطارات", wall: "#2c4a3a", wall2: "#37604b", band: "#1d3328", trim: "#e8c564", acc: "#e8c564", pat: "panels" }],
+    outWalls: [
+      { n: "سور حجري بشرفات", wall: "#e8dcc0", band: "#c9b88e", trim: "#8e2a22", pat: "plain" },
+      { n: "بلاط أزرق", wall: "#efe6cf", band: "#1f4e9a", trim: "#2f6f8f", acc: "#2f6f8f", pat: "tiles" },
+      { n: "عقود بيضاء", wall: "#f3eddc", band: "#d9ccaa", trim: "#c9a24a", acc: "#d9ccaa", niche: "#b5a47c", pat: "arches" },
+      { n: "سور زيتون", wall: "#5d7f3e", band: "#4a6a30", trim: "#6b4a2a", acc: "#7a9a56", pat: "hedge" }],
+    floors: [
+      { n: "بلاط عتيق بنجمة", a: "#f1e9d6", b: "#2a5fa0", c: "#b4342d", pat: "star" },
+      { n: "فسيفساء أريحا", a: "#c9a24a", b: "#8e2a22", c: "#2f6f4a", pat: "mosaic" },
+      { n: "حجر القدس", a: "#efe6cf", b: "#d9ccaa", c: "#b8a880", pat: "marble" },
+      { n: "خشب الزيتون", a: "#b9854a", b: "#8a5a2a", c: "#d6a566", pat: "planks" },
+      { n: "معيّن حجري", a: "#e8dcc0", b: "#c9b88e", c: "#a23b2c", pat: "diamond" },
+      { n: "سمكة خشبية", a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "herring" }],
+    paving: [
+      { n: "حجر مرصوف", a: "#cbbd98", b: "#b4a57e", c: "#e0d4b2", pat: "mosaic" },
+      { n: "نجمة حجرية", a: "#efe6cf", b: "#c9b88e", c: "#a23b2c", pat: "star" },
+      { n: "بلاط أحمر", a: "#c98a5a", b: "#b0703f", c: "#e6c9a0", pat: "check" },
+      { n: "رخام عاجي", a: "#f0e8d0", b: "#dcd0b0", c: "#b8a880", pat: "marble" },
+      { n: "معيّن حجري", a: "#e8dcc0", b: "#c9b88e", c: "#8a7a52", pat: "diamond" },
+      { n: "آجر مائل", a: "#d8b878", b: "#b89658", c: "#ecd8a8", pat: "herring" }],
+    shape: { c1: "#efe6cf", c2: "#6b7f3a", c3: gold }
+  });
+
+  // ---------------------------------------------------------------- 6. Gaza: sea blue and sand, terracotta, orange groves and palms
+  const GAZA = theme({
+    id: "gaza", name: "قصر غزة", sub: "بحر ورمل وبرتقال ونخيل", country: "gaza", pre: "gz.", shift: 5,
+    world: { lawn: { y: -0.7, r: 90, a: "#86ac50", b: "#7aa046", stripe: 2.4 }, terrace: { a: "#efe0b8", b: "#e1cf9c", c: "#c8b17a" }, sky: { top: "#78c0ee", horizon: "#f1eeda" }, light: { sky: "#f4f2ea", ground: "#8e7e52", sun: "#fff0c8" } },
+    kiosk: "loggia", gate: "lantern", blue: "#2a7fb8", dome: "#8fa6b2", kioskFloor: "#d6c9a6", sand: "#f0e2b8", edge: "#c9b07c", water: "#4fc0e8", path: "#f4ead0", ring: "#2a7fb8", stone: "#e9dcb4", bedStone: "#e1cf9c",
+    stoneA: "#e8d6a6", stoneB: "#cdb482", accent: "#2a8fc4",
+    pondWall: "#2a7fb8", pondA: "#e8d6a6", pondB: "#cdb482", lily: "#f0a0c8", lampMetal: "#6a4a1f", lampGlass: "#ffb347", wall: "#e8d6a6", wallTop: "#2a7fb8",
+    palmA: "#3f8a3a", palmB: "#5aa848", bushA: "#5f9a40", bushB: "#6eaa4a",
+    blooms: [["#d6407a", "#f08fb8", "#fff0f0"], ["#fff0f0", "#f6e7a8", "#ffffff"], ["#f6c64a", "#ff9a3c", "#fff0f0"], ["#e0443a", "#f08fa0", "#fff0f0"]],
+    tree: function (P, G, x, z, k, kind, q, rt) {
+      if (kind < 0.36) P.push.apply(P, G.place(G.palm, x, G.Y, z, 1.1 + k * 0.4));
+      else if (kind < 0.72) G.fruitTree(P, x, z, k, rt, "#4b9a3e", "#3d8a36", "#f08a1c");
+      else if (kind < 0.88) G.oliveTree(P, x, z, k); else G.cypress(P, x, z, k);
+    },
+    names: { majlis: ["الديوان", "قهوة وضيافة"], library: ["المكتبة", "كتب وقراءة"], court: ["الفناء", "ساحة الدار وبرتقال"], bedroom: ["غرفة النوم", "راحة وسكينة"],
+      dining: ["قاعة الطعام", "مائدة وضيافة"], lounge: ["قاعة الجلوس", "جلسة هادئة"], terrace: ["الشرفة", "بحر ونسيم"] },
+    areas: [{ kind: "terrace", price: 18 }, { kind: "lounge", price: 22 }],
+    rooms: {
+      majlis: { wall: "#efe0b8", band: "#2a7fb8", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8d6a6", b: "#c9b27a", c: "#2a7fb8", pat: "check" } },
+      library: { wall: "#e4d6b0", band: "#5a3820", trim: "#b98a3a", sky: "#b9d8ee", floor: { a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "planks" } },
+      court: { wall: "#ecdcb0", band: "#e0883a", trim: "#2a7fb8", sky: "#7cc4ee", floor: { a: "#efe3c0", b: "#2a7fb8", c: "#e0883a", pat: "diamond" } },
+      bedroom: { wall: "#f0e6cc", band: "#8a6a4a", trim: "#d6a83c", sky: "#a6c9ee", floor: { a: "#d8c08a", b: "#b89a62", c: "#f0e2b8", pat: "check" } },
+      dining: { wall: "#eedfb6", band: "#c9632f", trim: "#d6a83c", sky: "#9cc8ee", floor: { a: "#c98a5a", b: "#b0703f", c: "#e6c9a0", pat: "herring" } },
+      lounge: { wall: "#ecdcb4", band: "#1f6e8a", trim: "#d6a83c", sky: "#8ec9f0", floor: { a: "#e8d6a6", b: "#1f6e8a", c: "#d6a83c", pat: "zellige" } },
+      terrace: { wall: "#ecdcb0", band: "#c9ab6e", trim: "#2a7fb8", sky: "#7cc4ee", floor: { a: "#efe3c0", b: "#d9c999", c: "#2a7fb8", pat: "star" } }
+    },
+    walls: [
+      { n: "رملي بشريط بحري", wall: "#efe0b8", band: "#2a7fb8", trim: "#d6a83c", pat: "plain" },
+      { n: "أزرق بحري مخطّط", wall: "#d6e8f0", band: "#1f6e8a", trim: "#d6a83c", acc: "#6fb8d8", pat: "stripes" },
+      { n: "برتقالي دافئ مبلّط", wall: "#f0d6b0", band: "#c9632f", trim: "#d6a83c", acc: "#e0883a", tile2: "#f8e8cc", pat: "tiles" },
+      { n: "فخّار غزة بقناطر", wall: "#ead2b4", band: "#a8603a", trim: "#d6a83c", acc: "#c9a24a", niche: "#b5714a", pat: "arches" },
+      { n: "أزرق ليلي بإطارات", wall: "#1f4a7a", wall2: "#2a5c90", band: "#12304f", trim: "#e8c564", acc: "#e8c564", pat: "panels" },
+      { n: "كريمي بقناطر", wall: "#f2e8d0", band: "#b8985a", trim: "#d6a83c", acc: "#d6a83c", niche: "#c9b078", pat: "arches" }],
+    outWalls: [
+      { n: "حجر رملي بشرفات", wall: "#e8d6a6", band: "#cdb482", trim: "#2a7fb8", pat: "plain" },
+      { n: "بلاط بحري", wall: "#efe3c2", band: "#1f6e8a", trim: "#2a7fb8", acc: "#2a8fc4", pat: "tiles" },
+      { n: "عقود عاجية", wall: "#f2e8d0", band: "#d9ccaa", trim: "#d6a83c", acc: "#d9ccaa", niche: "#c9b078", pat: "arches" },
+      { n: "سور شجيرات", wall: "#3d7a3a", band: "#2f6a32", trim: "#6b4a2a", acc: "#4f9a46", pat: "hedge" }],
+    floors: [
+      { n: "رقعة رملية", a: "#e8d6a6", b: "#c9b27a", c: "#2a7fb8", pat: "check" },
+      { n: "نجمة بحرية", a: "#efe3c0", b: "#1f6e8a", c: "#d6a83c", pat: "star" },
+      { n: "سمكة خشبية", a: "#b88a58", b: "#8a5f33", c: "#e0c389", pat: "herring" },
+      { n: "حجر أبيض", a: "#efe9da", b: "#d8d0b8", c: "#b8b2a0", pat: "marble" },
+      { n: "زليج أزرق", a: "#e8e0c8", b: "#1f6e8a", c: "#d6a83c", pat: "zellige" },
+      { n: "فسيفساء الميناء", a: "#2a8fc4", b: "#e0883a", c: "#efe3c0", pat: "mosaic" }],
+    paving: [
+      { n: "حجر رملي", a: "#e8d6a6", b: "#cdb482", c: "#2a8fc4", pat: "diamond" },
+      { n: "نجمة بحرية", a: "#efe3c0", b: "#1f6e8a", c: "#d6a83c", pat: "star" },
+      { n: "رقعة رملية", a: "#e3cf9e", b: "#c9b27a", c: "#2a7fb8", pat: "check" },
+      { n: "رخام عاجي", a: "#f0e8d0", b: "#dcd0b0", c: "#b8a880", pat: "marble" },
+      { n: "حصى البحر", a: "#cbbd98", b: "#b4a57e", c: "#e0d4b2", pat: "mosaic" },
+      { n: "آجر مائل", a: "#d8b878", b: "#b89658", c: "#ecd8a8", pat: "herring" }],
+    shape: { c1: "#eadcb4", c2: "#2a8fc4", c3: gold }
+  });
+
+  // in the order of the journey; Saudi Arabia (the Kaaba) and Palestine (al-Aqsa) are always the last two
+  const ALL = [ANDALUS, ALGERIA, EGYPT, SHAM, GAZA, PALESTINE];
 
   /** The world of a palace as the game wants it: lawn, terrace (a rectangle), sky and light. */
   function world(th) {
