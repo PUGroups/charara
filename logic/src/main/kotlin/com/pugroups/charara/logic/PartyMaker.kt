@@ -47,6 +47,13 @@ class RaceCatalog(val counts: Map<LevelType, Int>) {
     }
 }
 
+/** What two phones must agree on to play together: the protocol and the content (the same boards exist, the same bank). */
+object PartyStamp {
+    fun of(bank: PartyBank, catalog: RaceCatalog): String =
+        "p" + PartyProto.VERSION + "-" + bank.ver + "-" + bank.questions.size + "-" +
+            catalog.counts.entries.sortedBy { it.key.key }.joinToString("") { it.key.key.take(2) + it.value }
+}
+
 /** Chooses the rounds of a game from the rules and the content, from a seed (the same seed makes the same game). */
 class PartyMaker(
     private val bank: PartyBank, private val riddles: List<Riddle>, private val rules: PartyRules,

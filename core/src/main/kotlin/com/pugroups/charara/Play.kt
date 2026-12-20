@@ -1,21 +1,51 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.GameData
+import com.pugroups.charara.logic.Level
 import com.pugroups.charara.logic.LevelType
 
+/** Where a game runs: the campaign's play screen, the heart challenge, or a race of the friends challenge. */
+interface GameHost {
+    val level: Level
+    val alive: Boolean
+    fun onWin(stars: Int, note: String?)
+    fun onLose(note: String?)
+    fun changeTitle(t: String)
+    fun changePill(t: String)
+    fun changeHint(on: Boolean)
+}
+
 /** What a game may ask of the screen that hosts it. */
-class GameApi(val app: CharaApp, private val play: PlayScreen) {
+class GameApi(val app: CharaApp, private val host: GameHost) {
     val ui get() = app.ui
     val sfx get() = app.sfx
     val data get() = app.data
-    val level get() = play.level
+    val level get() = host.level
 
-    fun win(stars: Int, note: String?) { if (play.alive) { if (play.challenge != null) app.challengeWon(note) else app.finish(play.index, stars, note) } }
-    fun lose(note: String?) { if (play.alive) { if (play.challenge != null) app.challengeLost(note) else app.failed(play.index, note) } }
-    fun toast(msg: String, sec: Float = 2.6f) { if (play.alive) app.toast(msg, sec) }
-    fun title(t: String) { play.title = t }
-    fun pill(t: String) { play.pill = t }
-    fun enableHint(on: Boolean) { play.hintOn = on }
+    fun win(stars: Int, note: String?) { if (host.alive) host.onWin(stars, note) }
+    fun lose(note: String?) { if (host.alive) host.onLose(note) }
+    fun toast(msg: String, sec: Float = 2.6f) { if (host.alive) app.toast(msg, sec) }
+    fun title(t: String) { host.changeTitle(t) }
+    fun pill(t: String) { host.changePill(t) }
+    fun enableHint(on: Boolean) { host.changeHint(on) }
     fun exit() = app.goMap()
+}
+
+/** Makes the game for a level (a board of the campaign, or the one a race has chosen). Null when the kind has no game. */
+internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = when (level.type) {
+    LevelType.HIDDEN -> HiddenView(api, d.hidden[level.ref])
+    LevelType.MATCH3 -> MatchView(api, d.match[level.ref])
+    LevelType.WORDS -> WordsView(api, d.words[level.ref])
+    LevelType.RIDDLE -> QuizView(api, d.quiz[level.ref])
+    LevelType.ATTIC -> AtticView(api, d.attic)
+    LevelType.WATER -> StackView(api, d.puzzles.water[level.ref], false)
+    LevelType.NUTS -> StackView(api, d.puzzles.nuts[level.ref], true)
+    LevelType.RECTS -> RectsView(api, d.puzzles.rects[level.ref])
+    LevelType.ARROWS -> ArrowsView(api, d.puzzles.arrows[level.ref])
+    LevelType.BLOCKS -> BlocksView(api, d.puzzles.blocks[level.ref])
+    LevelType.PICS -> PicsView(api, d.puzzles.pics[level.ref])
+    LevelType.PROVERB -> ProverbView(api, d.puzzles.proverbs[level.ref])
+    else -> null
 }
 
 /** One kind of level. Draws itself below the header and handles its own taps. */
@@ -33,33 +63,25 @@ abstract class GameView {
 }
 
 /** The header (back, title, hint, sound) and the running game. */
-class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Challenge? = null) : Screen {
-    val level = challenge?.level ?: app.data.levels[index]
+class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Challenge? = null) : Screen, GameHost {
+    override val level = challenge?.level ?: app.data.levels[index]
     var title = level.name
     var pill = ""
     var hintOn = false
-    var alive = true
+    override var alive = true
     private var game: GameView? = null
     /** Seconds since the level opened (for the banner that announces it). */
     private var introT = 0f
 
+    override fun onWin(stars: Int, note: String?) { if (challenge != null) app.challengeWon(note) else app.finish(index, stars, note) }
+    override fun onLose(note: String?) { if (challenge != null) app.challengeLost(note) else app.failed(index, note) }
+    override fun changeTitle(t: String) { title = t }
+    override fun changePill(t: String) { pill = t }
+    override fun changeHint(on: Boolean) { hintOn = on }
+
     override fun show() {
         val api = GameApi(app, this)
-        game = if (challenge != null) challenge.make(api) else when (level.type) {
-            LevelType.HIDDEN -> HiddenView(api, app.data.hidden[level.ref])
-            LevelType.MATCH3 -> MatchView(api, app.data.match[level.ref])
-            LevelType.WORDS -> WordsView(api, app.data.words[level.ref])
-            LevelType.RIDDLE -> QuizView(api, app.data.quiz[level.ref])
-            LevelType.ATTIC -> AtticView(api, app.data.attic)
-            LevelType.WATER -> StackView(api, app.data.puzzles.water[level.ref], false)
-            LevelType.NUTS -> StackView(api, app.data.puzzles.nuts[level.ref], true)
-            LevelType.RECTS -> RectsView(api, app.data.puzzles.rects[level.ref])
-            LevelType.ARROWS -> ArrowsView(api, app.data.puzzles.arrows[level.ref])
-            LevelType.BLOCKS -> BlocksView(api, app.data.puzzles.blocks[level.ref])
-            LevelType.PICS -> PicsView(api, app.data.puzzles.pics[level.ref])
-            LevelType.PROVERB -> ProverbView(api, app.data.puzzles.proverbs[level.ref])
-            else -> null
-        }
+        game = if (challenge != null) challenge.make(api) else makeGameView(api, level, app.data)
     }
 
     override fun hide() {

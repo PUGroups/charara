@@ -480,6 +480,9 @@ class PartyRoom(
         }
     }
 
+    /** The owner shuts the room to new requests (or opens it again). */
+    fun lock(on: Boolean) { locked = on; if (phase == PPhase.LOBBY) lobbyNow() }
+
     /** The owner does not want to wait for the end of the pause between two rounds. */
     fun skip() { if (phase == PPhase.REVEAL) skipAsked = true }
 

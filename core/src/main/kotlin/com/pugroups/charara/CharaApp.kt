@@ -9,7 +9,13 @@ import com.pugroups.charara.logic.Campaign
 import com.pugroups.charara.logic.GameData
 import com.pugroups.charara.logic.HeartRules
 import com.pugroups.charara.logic.Level
+import com.pugroups.charara.logic.J
+import com.pugroups.charara.logic.Json
 import com.pugroups.charara.logic.LevelType
+import com.pugroups.charara.logic.PartyBank
+import com.pugroups.charara.logic.PartyRules
+import com.pugroups.charara.logic.PartyStamp
+import com.pugroups.charara.logic.RaceCatalog
 import com.pugroups.charara.logic.Store
 
 /** A full-screen page of the game. */
@@ -22,7 +28,7 @@ interface Screen {
 }
 
 /** The game: owns the data, the save, the sounds and the current screen. Kotlin twin of the web version's AL.App. */
-class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
+class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Platform()) : ApplicationAdapter() {
     lateinit var ui: Ui
     lateinit var sfx: Sfx
     lateinit var data: GameData
@@ -61,6 +67,49 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
     var mapCountry = -1
     var mapNewCountry = false
 
+    /** The clock of the friends challenge: the real time, or in the screenshot runs a quick clock that counts frames. */
+    private var shotMs = 1_000_000L
+    fun nowMs(): Long = if (shots != null) shotMs else System.currentTimeMillis()
+
+    // ---------- the friends challenge: who I am, the rules I used last, the questions ----------
+    private var bank: PartyBank? = null
+
+    fun partyBank(): PartyBank {
+        var b = bank
+        if (b == null) {
+            b = try { PartyBank.parse(Gdx.files.internal("data/party.json").readString("UTF-8")) } catch (e: Exception) { PartyBank.EMPTY }
+            bank = b
+        }
+        return b
+    }
+
+    fun partyStamp(): String = PartyStamp.of(partyBank(), RaceCatalog.of(data))
+
+    fun partyName(): String {
+        val n = prefs.getString("pname", "")
+        if (n.isNotEmpty()) return n
+        val d = PartyNames.PRESETS[(System.nanoTime() % PartyNames.PRESETS.size).toInt().let { if (it < 0) -it else it }]
+        return d
+    }
+
+    fun setPartyName(n: String) {
+        prefs.putString("pname", n.trim().take(14))
+        prefs.flush()
+    }
+
+    fun partyRules(): PartyRules {
+        val t = prefs.getString("prules", "")
+        if (t.isNotEmpty()) try { return PartyRules.fromJ(J(Json.parse(t))) } catch (e: Exception) { }
+        return PartyRules()
+    }
+
+    fun savePartyRules(r: PartyRules) {
+        prefs.putString("prules", Json.write(r.toMap()))
+        prefs.flush()
+    }
+
+    fun goParty() = go(PartyMenuScreen(this))
+
     override fun create() {
         ui = Ui()
         ui.create()
@@ -81,6 +130,7 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
 
     override fun render() {
         val dt = if (shots != null) 1f / 30f else minOf(Gdx.graphics.deltaTime, 0.05f)
+        if (shots != null) shotMs += 132L
         ui.begin(dt)
         val m = modal
         ui.enabled = m == null
@@ -272,6 +322,7 @@ class CharaApp(private val shots: ShotPlan? = null) : ApplicationAdapter() {
             save()
             goHub()
         }, true, listOf<Pair<String, () -> Unit>>(
+            "تحدّي الأصدقاء" to { goParty() },
             "عجلة الحظ" to { openModal(WheelModal()) },
             "القلوب وتحدّي القلب" to { openModal(HeartsModal("قلوبك")) }
         )))

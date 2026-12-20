@@ -16,9 +16,11 @@ class ShotPlan(val dir: String)
  * software OpenGL; it is how the screens are checked without a phone. Nothing here runs in the normal game.
  */
 class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
-    private class Step(val name: String, val wait: Int, val act: () -> Unit)
+    private class Step(val name: String, val wait: Int, val act: () -> Unit, val until: (() -> Boolean)? = null, val min: Int = 0)
 
     private val steps = ArrayList<Step>()
+    /** Things to do on every frame whatever the screen (the friends challenge pumps its phones with it). */
+    private val tickers = ArrayList<() -> Unit>()
     private var n = 0
     private var frames = 0
     private var started = false
@@ -113,17 +115,25 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("challenge_hint", 45) { demo(0) }
         step("challenge_won", 40) { app.challengeWon("أحسنت، فككتَ اللغز.") }
         step("challenge_lost", 30) { app.closeModal(); app.challengeLost("انتهت محاولاتك.") }
+        // the friends challenge: menus, then a whole game between four phones
+        PartyShots(app).script(::step, ::stepWhen, tickers)
     }
 
     private fun step(name: String, wait: Int, act: () -> Unit) { steps.add(Step(name, wait, act)) }
 
+    /** The picture is taken once `until` holds (after at least `min` frames), or after `max` frames at the latest. */
+    private fun stepWhen(name: String, max: Int, min: Int, until: () -> Boolean, act: () -> Unit) { steps.add(Step(name, max, act, until, min)) }
+
     /** Called after every rendered frame. */
     fun frame() {
+        for (t in tickers) try { t() } catch (e: Throwable) { Gdx.app.error("shots", "ticker failed", e) }
         if (n >= steps.size) { Gdx.app.exit(); return }
         val s = steps[n]
         if (!started) { started = true; frames = 0; try { s.act() } catch (e: Throwable) { Gdx.app.error("shots", "step ${s.name} failed", e) } ; return }
         frames++
-        if (frames >= s.wait) {
+        val until = s.until
+        val ready = frames >= s.wait || (until != null && frames >= s.min && (try { until() } catch (e: Throwable) { false }))
+        if (ready) {
             capture(s.name)
             n++
             started = false
