@@ -31,16 +31,16 @@ class RewardsTest {
     }
 
     @Test fun aWonLevelPaysMoreForMoreStars() {
-        assertEquals(3, CoinRules.reward(1))
-        assertEquals(5, CoinRules.reward(2))
-        assertEquals(10, CoinRules.reward(3))
-        assertEquals(3, CoinRules.reward(0))
-        assertEquals(10, CoinRules.reward(9))
+        assertEquals(1, CoinRules.reward(1))
+        assertEquals(2, CoinRules.reward(2))
+        assertEquals(3, CoinRules.reward(3))
+        assertEquals(1, CoinRules.reward(0))
+        assertEquals(3, CoinRules.reward(9))
         val s = Store()
         s.gainCoins(CoinRules.reward(3))
-        assertEquals(CoinRules.START + 10, s.coins)
+        assertEquals(CoinRules.START + 3, s.coins)
         s.gainCoins(-7)
-        assertEquals(CoinRules.START + 10, s.coins)
+        assertEquals(CoinRules.START + 3, s.coins)
         s.gainCoins(10_000_000)
         assertEquals(CoinRules.MAX, s.coins)
     }
@@ -187,7 +187,7 @@ class RewardsTest {
     }
 
     @Test fun coinsOnTheWheelAreTwoThreeAndFive() {
-        assertEquals(setOf(2, 3, 5), WheelRules.prizes.filter { it.kind == 'c' }.map { it.amount }.toSet())
+        assertEquals(setOf(1, 2, 3), WheelRules.prizes.filter { it.kind == 'c' }.map { it.amount }.toSet())
         val s = Store()
         val r = Rng(7)
         var now = t0
@@ -199,15 +199,6 @@ class RewardsTest {
             if (p.kind == 'c') { assertEquals(c0 + p.amount, s.coins); got += p.amount } else assertEquals(c0, s.coins)
         }
         assertTrue(got > 0)
-    }
-
-    @Test fun coinsComeInPiecesOfFiveThreeAndTwo() {
-        assertEquals(listOf(5, 5, 5, 5), CoinRules.pieces(20))
-        assertEquals(listOf(5, 5, 5), CoinRules.pieces(15))
-        assertEquals(listOf(5, 5), CoinRules.pieces(10))
-        assertEquals(listOf(5, 3), CoinRules.pieces(8))
-        assertEquals(listOf(5, 2), CoinRules.pieces(7))
-        for (n in 0..60) assertEquals(n, CoinRules.pieces(n).sum(), "pieces of $n")
     }
 
     @Test fun theHeartChallengeHasTwoPlaysEachBackAfterTwentyMinutes() {

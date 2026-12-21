@@ -503,6 +503,37 @@ object Match {
         return SwapResult(true, events)
     }
 
+    /**
+     * A power bought with coins (it costs no move): 0 reshuffles the gems, 1 blows up every gem of the commonest colour,
+     * 2 blows up the whole board. Goals count what is cleared, and the board is filled again.
+     */
+    fun power(s: MatchState, kind: Int): SwapResult {
+        if (s.over != null || kind !in 0..2) return SwapResult(false, emptyList())
+        val rng = rngOf(s)
+        val events = ArrayList<MatchEvent>()
+        if (kind == 0) shuffle(s, rng, events)
+        else {
+            val all = TreeMap<Int, Pos>()
+            val k = mostCommon(s)
+            for (r in 0 until s.h) for (c in 0 until s.w) {
+                val t = at(s, r, c) ?: continue
+                if (kind == 2 || t.k == k) all[key(r, c)] = Pos(r, c)
+            }
+            if (all.isEmpty()) return SwapResult(false, emptyList())
+            val first = First(emptyList())
+            first.all = all
+            first.skip = emptySet()
+            resolve(s, rng, events, first)
+            if (goalsMet(s)) s.over = "win"
+            else if (s.moves <= 0) s.over = "lose"
+            else if (moves(s).isEmpty()) shuffle(s, rng, events)
+        }
+        val over = s.over
+        if (over != null) events.add(MatchEvent.End(over))
+        s.rng = rng.s
+        return SwapResult(true, events)
+    }
+
     private fun shuffle(s: MatchState, rng: Rng, events: MutableList<MatchEvent>) {
         val cells = ArrayList<Pos>()
         for (r in 0 until s.h) for (c in 0 until s.w) { val t = at(s, r, c); if (t != null && t.k >= 0) cells.add(Pos(r, c)) }

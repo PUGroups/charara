@@ -199,7 +199,7 @@ class WheelModal(private val startLevel: Int = -1) : Modal() {
                 val msg = when (p.kind) {
                     'n' -> "حظ أوفر هذه المرة"
                     's' -> "ربحتَ " + (if (p.amount == 1) "نجمة" else if (p.amount == 2) "نجمتين" else if (p.amount <= 10) p.amount.toString() + " نجوم" else p.amount.toString() + " نجمة") + "!"
-                    'c' -> "ربحتَ " + (if (p.amount == 2) "عملتين" else p.amount.toString() + " عملات") + "!"
+                    'c' -> "ربحتَ " + (if (p.amount == 1) "عملة" else if (p.amount == 2) "عملتين" else "3 عملات") + "!"
                     else -> if (p.amount >= HeartRules.MAX) "ربحتَ كل القلوب!" else if (p.amount == 1) "ربحتَ قلبًا!" else "ربحتَ قلبين!"
                 }
                 u.text(msg, x + w / 2f, y + 30f, 38f * (0.6f + 0.4f * pop), if (p.kind == 'n') Pal.MUTED else Pal.GOLD, Al.C, Fonts.BOLD)

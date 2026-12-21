@@ -11,20 +11,11 @@ object CoinRules {
     const val HINT = 10
     const val MAX = 99_999
 
-    /** What a won level pays for the stars it was won with: 3, 5 or 10 (coins come in pieces of 5, 3 and 2: see [PIECES]). */
-    fun reward(stars: Int): Int = when (stars.coerceIn(1, 3)) { 1 -> 3; 2 -> 5; else -> 10 }
+    /** What a won level pays for the stars it was won with: 1, 2 or 3. */
+    fun reward(stars: Int): Int = stars.coerceIn(1, 3)
 
-    /** The pieces coins are paid in: five, three and two coins. */
-    val PIECES = intArrayOf(5, 3, 2)
-
-    /** `n` coins as the pieces they come in (greedy, biggest first): 20 -> 5,5,5,5; 8 -> 5,3; 7 -> 5,2. */
-    fun pieces(n: Int): List<Int> {
-        val out = ArrayList<Int>()
-        var left = maxOf(0, n)
-        for (p in PIECES) while (left >= p) { out.add(p); left -= p }
-        if (left > 0) out.add(left)   // one coin that does not fit a piece
-        return out
-    }
+    /** What the powers of the gem game cost: reshuffle, blow up one colour, blow up the whole board. */
+    val POWERS = intArrayOf(10, 20, 30)
 }
 
 /** Hearts: how many a player can hold and how slowly a lost one comes back. */
@@ -62,9 +53,9 @@ object WheelRules {
         Prize('h', 1, 80, "قلب"),
         Prize('h', 2, 15, "قلبان"),
         Prize('h', 5, 5, "كل القلوب"),
-        Prize('c', 2, 80, "عملتان"),
-        Prize('c', 3, 60, "3 عملات"),
-        Prize('c', 5, 30, "5 عملات")
+        Prize('c', 1, 80, "عملة"),
+        Prize('c', 2, 60, "عملتان"),
+        Prize('c', 3, 30, "3 عملات")
     )
 
     /** The slices of the wheel in drawing order: the index of the prize each one shows. Every prize has at least one slice. */

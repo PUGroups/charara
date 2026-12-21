@@ -1,6 +1,7 @@
 package com.pugroups.charara
 
 import com.badlogic.gdx.graphics.Color
+import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.Match
 import com.pugroups.charara.logic.MatchCfg
 import com.pugroups.charara.logic.MatchEvent
@@ -116,7 +117,22 @@ class MatchView(private val api: GameApi, private val cfg: MatchCfg) : GameView(
             phase(0f, end = { busy = false; idleAt = t + 7.5f })
             return
         }
-        for (ev in res.events) when (ev) {
+        playEvents(res.events, a, b, ia, ib)
+    }
+
+    /** A power bought with coins: the same animation as a move, without the swap. */
+    private fun usePower(kind: Int) {
+        if (busy || over != null || s.over != null) return
+        val res = Match.power(s, kind)
+        if (!res.ok) return
+        busy = true
+        clearHint(); clearSel()
+        api.sfx.combo()
+        playEvents(res.events, Pos(0, 0), Pos(0, 0), -1, -1)
+    }
+
+    private fun playEvents(events: List<MatchEvent>, a: Pos, b: Pos, ia: Int, ib: Int) {
+        for (ev in events) when (ev) {
             is MatchEvent.Swap -> phase(0.19f, {
                 api.sfx.swap()
                 movesLeft--
@@ -126,7 +142,7 @@ class MatchView(private val api: GameApi, private val cfg: MatchCfg) : GameView(
             is MatchEvent.Wave -> wave(ev)
             is MatchEvent.Shuffle -> {
                 phase(0.48f, {
-                    api.toast("لا توجد حركات متاحة. خُلطت الجواهر.")
+                    if (ia >= 0) api.toast("لا توجد حركات متاحة. خُلطت الجواهر.")
                     for (p in ev.pos) tiles[p.id]?.let { moveTo(it, p.r, p.c, 0.4f) }
                 })
             }
@@ -280,7 +296,7 @@ class MatchView(private val api: GameApi, private val cfg: MatchCfg) : GameView(
         }
 
         // board geometry
-        val availH = ui.h - (sy + 66f + 22f) - 24f
+        val availH = ui.h - (sy + 66f + 22f) - 24f - 86f
         val cell = floor(minOf((Ui.DW - 36f) / W, availH / H, 112f))
         val bw = W * cell
         val bh = H * cell
@@ -301,6 +317,15 @@ class MatchView(private val api: GameApi, private val cfg: MatchCfg) : GameView(
                 ui.rect(bx + c * cell, by + r * cell, cell, bo, edge, 0.7f); ui.rect(bx + c * cell, by + r * cell + cell - bo, cell, bo, edge, 0.7f)
                 ui.rect(bx + c * cell, by + r * cell, bo, cell, edge, 0.7f); ui.rect(bx + c * cell + cell - bo, by + r * cell, bo, cell, edge, 0.7f)
             }
+        }
+
+        // the powers, bought with coins
+        val py = by + bh + 22f
+        val names = arrayOf("ترتيب", "قنبلة لون", "قنبلة كبرى")
+        val bwid = (Ui.DW - 28f - 20f) / 3f
+        for (i in 0..2) {
+            val x = 14f + i * (bwid + 10f)
+            if (ui.button(x, py, bwid, 64f, names[i] + " · " + CoinRules.POWERS[i], false, !busy && over == null, 24f)) api.payFor(CoinRules.POWERS[i], names[i]) { usePower(i); true }
         }
 
         // input

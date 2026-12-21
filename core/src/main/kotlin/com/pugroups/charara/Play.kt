@@ -46,6 +46,20 @@ class GameApi(val app: CharaApp, private val host: GameHost) {
      * Gives a hint for coins. `give` makes the hint and says whether it did; hints that have nothing to show cost nothing. With
      * fewer coins than the price nothing is given, and the player is told what a hint costs and how to get coins.
      */
+    /** Pays `price` coins for something the game gives (a power): nothing is taken when `give` says no or the coins are short. */
+    fun payFor(price: Int, what: String, give: () -> Boolean): Boolean {
+        if (!host.alive) return false
+        val st = app.store
+        if (st.coins < price) {
+            app.toast(what + " يكلّف " + coinsAr(price) + " وعندك " + st.coins + ". اكسب عملات بالفوز في المراحل.", 3.2f)
+            app.sfx.miss()
+            return false
+        }
+        if (!give()) return false
+        if (st.payCoins(price)) { app.save(); host.spentCoins(price) }
+        return true
+    }
+
     fun payHint(give: () -> Boolean): Boolean {
         if (!host.alive) return false
         val price = host.hintPrice
