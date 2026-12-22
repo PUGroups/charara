@@ -444,15 +444,10 @@ class Palace3D : Disposable {
         if (ready || !g.ok) return
         val w = palace.world
         world = w
-        haze.set(Pal.hex(w.skyHorizon))
-        val sky = Pal.hex(w.lightSky); val gr = Pal.hex(w.lightGround); val sn = Pal.hex(w.lightSun)
-        lights.sky[0] = srgbToLinear(sky.r) * 0.9f; lights.sky[1] = srgbToLinear(sky.g) * 0.9f; lights.sky[2] = srgbToLinear(sky.b) * 0.9f
-        lights.ground[0] = srgbToLinear(gr.r) * 0.9f; lights.ground[1] = srgbToLinear(gr.g) * 0.9f; lights.ground[2] = srgbToLinear(gr.b) * 0.9f
-        lights.sunDir.set(11f, 19f, 13f).nor()
-        lights.sunCol[0] = srgbToLinear(sn.r); lights.sunCol[1] = srgbToLinear(sn.g); lights.sunCol[2] = srgbToLinear(sn.b)
         rounded = palace.rooms.any { it.round > 0f }
         buildWorld(palace.garden)
         backdrop.build(w)
+        light(w)
         for ((i, r) in palace.rooms.withIndex()) {
             val rv = RV(i, r)
             rv.doors = Doors.of(palace.rooms, i)
@@ -764,11 +759,31 @@ class Palace3D : Disposable {
         }
     }
 
+    /** Sets the light of the palace for the time on the phone's clock: warm at sunrise and sunset, blue moonlight at night. */
+    private fun light(w: World) {
+        if (!backdrop.tick(w)) return
+        val t = backdrop.time
+        haze.set(backdrop.air())
+        fun mix(night: String, noon: String, warm: String?): Color {
+            val c = Pal.hex(night).lerp(Pal.hex(noon), t.day)
+            return if (warm != null) c.lerp(Pal.hex(warm), t.glow * 0.5f) else c
+        }
+        val sky = mix("#6f82bd", w.lightSky, "#ffd2b0")
+        val gr = mix("#333a55", w.lightGround, null)
+        // by night the "sun" of the shader is the moon: dim and blue
+        val sn = mix("#46598a", w.lightSun, "#ff9a50")
+        for ((i, c) in floatArrayOf(sky.r, sky.g, sky.b).withIndex()) lights.sky[i] = srgbToLinear(c) * 0.9f
+        for ((i, c) in floatArrayOf(gr.r, gr.g, gr.b).withIndex()) lights.ground[i] = srgbToLinear(c) * 0.9f
+        for ((i, c) in floatArrayOf(sn.r, sn.g, sn.b).withIndex()) lights.sunCol[i] = srgbToLinear(c)
+        lights.sunDir.set(11f, 19f, 13f).nor()
+    }
+
     private fun render() {
+        world?.let { light(it) }
         g.begin(cam, lights, dist + 10f, dist + 62f, haze)
         g.draw(lawn, ident, 0f, lawnTex)
         // the mountains stand behind everything: painted over the far grass, then the palace is drawn in front of them
-        backdrop.draw(g, az, el)
+        backdrop.draw(g, az, el, cam.viewportWidth, cam.viewportHeight, lights)
         g.begin(cam, lights, dist + 10f, dist + 62f, haze)
         g.draw(terraceSlab, ident)
         g.draw(terraceTop, terraceModel, 0f, terraceTex)
