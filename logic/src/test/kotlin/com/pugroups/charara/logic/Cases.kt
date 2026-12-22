@@ -66,8 +66,8 @@ object Cases {
         else -> v.toString()
     }
 
-    /** The keys that only this version saves (hearts, wheel, sky, bought areas, bonus stars). */
-    private val newKeys = setOf("areas", "bonus", "co", "hp", "hts", "wl", "wts", "cts", "sts", "sd", "st", "pal", "oa")
+    /** The keys that only this version saves (hearts, wheel, sky, bought areas, bonus stars, daily challenge and puzzle). */
+    private val newKeys = setOf("areas", "bonus", "co", "hp", "hts", "wl", "wts", "cts", "sts", "sd", "st", "pal", "oa", "dd", "ds", "pd")
 
     /** A saved store as the web game would have written it: the new keys dropped and the version put back to 1. */
     fun legacy(v: Any?): Any? {
