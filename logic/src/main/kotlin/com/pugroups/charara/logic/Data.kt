@@ -122,7 +122,9 @@ class Room(
     val id: String, val name: String, val sub: String, val outdoor: Boolean, val wallH: Double?,
     val wall: String, val band: String, val trim: String, val sky: String, val floor: Floor,
     val origin: FloatArray, val shell: List<Part>, val slots: List<Slot>,
-    val area: Boolean = false, val price: Int = 0, val unlock: Double = 0.0
+    val area: Boolean = false, val price: Int = 0, val unlock: Double = 0.0,
+    /** The radius of the rounded corners of the floor; 0 = square. */
+    val round: Float = 0f
 ) {
     /** The place of this kind (walls, floor, shape), if the room has one. */
     fun slotOfType(type: String): Slot? = slots.firstOrNull { it.type == type }
@@ -319,7 +321,7 @@ class GameData(
                             if (s.has("base")) look(s["base"]) else null, if (s.has("mk")) floats(s["mk"]) else null
                         )
                     },
-                    r["area"].bool(false), r["price"].int(0), r["unlock"].dbl(0.0)
+                    r["area"].bool(false), r["price"].int(0), r["unlock"].dbl(0.0), r["round"].dbl(0.0).toFloat()
                 )
             }
             val wj = pj["world"]

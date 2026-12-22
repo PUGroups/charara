@@ -108,6 +108,8 @@ class Palace3D : Disposable {
     private val rooms = ArrayList<RV>()
     private var lawn: List<Mesh> = emptyList()
     private var lawnTex: Texture? = null
+    private var rounded = false
+    private val backdrop = Backdrop()
     private var terraceSlab: List<Mesh> = emptyList()
     private var terraceTop: List<Mesh> = emptyList()
     private var terraceTex: Texture? = null
@@ -275,11 +277,18 @@ class Palace3D : Disposable {
         val th = w.terraceH - 0.004f
         val tm = MeshBuf()
         tm.material(w.terraceC, "matte")
-        tm.box(w.terraceX * 2f, th, hz * 2f, m4.setToTranslation(0f, w.lawnY + th / 2f, zc))
+        // a palace with rounded rooms stands on a rounded terrace
+        val bend = if (rounded) 3f else 0f
+        if (rounded) {
+            for (dx in intArrayOf(-1, 1)) for (dz in intArrayOf(-1, 1)) tm.cylinder(bend, bend, th, 32, m4.setToTranslation(dx * (w.terraceX - bend), w.lawnY + th / 2f - 0.002f, zc + dz * (hz - bend)))
+            tm.box((w.terraceX - bend) * 2f, th, hz * 2f, m4.setToTranslation(0f, w.lawnY + th / 2f, zc))
+            tm.box(w.terraceX * 2f, th, (hz - bend) * 2f, m4.setToTranslation(0f, w.lawnY + th / 2f, zc))
+        } else tm.box(w.terraceX * 2f, th, hz * 2f, m4.setToTranslation(0f, w.lawnY + th / 2f, zc))
         terraceSlab = tm.build()
         val tt = MeshBuf()
         tt.material("#ffffff", "matte")
-        tt.quadUp(w.terraceX, hz, w.terraceY, w.terraceX * 2f / 3.2f, hz * 2f / 3.2f)
+        if (rounded) tt.roundedUp(w.terraceX, hz, bend, w.terraceY, w.terraceX * 2f / 3.2f, hz * 2f / 3.2f)
+        else tt.quadUp(w.terraceX, hz, w.terraceY, w.terraceX * 2f / 3.2f, hz * 2f / 3.2f)
         terraceTop = tt.build()
         terraceModel.setToTranslation(0f, 0f, zc)
         terraceTex = floorTexture(Floor(w.terraceA, w.terraceB, w.terraceC, w.terracePat))
@@ -322,7 +331,7 @@ class Palace3D : Disposable {
         rv.shell = sm.build()
         val fm = MeshBuf()
         fm.material("#ffffff", "matte")
-        fm.quadUp(3.2f, 3.2f, 0f, 2f)
+        if (r.round > 0f) fm.roundedUp(3.2f, 3.2f, r.round, 0f, 2f) else fm.quadUp(3.2f, 3.2f, 0f, 2f)
         rv.floor = fm.build()
         applyFloor(rv, rv.floorSlot?.let { rv.owned[it.id] })
         buildWalls(rv, rv.owned[rv.wallsSlot.id])
@@ -441,7 +450,9 @@ class Palace3D : Disposable {
         lights.ground[0] = srgbToLinear(gr.r) * 0.9f; lights.ground[1] = srgbToLinear(gr.g) * 0.9f; lights.ground[2] = srgbToLinear(gr.b) * 0.9f
         lights.sunDir.set(11f, 19f, 13f).nor()
         lights.sunCol[0] = srgbToLinear(sn.r); lights.sunCol[1] = srgbToLinear(sn.g); lights.sunCol[2] = srgbToLinear(sn.b)
+        rounded = palace.rooms.any { it.round > 0f }
         buildWorld(palace.garden)
+        backdrop.build(w)
         for ((i, r) in palace.rooms.withIndex()) {
             val rv = RV(i, r)
             rv.doors = Doors.of(palace.rooms, i)
@@ -552,7 +563,7 @@ class Palace3D : Disposable {
         val hull = hullPoints(i, c)
         val tv = tan(16f * PI.toFloat() / 180f)
         val th = tv * aspect
-        val xb = 0.94f; val yt = 0.78f; val yb = -0.93f
+        val xb = 0.94f; val yt = if (i < 0) 0.6f else 0.74f;   // room for the sky and mountains above val yb = -0.93f
         val ca = cos(elv)
         val f = floatArrayOf(-(ca * sin(az)), -sin(elv), -(ca * cos(az)))
         var rx = -f[2]; var rz = f[0]
@@ -756,6 +767,9 @@ class Palace3D : Disposable {
     private fun render() {
         g.begin(cam, lights, dist + 10f, dist + 62f, haze)
         g.draw(lawn, ident, 0f, lawnTex)
+        // the mountains stand behind everything: painted over the far grass, then the palace is drawn in front of them
+        backdrop.draw(g, az, el)
+        g.begin(cam, lights, dist + 10f, dist + 62f, haze)
         g.draw(terraceSlab, ident)
         g.draw(terraceTop, terraceModel, 0f, terraceTex)
         garden?.let { g.draw(it.opaque, ident) }
@@ -796,6 +810,7 @@ class Palace3D : Disposable {
         rooms.clear()
         for (q in passages) q.mesh.forEach { it.dispose() }
         passages.clear()
+        backdrop.dispose()
         lawn.forEach { it.dispose() }
         terraceSlab.forEach { it.dispose() }
         terraceTop.forEach { it.dispose() }

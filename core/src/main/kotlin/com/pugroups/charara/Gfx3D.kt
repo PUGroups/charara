@@ -243,6 +243,35 @@ class MeshBuf {
         tri(ids[0], ids[1], ids[2]); tri(ids[0], ids[2], ids[3])
     }
 
+    /** A floor like `quadUp` but with its four corners rounded by `r`. */
+    fun roundedUp(hx: Float, hz: Float, r: Float, y: Float, uv: Float, uvV: Float = uv) {
+        val n = 8
+        reserve(4 * (n + 1) + 1, 4 * (n + 1))
+        fun at(x: Float, z: Float): Int { tp.set(x, y, z); return vert(tp, 0f, 1f, 0f, (x + hx) / (2f * hx) * uv, (z + hz) / (2f * hz) * uvV) }
+        val centre = at(0f, 0f)
+        val ring = ArrayList<Int>()
+        for (q in 0 until 4) {
+            val cx = if (q == 0 || q == 3) hx - r else r - hx
+            val cz = if (q < 2) hz - r else r - hz
+            for (k in 0..n) {
+                val a = (q + k.toFloat() / n) * PI.toFloat() / 2f
+                ring.add(at(cx + r * cos(a), cz + r * sin(a)))
+            }
+        }
+        for (i in ring.indices) tri(centre, ring[i], ring[(i + 1) % ring.size])
+    }
+
+    /** A triangle of the painted backdrop: corners in screen space (-1..1), each with its own colour. */
+    fun flat(x0: Float, y0: Float, c0: Color, x1: Float, y1: Float, c1: Color, x2: Float, y2: Float, c2: Color) {
+        reserve(3, 1)
+        fun at(x: Float, y: Float, c: Color): Int {
+            cr = srgbToLinear(c.r); cg = srgbToLinear(c.g); cb = srgbToLinear(c.b); ca = 1f; sr = 0f; sg = 0f; sb = 0f; shin = 1f; emi = 0f
+            tp.set(x, y, 0f)
+            return vert(tp, 0f, 0f, 1f)
+        }
+        tri(at(x0, y0, c0), at(x1, y1, c1), at(x2, y2, c2))
+    }
+
     fun isEmpty() = chunks.all { it.ni == 0 }
 
     fun build(): List<Mesh> {
@@ -316,6 +345,18 @@ class Gfx3D : Disposable {
         }
         shader.setUniformf("u_fog", fogNear, fogFar)
         shader.setUniformf("u_fogCol", srgbToLinear(fog.r), srgbToLinear(fog.g), srgbToLinear(fog.b))
+    }
+
+    /** For the painted backdrop: screen coordinates, the colours as they are, no light, no fog. */
+    fun beginFlat() {
+        shader.bind()
+        shader.setUniformMatrix("u_proj", tmp.idt())
+        shader.setUniformf("u_eye", 0f, 0f, 1f)
+        shader.setUniformf("u_sky", 1f, 1f, 1f)
+        shader.setUniformf("u_ground", 1f, 1f, 1f)
+        shader.setUniformf("u_sunCol", 0f, 0f, 0f)
+        for (i in 0 until 3) shader.setUniformf("u_c$i", 0f, 0f, 0f, 0f)
+        shader.setUniformf("u_fog", 1000f, 1001f)
     }
 
     fun draw(meshes: List<Mesh>, model: Matrix4, gray: Float = 0f, tex: Texture? = null) {

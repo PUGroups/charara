@@ -21,7 +21,7 @@ AL.Palaces = (function () {
 
   // ---------------------------------------------------------------- 1. al-Andalus: sand-coloured plaster, turquoise tiles, a court with a fountain
   const ANDALUS = theme({
-    id: "andalus", name: "قصر الأندلس", sub: "أقواس وزليج وماء", country: "andalus", pre: "", shift: 0,
+    id: "andalus", name: "قصر الأندلس", sub: "أقواس وزليج وماء", country: "andalus", pre: "", shift: 0, curvy: true,
     world: { lawn: { y: -0.7, r: 90, a: "#6fa84a", b: "#639a41", stripe: 2.4 }, terrace: { a: "#efe2c0", b: "#e0cfa2", c: "#cdb27a" }, sky: { top: "#86bde6", horizon: "#e3f0f3" }, light: { sky: "#eaf3ff", ground: "#7d7650", sun: "#fff0d2" } },
     kiosk: "dome", gate: "lantern",
     tree: function (P, G, x, z, k, kind, q, rt) {

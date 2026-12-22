@@ -8,7 +8,7 @@
  */
 const fs = require("fs"), path = require("path");
 globalThis.window = globalThis;
-["furn", "garden", "rooms", "palaces"].forEach(function (f) { require("./" + f + ".js"); });
+["furn", "curvy", "garden", "rooms", "palaces"].forEach(function (f) { require("./" + f + ".js"); });
 const AL = globalThis.AL;
 const OUT = path.join(__dirname, "..", "..", "assets", "data", "palaces");
 fs.mkdirSync(OUT, { recursive: true });
@@ -18,8 +18,8 @@ const ids = new Set();
 function check(cond, what) { if (!cond) { console.error("ERROR: " + what); process.exitCode = 1; } }
 
 /** A look with its finished geometry. */
-function look(slot, v) {
-  const built = AL.Furn.build(slot, v), fields = {};
+function look(slot, v, curvy) {
+  const built = AL.Furn.build(slot, v, curvy), fields = {};
   Object.keys(v).forEach(function (k) { if (k !== "id" && k !== "name") fields[k] = v[k]; });
   built.parts.forEach(function (p) {
     check(p.sh === "box" || p.sh === "cyl" || p.sh === "sph", slot.id + "/" + v.id + ": shape " + p.sh);
@@ -41,8 +41,8 @@ AL.Palaces.all.forEach(function (th) {
       check(Number.isInteger(slot.cost) && slot.cost > 0, slot.id + ": cost");
       const s = {};
       Object.keys(slot).forEach(function (k) { if (k !== "variants" && k !== "base") s[k] = slot[k]; });
-      if (slot.base) s.base = look(slot, slot.base);
-      s.variants = slot.variants.map(function (v) { return look(slot, v); });
+      if (slot.base) s.base = look(slot, slot.base, th.curvy && slot.type !== "walls");
+      s.variants = slot.variants.map(function (v) { return look(slot, v, th.curvy); });
       check(new Set(s.variants.map(function (v) { return v.id; })).size === s.variants.length, slot.id + ": variant ids");
       return s;
     });

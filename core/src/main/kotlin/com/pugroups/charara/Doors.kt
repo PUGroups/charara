@@ -3,8 +3,10 @@ package com.pugroups.charara
 import com.pugroups.charara.logic.Part
 import com.pugroups.charara.logic.Room
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * The doors between the rooms of a palace and the passages that join them. A room has its walls on its back (-z) and left (-x)
@@ -14,6 +16,10 @@ internal object Doors {
     const val HALF = 0.7f
     const val HEIGHT = 2.35f
     private const val SPACING = 8.6f
+    private const val EDGE = 2.3f
+    private const val SLACK = 0.04f
+    /** Middles to try along a wall, the preferred first. */
+    private val PLACES = floatArrayOf(2.2f, -2.2f, 1.2f, -1.2f, 0f, 2.4f, -2.4f, 2.5f, -2.5f, 2f, -2f, 1.8f, -1.8f, 1.6f, -1.6f, 1.4f, -1.4f)
 
     /** `side` 0: in the left (-x) wall, `at` is the z of the middle; 1: in the back (-z) wall, `at` is the x. Room coordinates. */
     class Door(val side: Int, val at: Float)
@@ -28,15 +34,45 @@ internal object Doors {
         return j
     }
 
-    /** The doors of room `i`, each put where it is farthest from the things that stand or hang on that wall. */
-    fun of(rooms: List<Room>, i: Int): List<Door> = (0..1).filter { neighbour(rooms, i, it) != null }.map { side ->
-        val taken = rooms[i].slots
-            .filter { it.type != "walls" && it.type != "floor" && it.type != "shape" }
-            .filter { (if (side == 0) it.x else it.z).toFloat() < -2.2f }
-            .map { (if (side == 0) it.z else it.x).toFloat() }
-        val places = floatArrayOf(2.2f, -2.2f, 1.2f, -1.2f, 0f)
-        Door(side, places.maxByOrNull { p -> min(2.5f, taken.minOfOrNull { abs(it - p) } ?: 2.5f) }!!)
+    /**
+     * The doors of room `i`. A door goes only where its opening and passage are clear of every look of every piece of furniture,
+     * both in this room and along the open edge of the room behind. A wall with no such place gets no door; the rooms stay
+     * joined through the other row or column.
+     */
+    fun of(rooms: List<Room>, i: Int): List<Door> = (0..1).mapNotNull { side ->
+        val j = neighbour(rooms, i, side) ?: return@mapNotNull null
+        // the stretches of the wall that furniture takes up: here near the wall, behind it near the open edge
+        val taken = spans(rooms[i], side) { from, _ -> from < -EDGE } + spans(rooms[j], side) { _, to -> to > EDGE }
+        // a rounded corner is at the negative end of both walls, and no door is cut in the curve
+        val bend = if (rooms[i].round > 0f) -2.2f else -3.2f
+        PLACES.firstOrNull { at -> at - HALF >= bend && taken.none { it.second > at - HALF + SLACK && it.first < at + HALF - SLACK } }?.let { Door(side, it) }
     }
+
+    /** Where along the wall the things of a room stand, for those whose depth (from, to) through the wall passes `near`. */
+    private fun spans(r: Room, side: Int, near: (Float, Float) -> Boolean): List<Pair<Float, Float>> = r.slots
+        .filter { it.type != "walls" && it.type != "floor" && it.type != "shape" }
+        .mapNotNull { s ->
+            val a = Math.toRadians(s.rot)
+            val c = cos(a).toFloat()
+            val n = sin(a).toFloat()
+            var x0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var z0 = Float.MAX_VALUE; var z1 = -Float.MAX_VALUE
+            for (q in (s.variants + listOfNotNull(s.base)).flatMap { it.parts }) {
+                val radius = if (q.sh == "cyl") q.r.max() else if (q.sh == "box") 0f else q.r[0]
+                val hx = if (q.sh == "box") q.s[0] / 2f else radius
+                val hz = if (q.sh == "box") q.s[2] / 2f else radius
+                val hy = if (q.sh == "box") q.s[1] / 2f else if (q.sh == "cyl") q.h / 2f else radius
+                val y = (s.y ?: 0.0).toFloat() + q.p[1]
+                if (y + hy < 0.15f || y - hy > HEIGHT) continue   // flat on the floor, or above the door
+                val x = s.x.toFloat() + q.p[0] * c + q.p[2] * n
+                val z = s.z.toFloat() - q.p[0] * n + q.p[2] * c
+                val ex = hx * abs(c) + hz * abs(n)
+                val ez = hx * abs(n) + hz * abs(c)
+                x0 = min(x0, x - ex); x1 = max(x1, x + ex); z0 = min(z0, z - ez); z1 = max(z1, z + ez)
+            }
+            val from = if (side == 0) x0 else z0
+            val to = if (side == 0) x1 else z1
+            if (x0 > x1 || !near(from, to)) null else if (side == 0) z0 to z1 else x0 to x1
+        }
 
     private fun box(sx: Float, sy: Float, sz: Float, x: Float, y: Float, z: Float, c: String, m: String, t: String?) =
         Part("box", floatArrayOf(sx, sy, sz), floatArrayOf(0f), 0f, 0, floatArrayOf(x, y, z), null, c, m, false, t)

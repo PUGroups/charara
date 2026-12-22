@@ -110,6 +110,7 @@ AL.Rooms = (function () {
     const R = th.rooms[kind], r = { id: kind, name: th.names[kind][0], sub: th.names[kind][1], origin: o.origin, wall: R.wall, band: R.band, trim: R.trim, sky: R.sky, floor: R.floor };
     if (o.outdoor) { r.outdoor = true; r.wallH = 1.25; }
     if (R.plinth) r.plinth = R.plinth;
+    if (th.curvy) r.round = 1.0;
     if (o.area) { r.area = true; r.price = o.price; } else r.unlock = o.unlock;
     return r;
   }
@@ -122,7 +123,7 @@ AL.Rooms = (function () {
       { id: P("m.table"), name: "الطاولة", type: "table", pos: [0.3, 0.3], rot: 0, cost: 2, variants: rot([
         V("a", "نحاسية مستديرة", { style: "round", top: "#b9732f", metal: "#d6a83c" }), V("b", "زجاج أزرق مربعة", { style: "square", top: "#2a6f9a", metal: "#c9a24a" }),
         V("c", "رخام سداسية", { style: "hex", top: "#ece8df", metal: "#9a7a2c" }), V("d", "منخفضة ثمانية", { style: "low", top: "#7b3a22", metal: "#d6a83c", tray: "#d6a83c" })], sh) },
-      { id: P("m.lamp"), name: "الفانوس", type: "fanous", pos: [2.35, -2.35], rot: 0, cost: 2, variants: rot([
+      { id: P("m.lamp"), name: "الفانوس", type: "fanous", pos: [-2.25, -2.25], rot: 0, cost: 2, variants: rot([
         V("a", "كهرماني", { glass: "#ffb347", metal: "#8a5a1f" }), V("b", "فيروزي", { glass: "#4fd1c5", metal: "#b8872a" }), V("c", "أحمر", { glass: "#ff6a5a", metal: "#6b4a1f" })], sh) },
       { id: P("m.curt"), name: "الستائر", type: "curtains", pos: [0, -2.9], y: 0.4, rot: 0, cost: 2, tall: true, variants: CURT(sh) },
       { id: P("m.win"), name: "النافذة", type: "window", pos: [0, -2.96], y: 1.2, rot: 0, cost: 2, tall: true, base: WIN_BASE(R.sky, 1.2, 0.9),
@@ -157,7 +158,7 @@ AL.Rooms = (function () {
   function court(th, P) {
     const sh = th.shift, R = th.rooms.court, r = room(th, "court", { origin: [4.3, -4.3], outdoor: true, unlock: 0.5 });
     r.slots = [
-      { id: P("c.pot"), name: "أصيص الزهور", type: "planter", pos: [2.35, -2.3], rot: 0, cost: 2, variants: rot([
+      { id: P("c.pot"), name: "أصيص الزهور", type: "planter", pos: [-2.45, 2.45], rot: 0, cost: 2, variants: rot([
         V("a", "فخار أزرق", { pot: "#2a6f9a", pot2: "#d6a83c", leaf: "#3c8a3c", blooms: ["#f08fa0", "#fff0f0", "#f6c64a"] }), V("b", "فخار أخضر", { pot: "#2f8a70", pot2: "#efe3c2", leaf: "#4a9a3c", blooms: ["#e0443a", "#f6c64a", "#fff0f0"] }),
         V("c", "فخار أحمر", { pot: "#b5452a", pot2: "#d6a83c", leaf: "#3c8a3c", blooms: ["#7a4bc8", "#fff0f0", "#f08fa0"] })], sh) },
       { id: P("c.bed"), name: "حوض الأزهار", type: "flowerbed", pos: [-2.6, 0.9], rot: 90, cost: 2, variants: rot([
