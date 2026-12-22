@@ -4,7 +4,7 @@ import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.audio.Sound
 import com.badlogic.gdx.utils.Disposable
 
-/** Sound effects: the web game's synthesised sounds, rendered to WAV files (tools/export-sfx.js). */
+/** Sound effects: the web game's synthesised sounds, rendered to WAV files. */
 class Sfx : Disposable {
     var muted = false
     private val sounds = HashMap<String, Sound?>()

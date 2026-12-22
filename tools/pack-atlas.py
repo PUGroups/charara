@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Packs the small sprites exported by tools/export-art.js into one texture atlas (atlas.png + atlas.json) and copies
+"""Packs the small sprites exported from the old web version into one texture atlas (atlas.png + atlas.json) and copies
 the big scene images next to it. Transparent pixels get the colour of their nearest opaque neighbour ("bleed") so that
 bilinear scaling in the game does not leave dark fringes.
 

@@ -24,6 +24,9 @@ open class Platform {
 
     /** Keeps the screen from going dark while a room is open or joined (a sleeping phone drops out of the game). */
     open fun keepAwake(on: Boolean) {}
+
+    /** Reminds the player after `delayMs` that a heart is back; 0 cancels the reminder. */
+    open fun heartReminder(delayMs: Long) {}
 }
 
 /**

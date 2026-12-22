@@ -614,8 +614,8 @@ AL.Palaces = (function () {
     shape: { c1: "#ecd9ae", c2: "#2f7a4a", c3: gold }
   });
 
-  // in the order of the journey; Saudi Arabia (the Kaaba) and Palestine (al-Aqsa) are always the last two
-  const ALL = [ANDALUS, ALGERIA, EGYPT, SHAM, GAZA, IRAQ, YEMEN, MOROCCO, TUNISIA, SAUDI, PALESTINE];
+  // in the order of the journey; Palestine (al-Aqsa) and Saudi Arabia (the Kaaba) are always the last two
+  const ALL = [ANDALUS, ALGERIA, EGYPT, SHAM, GAZA, IRAQ, YEMEN, MOROCCO, TUNISIA, PALESTINE, SAUDI];
 
   /** The world of a palace as the game wants it: lawn, terrace (a rectangle), sky and light. */
   function world(th) {

@@ -39,6 +39,12 @@ class Store {
     var wheelLeft = WheelRules.SPINS
     /** When the first spin of the current half hour was made (0 = never). */
     var wheelTs = 0L
+    /** The local day (days since 1970) of the last daily reward, -1 before the first. */
+    var dailyDay = -1
+    /** How many days in a row the reward was taken. */
+    var dailyStreak = 0
+    /** The local day whose daily puzzle was solved, -1 before the first. */
+    var puzzleDay = -1
     var skyTs = 0L
     var skyDay = -1
     var skyToday = 0
@@ -128,8 +134,8 @@ class Store {
         if (hearts >= HeartRules.MAX) heartTs = now
     }
 
-    // ---------- the heart challenge: two plays, each one back after twenty minutes ----------
-    private fun chalReady(i: Int, now: Long) = chalTs[i] <= now || chalTs[i] - now > HeartRules.CHALLENGE_REGEN_MS   // a clock that went back frees it
+    // ---------- the heart challenge: two plays, recharged one after the other, twenty minutes each ----------
+    private fun chalReady(i: Int, now: Long) = chalTs[i] <= now || chalTs[i] - now > HeartRules.CHALLENGE_REGEN_MS * HeartRules.CHALLENGES   // a clock that went back frees it
 
     fun challengesLeft(now: Long): Int = chalTs.indices.count { chalReady(it, now) }
 
@@ -140,7 +146,9 @@ class Store {
     /** Uses one play (a win or a loss both use it); false when none is ready. */
     fun useChallenge(now: Long): Boolean {
         val i = chalTs.indices.filter { chalReady(it, now) }.minByOrNull { chalTs[it] } ?: return false
-        chalTs[i] = now + HeartRules.CHALLENGE_REGEN_MS
+        // one timer at a time: this play starts its twenty minutes when the one already recharging is done
+        val start = chalTs.indices.filter { !chalReady(it, now) }.maxOfOrNull { chalTs[it] } ?: now
+        chalTs[i] = start + HeartRules.CHALLENGE_REGEN_MS
         return true
     }
 
@@ -177,6 +185,40 @@ class Store {
         return SpinResult(prize, WheelRules.sliceFor(prize, rng))
     }
 
+    // ---------- the daily reward ----------
+    fun dailyReady(day: Int): Boolean {
+        if (dailyDay > day + 1) dailyDay = day   // the phone's date was far ahead and was put right: wait for tomorrow
+        return day > dailyDay
+    }
+
+    /** The streak that taking the reward on `day` would make: one missed day starts again from 1. */
+    fun nextStreak(day: Int): Int = if (day == dailyDay + 1) dailyStreak + 1 else 1
+
+    /** Takes today's reward and returns the coins given; 0 when it was already taken. */
+    fun claimDaily(day: Int): Int {
+        if (!dailyReady(day)) return 0
+        dailyStreak = nextStreak(day)
+        dailyDay = day
+        val n = DailyRules.coins(dailyStreak)
+        gainCoins(n)
+        return n
+    }
+
+    // ---------- the daily puzzle and the heart-challenge timer ----------
+    fun puzzleSolved(day: Int): Boolean = puzzleDay >= day
+
+    /** Pays for today's puzzle once; 0 when it was already paid. */
+    fun solvePuzzle(day: Int): Int {
+        if (puzzleSolved(day)) return 0
+        puzzleDay = day
+        gainCoins(DailyRules.PUZZLE_COINS)
+        return DailyRules.PUZZLE_COINS
+    }
+
+    /** Milliseconds until the next recharging play is back (0 when none is recharging). */
+    fun nextChallengeMs(now: Long): Long =
+        chalTs.indices.filter { !chalReady(it, now) }.minOfOrNull { chalTs[it] - now } ?: 0L
+
     // ---------- the sky ----------
     /** A tap on a small cloud or a boat: true when it dropped a star (and the star is already in the balance). */
     fun skyTap(now: Long, rng: Rng): Boolean {
@@ -199,13 +241,20 @@ class Store {
                 "v" to VERSION, "lv" to lvm, "spent" to spent, "bonus" to bonus, "own" to own, "areas" to areas.toList(),
                 "pal" to palace, "room" to room, "mute" to mute,
                 "co" to coins, "hp" to hearts, "hts" to heartTs, "wl" to wheelLeft, "wts" to wheelTs,
-                "cts" to chalTs.toList(), "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll
+                "cts" to chalTs.toList(), "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll, "dd" to dailyDay, "ds" to dailyStreak, "pd" to puzzleDay
             )
         )
     }
 
     companion object {
         const val VERSION = 2
+
+        /** True when the text is a saved game (used before a backup replaces the progress). */
+        fun isSave(text: String): Boolean = try {
+            val o = J(Json.parse(text))
+            val v = o["v"].int(-1)
+            (v == 1 || v == VERSION) && o["lv"].raw is Map<*, *>
+        } catch (e: Exception) { false }
 
         /** Accepts anything read from storage; returns a clean state and never throws. Version 1 saves (before hearts) still load. */
         fun restore(text: String?): Store {
@@ -239,6 +288,9 @@ class Store {
             s.skyDay = o["sd"].int(-1)
             s.skyToday = maxOf(0, o["st"].int(0))
             s.openAll = o["oa"].truthy
+            s.dailyDay = o["dd"].int(-1)
+            s.dailyStreak = maxOf(0, o["ds"].int(0))
+            s.puzzleDay = o["pd"].int(-1)
             if (s.balance() < 0) s.spent = s.earned() + s.bonus   // a damaged save must not leave a negative balance
             return s
         }

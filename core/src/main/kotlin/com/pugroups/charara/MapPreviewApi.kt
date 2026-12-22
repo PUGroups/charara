@@ -14,9 +14,8 @@ object MapPreviewApi {
         val types = Array(n) { LevelType.values()[it % LevelType.values().size] }
         val st = MapState(types, IntArray(n) { if (it < done) 1 + it % 3 else 0 }, BooleanArray(n) { it < done }, if (done < n) done else -1)
         val sky = Sky(L)
-        sky.warm(0f, L.h)
         var t = 0f
-        while (t < time) { sky.update(0.05f, 0f, L.h); t += 0.05f }
+        while (t < time) { sky.update(0.05f); t += 0.05f }
         if (!staticOnly) { sky.drawBack(p); sky.drawClouds(p) }
         MapNodes.draw(p, L, st)
         if (!staticOnly) sky.drawFront(p)

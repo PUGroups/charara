@@ -4,7 +4,7 @@ import java.io.File
 import kotlin.math.abs
 
 /**
- * Differential tests: tools/export-fixtures.js runs the web game's rules on scripted playthroughs and writes what they did to
+ * Differential tests: the old web version ran its rules on scripted playthroughs and writes what they did to
  * the JSON files in src/test/resources/fixtures. Each function here replays the same inputs on the Kotlin rules and returns the differences
  * (an empty list means identical). The long results are compared as canonical text, so a failure prints both texts.
  */
@@ -49,7 +49,7 @@ object Cases {
         return Integer.toHexString(h).padStart(8, '0')
     }
 
-    /** A double as exact text (its IEEE bits), the same way tools/export-fixtures.js writes it. */
+    /** A double as exact text (its IEEE bits), the same way the saved fixtures write it. */
     fun bits(x: Double): String {
         val b = java.lang.Double.doubleToRawLongBits(x)
         return java.lang.Long.toHexString(b ushr 32) + "." + java.lang.Long.toHexString(b and 0xFFFFFFFFL)
@@ -450,12 +450,12 @@ object Cases {
         val g = data
         d.eq("levels count", g.levels.size, 352)
         d.eq("chapters", g.chapters, 11)
-        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "iraq", "yemen", "morocco", "tunisia", "saudi", "palestine"))
-        // the last summits of the game, whatever is added later: the Kaaba (Saudi Arabia), then al-Aqsa (Palestine)
+        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "iraq", "yemen", "morocco", "tunisia", "palestine", "saudi"))
+        // the last summits of the game, whatever is added later: al-Aqsa (Palestine), then the Kaaba (Saudi Arabia)
         run {
             val ids = g.countries.map { it.id }
-            d.eq("the last country", ids.last(), "palestine")
-            if ("saudi" in ids) d.eq("the one before the last", ids[ids.size - 2], "saudi")
+            d.eq("the last country", ids.last(), "saudi")
+            if ("palestine" in ids) d.eq("the one before the last", ids[ids.size - 2], "palestine")
         }
         for ((ci, c) in g.countries.withIndex()) {
             if (g.levelsOf(ci).isEmpty()) d.note("country ${c.id} has no levels")

@@ -1,8 +1,11 @@
 package com.pugroups.charara
 
+import com.badlogic.gdx.Gdx
+import com.pugroups.charara.logic.DailyRules
 import com.pugroups.charara.logic.HeartRules
 import com.pugroups.charara.logic.Rng
 import com.pugroups.charara.logic.SpinResult
+import com.pugroups.charara.logic.Store
 import com.pugroups.charara.logic.WheelRules
 import kotlin.math.PI
 import kotlin.math.pow
@@ -104,6 +107,8 @@ class HeartsModal(private val title: String, private val startLevel: Int = -1) :
         }
         card.para(ui, line, 28f, Pal.INK, Fonts.BOLD)
         card.para(ui, "تخسر قلبًا إذا فشلتَ في مرحلة، ويعود قلب كل " + (HeartRules.REGEN_MS / 60000L) + " دقيقة. يمكنك أيضًا كسبه الآن بتحدّي القلب: لغز صعب، ولك محاولتان فقط، وتعود كل محاولة بعد " + (HeartRules.CHALLENGE_REGEN_MS / 60000L) + " دقيقة.", 22f, Pal.MUTED)
+        val nextPlay = st.nextChallengeMs(now)
+        if (nextPlay > 0L) card.para(ui, "محاولة التحدي التالية بعد " + clock(nextPlay), 24f, Pal.INK, Fonts.BOLD)
         card.space(2f)
         if (startLevel >= 0 && n > 0) card.button("ابدأ المرحلة", true) { app.closeModal(); app.startLevel(startLevel) }
         val ch = st.challengesLeft(now)
@@ -238,5 +243,62 @@ class ChallengeModal(private val won: Boolean, private val note: String) : Modal
         val pop = Ease.outBack((t / 0.35f).coerceIn(0f, 1f))
         if (won) Ribbon.draw(ui, "أحسنت!", Ui.DW / 2f, card.top + 2f, 440f * (0.55f + 0.45f * pop), Pal.hex("#ff8aa0"), Pal.hex("#d93a5a"), Pal.hex("#8f2240"))
         else Ribbon.draw(ui, "لم تنجح هذه المرة", Ui.DW / 2f, card.top + 2f, 500f, Pal.hex("#ff8a75"), Pal.hex("#d94a3a"), Pal.hex("#8f2a22"))
+    }
+}
+
+/** Today's local day number: the reward changes at midnight on the phone. */
+internal fun localDay(now: Long = System.currentTimeMillis()): Int =
+    Math.floorDiv(now + java.util.TimeZone.getDefault().getOffset(now), 86_400_000L).toInt()
+
+/** The daily reward: coins that grow with the days played in a row. */
+class DailyModal : Modal() {
+    override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        val st = app.store
+        val day = localDay()
+        val ready = st.dailyReady(day)
+        val streak = if (ready) st.nextStreak(day) else st.dailyStreak
+        val card = CardLayout(600f)
+        card.title(ui, "المكافأة اليومية", 44f)
+        card.para(ui, "اليوم " + streak + " على التوالي", 28f, Pal.INK, Fonts.BOLD)
+        card.para(ui, if (ready) "مكافأتك: " + DailyRules.coins(streak) + " من العملات" else "أخذتَ مكافأة اليوم. عُد غدًا.", 26f, Pal.INK)
+        card.para(ui, "تزيد المكافأة كل يوم حتى اليوم السابع، وتبدأ من جديد إذا فاتك يوم.", 22f, Pal.MUTED)
+        card.button("خذ المكافأة", true, ready) {
+            if (st.claimDaily(day) > 0) { app.save(); app.sfx.wheelWin() }
+            app.closeModal()
+        }
+        val solved = st.puzzleSolved(day)
+        card.button(if (solved) "لغز اليوم: تم حله" else "لغز اليوم (" + DailyRules.PUZZLE_COINS + " عملة)", false, !solved) { app.closeModal(); app.startDailyPuzzle() }
+        card.button("إغلاق") { app.closeModal() }
+        card.draw(ui)
+    }
+}
+
+/** Moves the progress to another phone as text: copy it here, paste it there. */
+class BackupModal : Modal() {
+    private var sure = false
+    private var note = "انسخ تقدّمك واحفظه في مكان آمن. للاستعادة انسخ النص ثم اضغط «استعادة»."
+
+    override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        val card = CardLayout(600f)
+        card.title(ui, "النسخ الاحتياطي", 44f)
+        card.para(ui, note, 24f, Pal.MUTED)
+        card.button("نسخ التقدّم", true) {
+            app.save()
+            Gdx.app.clipboard.contents = app.store.toJson()
+            note = "نُسخ التقدّم. الصقه في ملاحظة أو رسالة لنفسك."
+        }
+        card.button(if (sure) "اضغط مرة أخرى للتأكيد" else "استعادة من النص المنسوخ") {
+            val text = Gdx.app.clipboard.contents?.trim() ?: ""
+            when {
+                !Store.isSave(text) -> { sure = false; note = "النص المنسوخ ليس نسخة صالحة." }
+                !sure -> { sure = true; note = "سيُستبدل تقدّمك الحالي بالنسخة." }
+                else -> {
+                    app.restoreBackup(text)
+                    app.toast("تمت استعادة التقدّم.")
+                }
+            }
+        }
+        card.button("إغلاق") { app.closeModal() }
+        card.draw(ui)
     }
 }

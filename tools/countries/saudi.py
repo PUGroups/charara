@@ -1,4 +1,4 @@
-"""السعودية: the second last summit of the journey (the Kaaba); فلسطين (al-Aqsa) always comes after it. 32 levels, see PATTERN in tools/make-countries.py."""
+"""السعودية: the last summit of the journey (the Kaaba); فلسطين (al-Aqsa) always comes before it. 32 levels, see PATTERN in tools/make-countries.py."""
 
 CROSS = ["##....##", "##....##", "........", "........", "........", "........", "##....##", "##....##"]
 OCT = ["##....##", "#......#", "........", "........", "........", "........", "#......#", "##....##"]

@@ -201,7 +201,7 @@ class RewardsTest {
         assertTrue(got > 0)
     }
 
-    @Test fun theHeartChallengeHasTwoPlaysEachBackAfterTwentyMinutes() {
+    @Test fun theHeartChallengeHasTwoPlaysRechargedOneAfterTheOther() {
         val s = Store()
         assertEquals(2, s.challengesLeft(t0))
         assertTrue(s.useChallenge(t0))
@@ -210,15 +210,37 @@ class RewardsTest {
         assertEquals(0, s.challengesLeft(t0 + min))
         assertFalse(s.useChallenge(t0 + 2 * min))
         assertEquals(18 * min, s.challengeWaitMs(t0 + 2 * min))
-        // the first play is back twenty minutes after it was used, the second a minute later
+        // the second play starts its twenty minutes only when the first one is back
         assertEquals(1, s.challengesLeft(t0 + 20 * min))
-        assertEquals(2, s.challengesLeft(t0 + 21 * min))
+        assertEquals(1, s.challengesLeft(t0 + 39 * min))
+        assertEquals(2, s.challengesLeft(t0 + 40 * min))
         // it survives a save
         val r = Store.restore(s.toJson())
         assertEquals(0, r.challengesLeft(t0 + 2 * min))
-        assertEquals(2, r.challengesLeft(t0 + 21 * min))
+        assertEquals(2, r.challengesLeft(t0 + 40 * min))
         // losing a challenge never takes a heart: nothing in the store does it
         assertEquals(HeartRules.MAX, s.heartCount(t0 + 2 * min))
+    }
+
+    // ---------- the daily reward ----------
+    @Test fun theDailyRewardGrowsAndStartsAgain() {
+        val s = Store()
+        val start = s.coins
+        assertEquals(5, s.claimDaily(100))
+        assertEquals(0, s.claimDaily(100))
+        assertEquals(8, s.claimDaily(101))
+        assertEquals(start + 13, s.coins)
+        assertEquals(5, s.claimDaily(103))   // a missed day starts again
+        assertEquals(0, Store.restore(s.toJson()).claimDaily(103))
+    }
+
+    @Test fun theDailyPuzzlePaysOnceAndSavesAreChecked() {
+        val s = Store()
+        assertEquals(DailyRules.PUZZLE_COINS, s.solvePuzzle(100))
+        assertEquals(0, s.solvePuzzle(100))
+        assertTrue(Store.isSave(s.toJson()))
+        assertFalse(Store.isSave("hello"))
+        assertTrue(Store.restore(s.toJson()).puzzleSolved(100))
     }
 
     // ---------- the sky ----------

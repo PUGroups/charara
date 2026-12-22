@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Synthesises the sound effects that were added after the first release (the sky, the hearts, the lucky wheel) as 22050 Hz
-mono 16-bit WAV files in assets/sfx. The older sounds come from tools/export-sfx.js.
+mono 16-bit WAV files in assets/sfx. The older sounds were rendered from the old web version.
 
     python3 tools/make-sfx.py [outdir]
 """

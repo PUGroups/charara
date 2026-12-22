@@ -86,6 +86,7 @@ class Palace3D : Disposable {
         var owned: Map<String, String> = emptyMap()
         var locked = false
         var shell: List<Mesh> = emptyList()
+        var doors: List<Doors.Door> = emptyList()
         var floor: List<Mesh> = emptyList()
         var floorTex: Texture? = null
         val walls = LinkedHashMap<String, Built>()
@@ -101,6 +102,9 @@ class Palace3D : Disposable {
     private class Spark(val pos: Vector3, val vx: Float, val vy: Float, val vz: Float, val t0: Float)
 
     private var world: World? = null
+    /** A passage between room `a` and the room `b` behind its wall; `tag` as for walls (null = always shown). */
+    private class Passage(val a: Int, val b: Int, val tag: String?, val mesh: List<Mesh>)
+    private val passages = ArrayList<Passage>()
     private val rooms = ArrayList<RV>()
     private var lawn: List<Mesh> = emptyList()
     private var lawnTex: Texture? = null
@@ -353,7 +357,7 @@ class Palace3D : Disposable {
         val s = rv.wallsSlot
         val look = lookOf(s, variantId) ?: return
         for (tag in arrayOf("fixed", "tall", "low")) {
-            val parts = look.parts.filter { (it.t ?: "fixed") == tag }
+            val parts = Doors.cut(look.parts.filter { (it.t ?: "fixed") == tag }, rv.doors)
             if (parts.isNotEmpty()) rv.walls[tag] = built(rv, s.id + "/" + look.id + "/" + tag, parts, false)
         }
     }
@@ -438,10 +442,27 @@ class Palace3D : Disposable {
         lights.sunDir.set(11f, 19f, 13f).nor()
         lights.sunCol[0] = srgbToLinear(sn.r); lights.sunCol[1] = srgbToLinear(sn.g); lights.sunCol[2] = srgbToLinear(sn.b)
         buildWorld(palace.garden)
-        for ((i, r) in palace.rooms.withIndex()) { val rv = RV(i, r); rooms.add(rv); buildRoom(rv) }
+        for ((i, r) in palace.rooms.withIndex()) {
+            val rv = RV(i, r)
+            rv.doors = Doors.of(palace.rooms, i)
+            rooms.add(rv)
+            buildRoom(rv)
+        }
+        buildPassages(palace)
         ready = true
         snapNext = true
         fitAspect = -1f
+    }
+
+    private fun buildPassages(palace: Palace) {
+        for (rv in rooms) for (d in rv.doors) {
+            val other = Doors.neighbour(palace.rooms, rv.i, d.side) ?: continue
+            for ((tag, parts) in Doors.passage(rv.data, d).groupBy { it.t }) {
+                val mb = MeshBuf()
+                for (p in parts) addPart(mb, p)
+                passages.add(Passage(rv.i, other, tag, mb.build()))
+            }
+        }
     }
 
     /** A room's state: `owned` = place id -> look id; `locked` = not reached yet (grey, no markers). */
@@ -753,6 +774,12 @@ class Palace3D : Disposable {
                 g.draw(m.gem, m5)
             }
         }
+        for (q in passages) {
+            val open = q.a == selected || q.b == selected
+            if (q.tag != null && (q.tag == "tall") != open) continue
+            val gray = if (rooms[q.a].locked || rooms[q.b].locked) 1f else 0f
+            g.draw(q.mesh, ident, gray)
+        }
         g.beginAlpha()
         g.draw(treeShadows, ident)
         garden?.let { g.draw(it.alpha, ident) }
@@ -767,6 +794,8 @@ class Palace3D : Disposable {
     override fun dispose() {
         for (rv in rooms) clearRoom(rv)
         rooms.clear()
+        for (q in passages) q.mesh.forEach { it.dispose() }
+        passages.clear()
         lawn.forEach { it.dispose() }
         terraceSlab.forEach { it.dispose() }
         terraceTop.forEach { it.dispose() }

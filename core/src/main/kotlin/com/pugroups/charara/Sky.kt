@@ -13,22 +13,18 @@ import kotlin.math.sin
 internal class SkyHit(val kind: Int, val index: Int, val x: Float, val y: Float)
 
 /**
- * The things that move over one country's map: small clouds and boats (they can be tapped), birds crossing from side to
- * side, and the little effects of a tap. Everything lives in map coordinates, so it scrolls with the map.
+ * The things that move over one country's map: small clouds and boats (they can be tapped) and the little effects of a tap. Everything lives in map coordinates, so it scrolls with the map.
  */
 internal class Sky(private val L: CountryLayout) {
-    private class Fly(val kind: Int, var x: Float, val y: Float, val dir: Float, val speed: Float, val s: Float, var phase: Float, val bob: Float)
     private class Fx(val kind: Int, val x: Float, val y: Float, var age: Float, val life: Float, val seed: Float)
 
     private val rng = Rng(L.th.seed + 77)
-    private val birds = ArrayList<Fly>()
     private val fx = ArrayList<Fx>()
     private val cloudPop = FloatArray(L.clouds.size)
     private val boats: List<BoatAt> = L.seaBoats + L.riverBoats
     private val boatPop = FloatArray(boats.size)
     var time = 0f
         private set
-    private var nextBird = 0.5f
 
     // ---------- where things are now ----------
     private fun cloudX(i: Int): Float {
@@ -90,47 +86,12 @@ internal class Sky(private val L: CountryLayout) {
     fun sparkle(x: Float, y: Float) { fx.add(Fx(2, x, y, 0f, 0.8f, rng.next().toFloat() * 6f)) }
 
     // ---------- time ----------
-    fun update(dt: Float, viewTop: Float, viewH: Float) {
+    fun update(dt: Float) {
         time += dt
         for (i in cloudPop.indices) if (cloudPop[i] > 0f) cloudPop[i] = max(0f, cloudPop[i] - dt)
         for (i in boatPop.indices) if (boatPop[i] > 0f) boatPop[i] = max(0f, boatPop[i] - dt)
         var i = fx.size - 1
         while (i >= 0) { fx[i].age += dt; if (fx[i].age >= fx[i].life) fx.removeAt(i); i-- }
-        i = birds.size - 1
-        while (i >= 0) {
-            val b = birds[i]
-            val k = Birds.kinds[b.kind]
-            b.x += b.dir * b.speed * dt
-            b.phase += k.flap * 2f * PI.toFloat() * dt
-            if ((b.dir > 0f && b.x > W + 160f) || (b.dir < 0f && b.x < -160f)) birds.removeAt(i)
-            i--
-        }
-        nextBird -= dt
-        if (nextBird <= 0f && birds.size < 8) { spawn(viewTop, viewH, -1f); nextBird = 4f + rng.next().toFloat() * 5f }
-    }
-
-    /** A couple of birds already on the way when the map opens. */
-    fun warm(viewTop: Float, viewH: Float) {
-        spawn(viewTop, viewH, 150f + rng.next().toFloat() * 120f)
-        spawn(viewTop, viewH, 430f + rng.next().toFloat() * 120f)
-        nextBird = 3f
-    }
-
-    private fun spawn(viewTop: Float, viewH: Float, atX: Float) {
-        val th = L.th
-        val kind = th.birds[rng.int(th.birds.size)]
-        val k = Birds.kinds[kind]
-        val dir = if (rng.next() < 0.5) 1f else -1f
-        val count = 1 + (if (k.flock > 1) rng.int(k.flock) else 0)
-        val y = viewTop + 120f + rng.next().toFloat() * max(60f, viewH - 380f)
-        val speed = k.speed * (0.85f + 0.3f * rng.next().toFloat())
-        val s = 0.9f + 0.3f * rng.next().toFloat()
-        for (q in 0 until count) {
-            val behind = q * 30f * s
-            val dy = (if (q % 2 == 0) -1f else 1f) * ((q + 1) / 2) * 15f * s
-            val x0 = if (atX >= 0f) atX - dir * behind else if (dir > 0f) -100f - behind else W + 100f + behind
-            birds.add(Fly(kind, x0, y + dy, dir, speed, s, rng.next().toFloat() * 6.28f, rng.next().toFloat() * 6.28f))
-        }
     }
 
     // ---------- drawing ----------
@@ -162,12 +123,8 @@ internal class Sky(private val L: CountryLayout) {
         }
     }
 
-    /** The birds and the effects: over everything on the map. */
+    /** The effects: over everything on the map. */
     fun drawFront(p: Painter) {
-        for (b in birds) {
-            if (!on(p, b.y - 90f, b.y + 90f)) continue
-            Birds.draw(p, Birds.kinds[b.kind], b.x, b.y + sin(time * 1.6f + b.bob) * 7f, b.dir, b.s, b.phase)
-        }
         for (f in fx) drawFx(p, f)
     }
 

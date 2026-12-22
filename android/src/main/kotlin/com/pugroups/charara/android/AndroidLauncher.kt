@@ -1,6 +1,8 @@
 package com.pugroups.charara.android
 
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.WindowManager
@@ -34,6 +36,14 @@ class AndroidLauncher : AndroidApplication() {
             }
         }
 
+        override fun heartReminder(delayMs: Long) {
+            try {
+                HeartReceiver.schedule(applicationContext, delayMs)
+            } catch (e: Exception) {
+                // no reminder then; the heart still comes back
+            }
+        }
+
         override fun keepAwake(on: Boolean) {
             runOnUiThread {
                 try {
@@ -48,6 +58,10 @@ class AndroidLauncher : AndroidApplication() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android 13 and newer shows notifications only after the player allows them
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+        }
         val config = AndroidApplicationConfiguration()
         config.useImmersiveMode = true
         config.depth = 24

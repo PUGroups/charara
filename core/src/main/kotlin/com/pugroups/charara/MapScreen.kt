@@ -12,7 +12,7 @@ import kotlin.math.sin
 
 /**
  * The map: one picture for each country (Andalusia, Algeria, Egypt, the Levant), each with its own road of levels, its famous
- * buildings, a river, boats, clouds and birds. Swipe sideways, or use the arrows at the bottom, to go from one country to the
+ * buildings, a river, boats and clouds. Swipe sideways, or use the arrows at the bottom, to go from one country to the
  * next; swipe up and down to walk along the road. What never changes in a picture is kept in textures (`MapCache`), so the
  * scrolling is smooth. Touching a small cloud or a boat makes a sound and, rarely, drops a star.
  */
@@ -69,6 +69,7 @@ class MapScreen(private val app: CharaApp) : Screen {
         val c = (if (app.mapCountry in 0 until nC) app.mapCountry else curCountry).coerceIn(0, nC - 1)
         app.mapCountry = c
         view = viewOf(c)
+        if (!app.scripted && app.modal == null && app.store.dailyReady(localDay())) app.openModal(DailyModal())
         if (app.mapNewCountry) {
             app.mapNewCountry = false
             app.toast("فُتحت دولة جديدة: «" + view.country.name + "»!", 3.2f)
@@ -94,7 +95,6 @@ class MapScreen(private val app: CharaApp) : Screen {
             cur < 0 || local >= v.n -> focusOn(v, v.n - 1, ui)   // all done here: the trophy and the great building
             else -> maxOffset(v, ui)                              // not reached yet: the start, by the sea
         }
-        v.sky.warm(v.sc.offset, ui.h)
     }
 
     private fun switchTo(idx: Int, instant: Boolean = false) {
@@ -265,7 +265,7 @@ class MapScreen(private val app: CharaApp) : Screen {
     private fun drawView(ui: Ui, dt: Float, v: CView, ox: Float) {
         val cache = app.mapCaches.cache(ui, v.L)
         val pp = painter ?: UiPainter(ui).also { painter = it }
-        v.sky.update(dt, v.sc.offset, ui.h)
+        v.sky.update(dt)
         cache.draw(ui, ox, v.sc.offset)
         pp.ox = ox
         pp.oy = -v.sc.offset

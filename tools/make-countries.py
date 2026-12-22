@@ -18,10 +18,10 @@ sys.path.insert(0, COUNTRIES)
 from proverbs import PROVERBS_DIN
 
 # The countries that are added after الأندلس والجزائر ومصر والشام, in the order of the journey; a module that does not exist yet is skipped.
-# The two last summits of the game are always السعودية (the Kaaba) and فلسطين (Jerusalem and al-Aqsa), in that order: a country that is added
+# The two last summits of the game are always فلسطين (Jerusalem and al-Aqsa) and السعودية (the Kaaba), in that order: a country that is added
 # later goes into MIDDLE, never after them.
 MIDDLE = ["gaza", "iraq", "yemen", "morocco", "tunisia"]
-FINALE = ["saudi", "palestine"]
+FINALE = ["palestine", "saudi"]
 CHAIN = MIDDLE + FINALE
 # level ids are made from the country, so that adding a country never changes the id of a level (the saved games keep their stars)
 PREFIX = {"gaza": "GZ", "iraq": "IQ", "yemen": "YE", "morocco": "MA", "tunisia": "TN", "saudi": "SA", "palestine": "PS"}

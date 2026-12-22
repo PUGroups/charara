@@ -30,6 +30,13 @@ object HeartRules {
     const val CHALLENGE_REGEN_MS = 20L * 60_000L
 }
 
+/** The daily reward: more coins for every day in a row, up to the seventh. */
+object DailyRules {
+    const val PUZZLE_COINS = 30
+    private val COINS = intArrayOf(5, 8, 10, 12, 15, 18, 25)
+    fun coins(streak: Int): Int = COINS[(streak - 1).coerceIn(0, COINS.size - 1)]
+}
+
 /**
  * One slice of the lucky wheel. `kind`: 'n' nothing, 's' stars, 'h' hearts, 'c' coins. `weight` is the chance in 1/1000;
  * the weights of all prizes add up to 1000.

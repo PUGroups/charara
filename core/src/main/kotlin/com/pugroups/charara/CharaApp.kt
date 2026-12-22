@@ -61,6 +61,8 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     private var toastText = ""
     private var toastLeft = 0f
     private var shotRunner: ShotRunner? = null
+    /** True in the screenshot runs, where nothing may pop up by itself. */
+    internal val scripted: Boolean get() = shots != null
 
     /** The pictures of the maps (kept in textures while they are in use). */
     internal val mapCaches = MapCaches()
@@ -122,6 +124,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         prefs = Gdx.app.getPreferences("qasr.v1")
         store = Store.restore(prefs.getString("store", null))
         sfx.muted = store.mute
+        platform.heartReminder(0L)
         goHub()
         if (shots != null) shotRunner = ShotRunner(this, shots)
     }
@@ -198,10 +201,22 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         prefs.flush()
     }
 
-    override fun pause() { if (::store.isInitialized) save() }
+    override fun pause() {
+        if (!::store.isInitialized) return
+        save()
+        if (!scripted) platform.heartReminder(store.nextHeartMs(System.currentTimeMillis()))
+    }
 
     /** The graphics may have been lost while the game was away: the map pictures are drawn again when they are next needed. */
-    override fun resume() { mapCaches.invalidate(); if (::sfx.isInitialized) sfx.reload() }
+    override fun resume() { platform.heartReminder(0L); mapCaches.invalidate(); if (::sfx.isInitialized) sfx.reload() }
+
+    /** Replaces the progress with a saved copy (checked by the caller). */
+    fun restoreBackup(text: String) {
+        store = Store.restore(text)
+        sfx.muted = store.mute
+        save()
+        goHub()
+    }
 
     fun setMuted(m: Boolean) { sfx.muted = m; save() }
 
@@ -232,11 +247,30 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     // ---------- the heart challenge ----------
     fun startChallenge(seed: Int = (System.currentTimeMillis() / 1000L).toInt()) {
         if (!store.useChallenge(System.currentTimeMillis())) return   // both plays are used: they come back one by one
+        dailyRun = false
         save()
         go(PlayScreen(this, -1, Challenges.make(this, seed)))
     }
 
+    /** True while the running challenge is the daily puzzle (coins, no hearts, as many tries as needed). */
+    private var dailyRun = false
+
+    fun startDailyPuzzle() {
+        val day = localDay()
+        if (store.puzzleSolved(day)) return
+        dailyRun = true
+        go(PlayScreen(this, -1, Challenges.make(this, day * 31 + 7)))
+    }
+
     fun challengeWon(note: String?) {
+        if (dailyRun) {
+            val n = store.solvePuzzle(localDay())
+            save()
+            sfx.win()
+            goMap()
+            toast("حللتَ لغز اليوم! ربحتَ " + n + " من العملات.", 4f)
+            return
+        }
         store.gainHearts(HeartRules.CHALLENGE_REWARD, System.currentTimeMillis())
         save()
         sfx.win()
@@ -246,11 +280,16 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
 
     fun challengeLost(note: String?) {
         sfx.lose()
+        if (dailyRun) {
+            goMap()
+            toast("لم تنجح هذه المرة، حاول مجددًا من المكافأة اليومية.", 4f)
+            return
+        }
         openModal(ChallengeModal(false, note ?: ""))
     }
 
     fun challengeMenu() {
-        openModal(MenuModal("العودة إلى الخريطة", { goMap() }, "تحدٍّ جديد", { startChallenge() }, false))
+        openModal(MenuModal("العودة إلى الخريطة", { goMap() }, if (dailyRun) "إعادة لغز اليوم" else "تحدٍّ جديد", { if (dailyRun) startDailyPuzzle() else startChallenge() }, false))
     }
 
     fun back() {
@@ -373,7 +412,9 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             goHub()
         }, true, listOf<Pair<String, () -> Unit>>(
             "تحدّي الأصدقاء" to { goParty() },
+            "المكافأة اليومية" to { openModal(DailyModal()) },
             "عجلة الحظ" to { openModal(WheelModal()) },
+            "النسخ الاحتياطي" to { openModal(BackupModal()) },
             "القلوب وتحدّي القلب" to { openModal(HeartsModal("قلوبك")) },
             (if (store.openAll) "إيقاف فتح كل المراحل" else "فتح كل المراحل للتجربة") to {
                 store.openAll = !store.openAll
