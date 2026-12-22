@@ -563,7 +563,7 @@ class Palace3D : Disposable {
         val hull = hullPoints(i, c)
         val tv = tan(16f * PI.toFloat() / 180f)
         val th = tv * aspect
-        val xb = 0.94f; val yt = if (i < 0) 0.6f else 0.74f;   // room for the sky and mountains above val yb = -0.93f
+        val xb = 0.94f; val yt = if (i < 0) 0.6f else 0.74f; val yb = -0.93f   // yt leaves room for the sky and mountains above
         val ca = cos(elv)
         val f = floatArrayOf(-(ca * sin(az)), -sin(elv), -(ca * cos(az)))
         var rx = -f[2]; var rz = f[0]
