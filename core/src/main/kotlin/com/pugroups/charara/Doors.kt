@@ -74,6 +74,39 @@ internal object Doors {
             if (x0 > x1 || !near(from, to)) null else if (side == 0) z0 to z1 else x0 to x1
         }
 
+    /** The gate of a rounded palace: round posts, a true half-round arch and rounded kerbs. Same place as the square one. */
+    private fun roundGate(out: MutableList<Part>, r: Room, d: Door, stone: String, gold: String) {
+        /** A point `u` through the wall and `v` along it, in palace coordinates. */
+        fun at(u: Float, y: Float, v: Float) =
+            if (d.side == 0) floatArrayOf(r.origin[0] + u, y, r.origin[1] + d.at + v) else floatArrayOf(r.origin[0] + d.at + v, y, r.origin[1] + u)
+        fun post(radius: Float, height: Float, u: Float, y: Float, v: Float, c: String, m: String, t: String?) =
+            out.add(Part("cyl", floatArrayOf(0f), floatArrayOf(radius, radius), height, 16, at(u, y, v), null, c, m, false, t))
+        fun ball(radius: Float, u: Float, y: Float, v: Float, c: String, m: String, t: String?) =
+            out.add(Part("sph", floatArrayOf(0f), floatArrayOf(radius), 0f, 0, at(u, y, v), null, c, m, false, t))
+        for (k in intArrayOf(-1, 1)) {
+            val v = k * (HALF + 0.08f)
+            // the kerb: a low round rail with a ball at each end
+            for (i in 0..10) ball(0.11f, -5.3f + i * 0.21f, 0.08f, v, stone, "matte", null)
+            post(0.13f, 0.9f, -3.15f, 0.45f, v, stone, "matte", "low")
+            ball(0.17f, -3.15f, 0.98f, v, gold, "metal", "low")
+            post(0.13f, HEIGHT - HALF, -3.15f, (HEIGHT - HALF) / 2f, v, stone, "matte", "tall")
+            ball(0.17f, -3.15f, HEIGHT - HALF, v, gold, "metal", "tall")
+        }
+        // the arch: short pieces round a half circle from one post to the other
+        val n = 14
+        val radius = HALF + 0.08f
+        for (i in 0 until n) {
+            val a = (i + 0.5f) * Math.PI.toFloat() / n
+            val turn = Math.toDegrees(a.toDouble()).toFloat() + 90f
+            val len = radius * Math.PI.toFloat() / n + 0.05f
+            val p = at(-3.15f, HEIGHT - HALF + radius * sin(a), radius * cos(a))
+            val size = if (d.side == 0) floatArrayOf(0.3f, 0.2f, len) else floatArrayOf(len, 0.2f, 0.3f)
+            val rot = if (d.side == 0) floatArrayOf(-turn, 0f, 0f) else floatArrayOf(0f, 0f, turn)
+            out.add(Part("box", size, floatArrayOf(0f), 0f, 0, p, rot, stone, "matte", false, "tall"))
+        }
+        ball(0.14f, -3.15f, HEIGHT - HALF + radius + 0.14f, 0f, gold, "metal", "tall")
+    }
+
     private fun box(sx: Float, sy: Float, sz: Float, x: Float, y: Float, z: Float, c: String, m: String, t: String?) =
         Part("box", floatArrayOf(sx, sy, sz), floatArrayOf(0f), 0f, 0, floatArrayOf(x, y, z), null, c, m, false, t)
 
@@ -133,6 +166,12 @@ internal object Doors {
         }
         val stone = r.band
         val gold = r.trim
+        if (r.round > 0f) {
+            // the deck reaches under both floors, so that it fills the notches that their rounded corners leave
+            add(4.4f, 0.5f, 2f * HALF, -4.3f, -0.262f, 0f, r.wall, "matte", null)
+            roundGate(out, r, d, stone, gold)
+            return out
+        }
         add(2.7f, 0.5f, 2f * HALF, -4.25f, -0.26f, 0f, r.wall, "matte", null)
         for (k in intArrayOf(-1, 1)) {
             val v = k * (HALF + 0.08f)

@@ -41,7 +41,7 @@ AL.Palaces.all.forEach(function (th) {
       check(Number.isInteger(slot.cost) && slot.cost > 0, slot.id + ": cost");
       const s = {};
       Object.keys(slot).forEach(function (k) { if (k !== "variants" && k !== "base") s[k] = slot[k]; });
-      if (slot.base) s.base = look(slot, slot.base, th.curvy && slot.type !== "walls");
+      if (slot.base) s.base = look(slot, slot.base, th.curvy);
       s.variants = slot.variants.map(function (v) { return look(slot, v, th.curvy); });
       check(new Set(s.variants.map(function (v) { return v.id; })).size === s.variants.length, slot.id + ": variant ids");
       return s;

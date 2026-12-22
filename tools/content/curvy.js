@@ -94,6 +94,15 @@ var AL = window.AL;
   C.walls = function (v) {
     const base = trimCorner(straight({ type: "walls" }, v).parts), out = !!v.outdoor, hi = [], lo = [];
     const H = out ? (v.H || 1.25) : (v.H || 3.2);
+    // the walls every room starts with: the same curve, with nothing on them yet
+    if (v.id === "base") {
+      bend(hi, v, H, 0.95);
+      if (out) return { parts: base.concat(hi) };
+      tag(hi, "tall");
+      bend(lo, v, 0.55, 0.3);
+      tag(lo, "low");
+      return { parts: base.concat(hi, lo) };
+    }
     if (out) {
       bend(hi, v, H, 0.95);
       if (v.pat !== "hedge") crest(hi, H, 0.4, 6, v.wall, v.trim);
