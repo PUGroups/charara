@@ -558,7 +558,7 @@ class Palace3D : Disposable {
         val hull = hullPoints(i, c)
         val tv = tan(16f * PI.toFloat() / 180f)
         val th = tv * aspect
-        val xb = 0.94f; val yt = if (i < 0) 0.6f else 0.74f; val yb = -0.93f   // yt leaves room for the sky and mountains above
+        val xb = 0.94f; val yt = if (i < 0) 0.3f else 0.74f; val yb = -0.93f   // yt leaves room for the sky and mountains above
         val ca = cos(elv)
         val f = floatArrayOf(-(ca * sin(az)), -sin(elv), -(ca * cos(az)))
         var rx = -f[2]; var rz = f[0]
@@ -782,12 +782,16 @@ class Palace3D : Disposable {
         world?.let { light(it) }
         g.begin(cam, lights, dist + 10f, dist + 62f, haze)
         g.draw(lawn, ident, 0f, lawnTex)
-        // the mountains stand behind everything: painted over the far grass, then the palace is drawn in front of them
+        garden?.let { g.draw(it.opaque, ident) }
+        g.beginAlpha()
+        g.draw(treeShadows, ident)
+        garden?.let { g.draw(it.alpha, ident) }
+        g.endAlpha()
+        // sky and mountains are painted over the far end of the garden, then the palace is drawn in front of them
         backdrop.draw(g, az, el, cam.viewportWidth, cam.viewportHeight, lights)
         g.begin(cam, lights, dist + 10f, dist + 62f, haze)
         g.draw(terraceSlab, ident)
         g.draw(terraceTop, terraceModel, 0f, terraceTex)
-        garden?.let { g.draw(it.opaque, ident) }
         for (rv in rooms) {
             val open = rv.i == selected
             val gray = if (rv.locked) 1f else 0f
@@ -810,8 +814,6 @@ class Palace3D : Disposable {
             g.draw(q.mesh, ident, gray)
         }
         g.beginAlpha()
-        g.draw(treeShadows, ident)
-        garden?.let { g.draw(it.alpha, ident) }
         for (rv in rooms) {
             val open = rv.i == selected
             val gray = if (rv.locked) 1f else 0f
