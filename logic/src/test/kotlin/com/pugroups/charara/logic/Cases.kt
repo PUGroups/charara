@@ -161,10 +161,12 @@ object Cases {
     fun match(): List<String> {
         val d = Diffs()
         val fx = fixture("match")
-        fx["validate"].list.forEachIndexed { i, v -> d.eq("validate match level $i", Match.validate(data.match[i]), v.strings()) }
+        // the recorded games were played on the boards of the web game; the shipped boards may be tuned without breaking this
+        val boards = fixture("match-boards").list.map { GameData.parseMatchCfg(it) }
+        fx["validate"].list.forEachIndexed { i, v -> d.eq("validate match level $i", Match.validate(boards[i]), v.strings()) }
         for (rec in fx["levels"].list) {
             val li = rec["level"].int
-            val cfg = if (rec.has("cfg")) GameData.parseMatchCfg(rec["cfg"]) else data.match[li].withSeed(rec["seed"].int)
+            val cfg = if (rec.has("cfg")) GameData.parseMatchCfg(rec["cfg"]) else boards[li].withSeed(rec["seed"].int)
             val tag = "match level $li seed ${cfg.seed} ${rec["policy"].str}"
             val s = Match.create(cfg)
             val before = d.list.size
