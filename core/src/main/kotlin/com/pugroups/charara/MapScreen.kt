@@ -1,5 +1,7 @@
 package com.pugroups.charara
 
+import java.util.Calendar
+import com.pugroups.charara.logic.DaySky
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.Rng
@@ -266,15 +268,56 @@ class MapScreen(private val app: CharaApp) : Screen {
         val cache = app.mapCaches.cache(ui, v.L)
         val pp = painter ?: UiPainter(ui).also { painter = it }
         v.sky.update(dt)
+        nightTime += dt
         cache.draw(ui, ox, v.sc.offset)
         pp.ox = ox
         pp.oy = -v.sc.offset
         v.sky.drawBack(pp)
         v.sky.drawClouds(pp)
+        hourOfDay(ui, ox)
         MapNodes.draw(pp, v.L, v.st)
         v.sky.drawFront(pp)
         pp.ox = 0f
         pp.oy = 0f
+    }
+
+    // ---------- day and night, by the phone's clock ----------
+    private var clockAt = 0L
+    private var hour: DaySky = DaySky.at(12 * 60)
+    private val duskTint = Pal.hex("#f08a4b")
+    private val nightTint = Pal.hex("#0a1440")
+    private val moonHalo = Pal.hex("#a9bbf0")
+    private val moonDisc = Pal.hex("#f3f6ff")
+    private val moonDent = Pal.hex("#cfd8ee")
+    private val starColor = Pal.hex("#eef3ff")
+    private var nightTime = 0f
+
+    /** Tints the map (not the level discs, which are drawn after) and hangs the moon and the stars at night. */
+    private fun hourOfDay(ui: Ui, ox: Float) {
+        val now = System.currentTimeMillis()
+        if (now - clockAt > 20_000L) {
+            clockAt = now
+            val c = Calendar.getInstance()
+            hour = DaySky.at(c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE))
+        }
+        if (hour.glow > 0f) ui.rect(ox, 0f, ui.w, ui.h, duskTint, 0.18f * hour.glow)
+        val night = 1f - hour.day
+        if (night <= 0f) return
+        ui.rect(ox, 0f, ui.w, ui.h, nightTint, 0.55f * night)
+        val r = Rng(19)
+        for (i in 0 until 46) {
+            val x = r.next().toFloat() * ui.w
+            val y = r.next().toFloat() * ui.h
+            val tw = 0.55f + 0.45f * sin(nightTime * 1.7f + i * 2.1f)
+            ui.circle(ox + x, y, 1.6f + r.next().toFloat() * 1.8f, starColor, 0.8f * night * tw)
+        }
+        val mx = ox + 92f
+        val my = 176f
+        ui.glow(mx, my, 110f, moonHalo, 0.5f * night)
+        ui.circle(mx, my, 36f, moonDisc, night)
+        ui.circle(mx - 12f, my + 6f, 7f, moonDent, night)
+        ui.circle(mx + 10f, my - 9f, 9f, moonDent, night)
+        ui.circle(mx + 13f, my + 13f, 4.5f, moonDent, night)
     }
 
     // ---------- the buttons over the map ----------
