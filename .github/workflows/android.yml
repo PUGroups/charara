@@ -47,7 +47,7 @@ jobs:
               grep -q "lib/$abi/$lib" apk-contents.txt || { echo "missing lib/$abi/$lib"; missing=1; }
             done
           done
-          for f in assets/data/palaces/index.json assets/data/levels.json assets/art/atlas.png assets/fonts/Tajawal-Bold.ttf; do
+          for f in assets/data/levels.json assets/art/atlas.png assets/fonts/Tajawal-Bold.ttf; do
             grep -q "$f" apk-contents.txt || { echo "missing $f"; missing=1; }
           done
           exit $missing
@@ -101,7 +101,7 @@ jobs:
               grep -q "lib/$abi/$lib" apk-contents.txt || { echo "missing lib/$abi/$lib"; missing=1; }
             done
           done
-          for f in assets/data/palaces/index.json assets/data/levels.json assets/art/atlas.png assets/fonts/Tajawal-Bold.ttf; do
+          for f in assets/data/levels.json assets/art/atlas.png assets/fonts/Tajawal-Bold.ttf; do
             grep -q "$f" apk-contents.txt || { echo "missing $f"; missing=1; }
           done
           exit $missing

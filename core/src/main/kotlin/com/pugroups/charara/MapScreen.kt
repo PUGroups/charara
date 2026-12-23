@@ -71,14 +71,15 @@ class MapScreen(private val app: CharaApp) : Screen {
         val c = (if (app.mapCountry in 0 until nC) app.mapCountry else curCountry).coerceIn(0, nC - 1)
         app.mapCountry = c
         view = viewOf(c)
-        if (!app.scripted && app.modal == null && app.store.dailyReady(localDay())) app.openModal(DailyModal())
+        if (!app.welcomed && app.store.lv.isEmpty()) { app.welcomed = true; app.openModal(WelcomeModal()) }
+        else if (!app.scripted && app.modal == null && app.store.dailyReady(localDay())) app.openModal(DailyModal())
         if (app.mapNewCountry) {
             app.mapNewCountry = false
             app.toast("فُتحت دولة جديدة: «" + view.country.name + "»!", 3.2f)
         }
     }
 
-    override fun back(): Boolean { app.goHub(); return true }
+    override fun back(): Boolean = false
 
     private fun viewOf(c: Int): CView = views.getOrPut(c) { CView(c) }
 
@@ -160,7 +161,6 @@ class MapScreen(private val app: CharaApp) : Screen {
 
         // where the buttons are; a tap on one is looked at first, so that a button over the map does not also touch a level under it
         val gearBox = floatArrayOf(14f, 14f, 78f, 78f)
-        val palBox = floatArrayOf(14f, ui.h - 98f, 200f, 84f)
         val locBox = floatArrayOf(Ui.DW - 14f - 82f, ui.h - 98f, 82f, 82f)
         val pill = floatArrayOf(226f, ui.h - 92f, 394f, 64f)
         val prevBox = floatArrayOf(pill[0], pill[1] - 6f, 78f, 76f)
@@ -172,7 +172,6 @@ class MapScreen(private val app: CharaApp) : Screen {
         val curOff = curLocal >= 0 && (curY < 120f || curY > ui.h - 120f)
         val showLoc = steady && curG >= 0 && (curC != v.idx || curOff)
         val tapGear = steady && ui.tapped(gearBox[0], gearBox[1], gearBox[2], gearBox[3])
-        val tapPal = steady && ui.tapped(palBox[0], palBox[1], palBox[2], palBox[3])
         val tapLoc = showLoc && ui.tapped(locBox[0], locBox[1], locBox[2], locBox[3])
         val tapPrev = steady && v.idx > 0 && ui.tapped(prevBox[0], prevBox[1], prevBox[2], prevBox[3])
         val tapNext = steady && v.idx < nC - 1 && ui.tapped(nextBox[0], nextBox[1], nextBox[2], nextBox[3])
@@ -184,7 +183,7 @@ class MapScreen(private val app: CharaApp) : Screen {
         val tapCoins = steady && ui.tapped(coinBox[0], coinBox[1], coinBox[2], coinBox[3])
         val tapWheel = steady && ui.tapped(wheelBox[0], wheelBox[1], wheelBox[2], wheelBox[3])
         val tapFriends = steady && ui.tapped(FRIEND_CX - 46f, FRIEND_CY - 46f, 92f, 130f)
-        val hudTap = tapGear || tapPal || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapCoins || tapWheel || tapFriends
+        val hudTap = tapGear || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapCoins || tapWheel || tapFriends
 
         // the levels first, then the sky
         if (steady && !hudTap && ui.enabled && p.tap) {
@@ -221,7 +220,7 @@ class MapScreen(private val app: CharaApp) : Screen {
             drawView(ui, dt, v, slideDir * (1f - e) * CountryLayout.W)
         } else drawView(ui, dt, v, 0f)
 
-        hud(ui, dt, v, gearBox, palBox, locBox, pill, prevBox, nextBox, showLoc, curOff, curY, curC, curG, store.balance())
+        hud(ui, dt, v, gearBox, locBox, pill, prevBox, nextBox, showLoc, curOff, curY, curC, curG, store.balance())
         if (tapGear) { app.sfx.tick(); app.homeMenu() }
         if (tapHeart) { app.sfx.tick(); app.openModal(HeartsModal("قلوبك")) }
         if (tapCoins) {
@@ -230,7 +229,6 @@ class MapScreen(private val app: CharaApp) : Screen {
         }
         if (tapWheel) { app.sfx.tick(); app.openModal(WheelModal()) }
         if (tapFriends) { app.sfx.tick(); app.goParty() }
-        if (tapPal) { app.sfx.tick(); app.data.palaceOf(v.country.id)?.let { store.palace = it.id; store.room = 0 }; app.goHub() }
         if (tapLoc) {
             app.sfx.tick()
             if (curC != v.idx) {
@@ -322,7 +320,7 @@ class MapScreen(private val app: CharaApp) : Screen {
 
     // ---------- the buttons over the map ----------
     private fun hud(
-        ui: Ui, dt: Float, v: CView, gear: FloatArray, pal: FloatArray, loc: FloatArray, pill: FloatArray,
+        ui: Ui, dt: Float, v: CView, gear: FloatArray, loc: FloatArray, pill: FloatArray,
         prev: FloatArray, next: FloatArray, showLoc: Boolean, curOff: Boolean, curY: Float, curC: Int, curG: Int, balance: Int
     ) {
         val nC = app.data.countries.size
@@ -350,7 +348,6 @@ class MapScreen(private val app: CharaApp) : Screen {
         RewardsHud.drawWheel(app, ui, WHEEL_CX, WHEEL_CY)
         PartyArt.button(ui, FRIEND_CX, FRIEND_CY, ui.held(FRIEND_CX - 46f, FRIEND_CY - 46f, 92f, 130f))
 
-        palaceRibbon(ui, pal, ui.held(pal[0], pal[1], pal[2], pal[3]))
         pager(ui, v, pill, prev, next, nC)
 
         if (showLoc) {
@@ -471,25 +468,5 @@ class MapScreen(private val app: CharaApp) : Screen {
         ui.ellipse(cx - 2f, y - r * 0.32f, r * 0.55f, r * 0.26f, light, 0.55f)
         ui.circle(cx, y, r * 0.40f, dark)
         ui.circle(cx, y, r * 0.32f, Pal.hex("#0d6b8c"))
-    }
-
-    private fun palaceRibbon(ui: Ui, b: FloatArray, down: Boolean) {
-        val x = b[0]; val y = b[1] + (if (down) 3f else 0f); val w = b[2]; val h = 64f
-        val red = Pal.hex("#e0453a"); val redD = Pal.hex("#a82a26"); val redL = Pal.hex("#ff7a63")
-        // the folded tails of the ribbon
-        ui.quad(x + 6f, y + 18f, x + 36f, y + 18f, x + 36f, y + h + 8f, x + 6f, y + h + 8f, redD, redD, redD, redD)
-        ui.quad(x + w - 36f, y + 18f, x + w - 6f, y + 18f, x + w - 6f, y + h + 8f, x + w - 36f, y + h + 8f, redD, redD, redD, redD)
-        ui.rrect(x, y + 4f, w, h, 14f, Pal.BLACK, 0.25f)
-        ui.rrect(x, y, w, h, 14f, redD)
-        ui.rrectV(x + 2f, y + 2f, w - 4f, h - 6f, 12f, redL, red)
-        // a little house and the word
-        ui.icon("house", x + 44f, y + h / 2f - 3f, 40f, Pal.WHITE)
-        ui.text("القصر", x + w - 28f, y + h / 2f - 3f, 32f, Pal.WHITE, Al.R)
-        if (app.affordable()) {
-            val pulse = 0.5f + 0.5f * sin(ui.time * 4f)
-            ui.circle(x + w - 8f, y + 4f, 16f + 2f * pulse, Pal.hex("#ffd34e"))
-            ui.circle(x + w - 8f, y + 4f, 13f, Pal.hex("#e8a010"))
-            ui.text("!", x + w - 8f, y + 4f, 20f, Pal.WHITE, Al.C)
-        }
     }
 }

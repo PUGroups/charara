@@ -18,7 +18,7 @@ internal fun clock(ms: Long): String {
     return "" + (s / 60) + ":" + (if (r < 10) "0" else "") + r
 }
 
-/** The hearts chip and the lucky-wheel button that sit on the map and the palace. */
+/** The hearts chip and the lucky-wheel button that sit on the map. */
 internal object RewardsHud {
     fun now(): Long = System.currentTimeMillis()
 
@@ -234,10 +234,9 @@ class ChallengeModal(private val won: Boolean, private val note: String) : Modal
         val left = app.store.challengesLeft(RewardsHud.now())
         if (!won || n < HeartRules.MAX) {
             card.button(if (left > 0) "تحدٍّ آخر" else "التحدي بعد " + clock(app.store.challengeWaitMs(RewardsHud.now())), !won, left > 0) { app.startChallenge() }
-            card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
+            card.button("الخارطة") { app.goMap() }
         } else {
-            card.button("المراحل", true) { app.goMap() }
-            card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
+            card.button("الخارطة", true) { app.goMap() }
         }
         card.draw(ui)
         val pop = Ease.outBack((t / 0.35f).coerceIn(0f, 1f))

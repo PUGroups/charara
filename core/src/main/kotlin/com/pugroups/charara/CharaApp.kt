@@ -125,7 +125,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         store = Store.restore(prefs.getString("store", null))
         sfx.muted = store.mute
         platform.heartReminder(0L)
-        goHub()
+        goMap()
         if (shots != null) shotRunner = ShotRunner(this, shots)
     }
 
@@ -177,8 +177,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         if (failRun >= 3) throw e
         val note = e.javaClass.simpleName + (e.message?.let { ": " + it.take(70) } ?: "")
         if (modal != null) closeModal()
-        else if (screen is MapScreen) goHub()
-        else if (screen !is HubScreen) goMap()
+        else if (screen !is MapScreen) goMap()
         toast("حدث عطل: $note", 6f)
     }
 
@@ -215,7 +214,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         store = Store.restore(text)
         sfx.muted = store.mute
         save()
-        goHub()
+        goMap()
     }
 
     fun setMuted(m: Boolean) { sfx.muted = m; save() }
@@ -229,7 +228,8 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         s.show()
     }
 
-    fun goHub(bump: Boolean = false) = go(HubScreen(this, bump))
+    /** The welcome card is shown once per run, to a player who has not played yet. */
+    var welcomed = false
     fun goMap() = go(MapScreen(this))
 
     fun playCurrent() {
@@ -297,7 +297,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         if (m != null) { m.back(this); return }
         val s = screen
         if (s != null && s.back()) return
-        if (s !is HubScreen) goHub()
+        if (s !is MapScreen) goMap()
     }
 
     // ---------- modal and toast ----------
@@ -325,41 +325,9 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     }
 
     // ---------- finishing a level ----------
-    /** Is there something in a palace the player can buy now: a piece for an open room, or an area for sale? */
-    fun affordable(): Boolean {
-        val bal = store.balance()
-        for (p in data.palaces) {
-            val ch = data.chapterOf(p)
-            if (!campaign.roomOpen(store, ch)) continue
-            for (r in p.rooms) {
-                val bought = store.ownsArea(p.areaKey(r))
-                if (r.area && !bought) { if (r.price <= bal) return true; continue }
-                if (campaign.roomOpen(store, ch, r, bought) && r.slots.any { !store.owns(it.id) && it.cost <= bal }) return true
-            }
-        }
-        return false
-    }
-
-    /** The story rooms that are open now, as keys ("palace.room"): the difference between two calls says what a level opened. */
-    fun openStoryRooms(): Set<String> {
-        val out = LinkedHashSet<String>()
-        for (p in data.palaces) {
-            val ch = data.chapterOf(p)
-            for (r in p.rooms) if (!r.area && campaign.roomOpen(store, ch, r, false)) out.add(p.areaKey(r))
-        }
-        return out
-    }
-
-    /** «المكتبة» في قصر الأندلس: a room named by its key. */
-    fun describeRoom(key: String): String {
-        for (p in data.palaces) for (r in p.rooms) if (p.areaKey(r) == key) return "«" + r.name + "» في " + p.name
-        return "غرفة جديدة"
-    }
-
     fun finish(i: Int, stars: Int, note: String?) {
         val lv = data.levels[i]
         val best0 = store.stars(lv.id)
-        val before = openStoryRooms()
         val r = store.record(lv.id, stars)
         val coinGain = CoinRules.reward(stars)
         store.gainCoins(coinGain)
@@ -368,14 +336,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         val last = next < 0
         val newRoom = !last && data.levels[next].ch != lv.ch
         if (newRoom) { mapCountry = data.levels[next].ch; mapNewCountry = true }
-        val fresh = openStoryRooms().firstOrNull { it !in before }
-        val extra = when {
-            newRoom && fresh != null -> "فُتح قصر جديد! وفيه " + describeRoom(fresh) + "."
-            fresh != null -> "فُتحت " + describeRoom(fresh) + "."
-            r.gain > 0 && affordable() -> "رصيدك " + store.balance() + " ★ يكفي لتجهيز شيء جديد في القصر."
-            last -> "أنهيتَ كل المراحل. يمكنك إعادة أي مرحلة لتكسب نجومًا أكثر."
-            else -> ""
-        }
+        val extra = if (last) "أنهيتَ كل المراحل. يمكنك إعادة أي مرحلة لتكسب نجومًا أكثر." else ""
         sfx.win()
         openModal(ResultModal(i, next, stars, r.gain, maxOf(best0, stars), note ?: "", extra, coinGain))
     }
@@ -409,7 +370,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             store = Store()
             sfx.muted = false
             save()
-            goHub()
+            goMap()
         }, true, listOf<Pair<String, () -> Unit>>(
             "تحدّي الأصدقاء" to { goParty() },
             "المكافأة اليومية" to { openModal(DailyModal()) },
@@ -419,7 +380,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             (if (store.openAll) "إيقاف فتح كل المراحل" else "فتح كل المراحل للتجربة") to {
                 store.openAll = !store.openAll
                 save()
-                goHub()
+                goMap()
             }
         )))
     }

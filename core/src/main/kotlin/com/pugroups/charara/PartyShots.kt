@@ -157,6 +157,6 @@ internal class PartyShots(private val app: CharaApp) {
         step("party_end_bottom", 10) { hostScreen!!.scroll.offset = 5000f }
         step("party_guest_end", 8) { showGuest() }
         until("party_guest_closed", 80, 6, { guest?.client?.phase == CPhase.CLOSED }) { host!!.close() }
-        step("party_done", 4) { guest?.close(); host?.close(); app.goHub() }
+        step("party_done", 4) { guest?.close(); host?.close(); app.goMap() }
     }
 }
