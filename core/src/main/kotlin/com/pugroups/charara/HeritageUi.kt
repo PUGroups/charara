@@ -66,13 +66,13 @@ class HeritageModal(private val id: String) : Modal() {
             card.para(ui, c.body, 27f, Pal.INK)
             card.button("حسنًا", true) { if (site.mosque) reading = -1 else app.closeModal() }
         } else {
-            card.para(ui, "رصيدك " + store.balance() + " ★", 24f, Pal.MUTED)
+            card.para(ui, "رصيدك من النجوم: " + store.balance(), 24f, Pal.MUTED)
             if (site.mosque) {
                 for ((i, c) in site.cards.withIndex()) {
                     if (i < level) card.button("اقرأ: " + c.title) { reading = i }
                     else {
                         card.para(ui, c.teaser, 24f, if (i == level) Pal.INK else Pal.MUTED)
-                        if (i == level) card.button("اكشف القصة  " + site.price + " ★" + price(), true, Heritage.canBuy(store, site)) { buy { reading = i } }
+                        if (i == level) card.button("اكشف القصة: " + site.price + " نجوم" + price(), true, Heritage.canBuy(store, site)) { buy { reading = i } }
                     }
                 }
             } else {
@@ -80,7 +80,7 @@ class HeritageModal(private val id: String) : Modal() {
                 if (level < site.steps) {
                     card.para(ui, c.teaser, 26f)
                     card.para(ui, "رمّمه لتعرف الجواب. المرحلة " + level + " من " + site.steps, 24f, Pal.MUTED)
-                    card.button("رمّم  " + site.price + " ★" + price(), true, Heritage.canBuy(store, site)) {
+                    card.button("رمّم: " + site.price + " نجوم" + price(), true, Heritage.canBuy(store, site)) {
                         buy { if (Heritage.level(store, site) == site.steps) reading = 0 }
                     }
                 } else {
