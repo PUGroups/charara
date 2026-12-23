@@ -99,11 +99,11 @@ class PartyHowModal : Modal() {
 
 /** The page where a friendly game starts: the player's name and the three ways in. */
 class PartyMenuScreen(private val app: CharaApp) : Screen {
-    override fun back(): Boolean { app.goHub(); return true }
+    override fun back(): Boolean { app.goMap(); return true }
 
     override fun draw(ui: Ui, dt: Float) {
         PK.backdrop(ui)
-        if (PK.header(ui, "تحدّي الأصدقاء")) { app.sfx.tick(); app.goHub() }
+        if (PK.header(ui, "تحدّي الأصدقاء")) { app.sfx.tick(); app.goMap() }
         // the picture
         PartyArt.podium(ui, Ui.DW / 2f, 270f, 150f)
         val intro = "العب مع أصدقائك على شبكة الواي‑فاي نفسها: أسئلة دينية وثقافية، ألغاز، سباق مراحل، وبطاقات قوّة."

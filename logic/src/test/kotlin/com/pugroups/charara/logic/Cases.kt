@@ -384,6 +384,8 @@ object Cases {
             val text = if (c["in"].isNull) null else Json.write(c["in"].raw)
             d.eq("store restore $i", sorted(legacy(Json.parse(Store.restore(text).toJson()))), sorted(c["out"].raw))
         }
+        // the places the recorded purchases were made from: a frozen copy, the game no longer ships them
+        val shop = GameData.parsePalace(data.palaceInfo("andalus")!!, up("logic/src/test/resources/fixtures/store-shop.json").readText())
         val st = Store()
         for ((n, step) in fx["steps"].list.withIndex()) {
             val out: String
@@ -391,7 +393,7 @@ object Cases {
                 val r = st.record(step["id"].str, step["stars"].int)
                 out = "${r.gain}:${r.first}"
             } else {
-                val slot = data.palace("andalus").rooms.flatMap { it.slots }.first { it.id == step["slot"].str }
+                val slot = shop.rooms.flatMap { it.slots }.first { it.id == step["slot"].str }
                 val r = st.buy(slot, step["variant"].str)
                 out = "${r.ok}:${if (r.free) 1 else 0}:${r.reason ?: ""}:${r.need}"
             }
@@ -491,51 +493,6 @@ object Cases {
         d.eq("hidden scenes", g.hidden.size, 22)
         d.eq("contest levels", g.trivia.size, 56)
         d.eq("palaces", g.palaces.map { it.country }, g.countries.map { it.id })
-        val patterns = setOf("star", "diamond", "check", "planks", "marble", "mosaic", "zellige", "herring")
-        val ids = HashSet<String>()
-        for (info in g.palaces) {
-            val pal = g.palace(info.id)
-            d.eq("${info.id} rooms", pal.rooms.map { it.id }, info.rooms.map { it.id })
-            d.eq("${info.id} garden parts", pal.garden.size > 1000, true)
-            d.eq("${info.id} lawn below terrace", pal.world.lawnY < pal.world.terraceY, true)
-            for ((ri, r) in pal.rooms.withIndex()) {
-                val ri2 = info.rooms[ri]
-                val tag = "${info.id}/${r.id}"
-                d.eq("$tag slots", r.slots.size, 10)
-                d.eq("$tag index slots", r.slots.map { it.id to it.cost }, ri2.slots.map { it.id to it.cost })
-                d.eq("$tag origin", r.origin.size, 2)
-                d.eq("$tag has a shell", r.shell.isNotEmpty(), true)
-                d.eq("$tag area/unlock", Triple(r.area, r.price, r.unlock), Triple(ri2.area, ri2.price, ri2.unlock))
-                for (type in listOf("walls", "floor", "shape")) d.eq("$tag $type places", r.slots.count { it.type == type }, 1)
-                for (s in r.slots) {
-                    if (!ids.add(s.id)) d.note("${s.id} is used twice")
-                    val max = if (s.type == "floor" || (s.type == "walls" && !r.outdoor)) 6 else 4
-                    val min = if (s.type == "floor") 6 else 3
-                    if (s.variants.size !in min..max) d.note("${s.id} has ${s.variants.size} looks")
-                    if ((s.type == "walls" || s.type == "window" || s.type == "floor" || s.type == "shape") && s.base == null) d.note("${s.id} has no base look")
-                    if (s.type != "floor") for (v in s.variants) if (v.parts.isEmpty()) d.note("${s.id}/${v.id} has no parts")
-                    if (s.type != "floor" && s.type != "shape") s.base?.let { b -> if (b.parts.isEmpty()) d.note("${s.id}/base has no parts") }
-                    if (s.type == "floor") for (v in s.variants + listOfNotNull(s.base)) {
-                        val f = v.fields["floor"] as? Map<*, *>
-                        if (f == null || f["pat"] !in patterns || (f["a"] as? String)?.startsWith("#") != true) d.note("${s.id}/${v.id} has no floor tiles")
-                    }
-                }
-                val walls = r.slotOfType("walls")!!
-                for (v in walls.variants + listOfNotNull(walls.base)) {
-                    val tall = v.parts.count { it.t == "tall" }
-                    val low = v.parts.count { it.t == "low" }
-                    if (r.outdoor) { if (tall + low != 0) d.note("${walls.id}/${v.id}: garden walls must not be tagged") }
-                    else if (tall < 8 || low < 6) d.note("${walls.id}/${v.id}: tall $tall low $low")
-                }
-                val shape = r.slotOfType("shape")!!
-                for (v in shape.variants) {
-                    val tall = v.parts.count { it.t == "tall" }
-                    val low = v.parts.count { it.t == "low" }
-                    if (r.outdoor) { if (tall + low != 0) d.note("${shape.id}/${v.id}: garden shapes must not be tagged") }
-                    else if (tall == 0 || low == 0) d.note("${shape.id}/${v.id}: tall $tall low $low")
-                }
-            }
-        }
         return d.list
     }
 

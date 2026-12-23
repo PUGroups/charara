@@ -119,7 +119,7 @@ class ResultModal(
         card.space(4f)
         if (next >= 0) card.button("المرحلة التالية", true) { app.startLevel(next) }
         if (stars < 3) card.button("أعد المحاولة لنجوم أكثر") { app.startLevel(level) }
-        card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
+        card.button("الخارطة") { app.goMap() }
         card.draw(ui)
         val pop = Ease.outBack((t / 0.35f).coerceIn(0f, 1f))
         Ribbon.draw(ui, head, Ui.DW / 2f, card.top + 2f, 440f * (0.55f + 0.45f * pop), Pal.hex("#5db4ff"), Pal.hex("#2a78d6"), Pal.hex("#1b4f9c"))
@@ -138,7 +138,7 @@ class FailModal(private val level: Int, private val note: String) : Modal() {
         card.space(2f)
         if (hearts > 0) card.button("حاول مرة أخرى", true) { app.startLevel(level) }
         else card.button("اكسب قلبًا", true) { app.openModal(HeartsModal("نفدت قلوبك", level)) }
-        card.buttons2("القصر", { app.goHub(true) }, "المراحل", { app.goMap() })
+        card.button("الخارطة") { app.goMap() }
         card.draw(ui)
         Ribbon.draw(ui, "لم تنجح هذه المرة", Ui.DW / 2f, card.top + 2f, 500f, Pal.hex("#ff8a75"), Pal.hex("#d94a3a"), Pal.hex("#8f2a22"))
     }
@@ -177,4 +177,36 @@ object Ease {
     fun inOutCubic(t: Float): Float = if (t < 0.5f) 4f * t * t * t else 1f - Math.pow((-2.0 * t + 2.0), 3.0).toFloat() / 2f
     fun outBack(t: Float): Float { val c = 1.70158f; val u = t - 1f; return 1f + (c + 1f) * u * u * u + c * u * u }
     fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+}
+
+/** The first screen of a new game: three steps, then play or look around. */
+class WelcomeModal : Modal() {
+    override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        val card = CardLayout(640f)
+        val logo = app.logo
+        if (logo != null) card.custom(150f) { u, x, y, w ->
+            u.ellipse(x + w / 2f, y + 138f, 54f, 9f, Pal.BLACK, 0.35f)
+            u.image(logo, x + w / 2f - 66f, y + 4f, 132f, 132f)
+        }
+        card.title(ui, "قصر شرارة", 54f)
+        card.para(ui, "رحلةٌ على الخارطة، دولةً بعد دولة.", 26f, Pal.MUTED)
+        val steps = listOf(
+            "العب مراحل متنوعة: جواهر، كلمات، ألغاز، وأشياء ضائعة.",
+            "كل مرحلة تمنحك حتى ثلاث نجمات وتفتح المرحلة التي بعدها.",
+            "تقدّم على الخارطة حتى آخر دولة."
+        )
+        val digits = listOf("١", "٢", "٣")
+        for ((i, t) in steps.withIndex()) {
+            val n = ui.wrap(t, 25f, 640f - 68f - 80f, Fonts.MED).size
+            card.custom(maxOf(52f, n * 36f + 8f)) { u, x, y, w ->
+                u.circle(x + w - 26f, y + 26f, 26f, Pal.GOLD2)
+                u.text(digits[i], x + w - 26f, y + 26f, 28f, Pal.hex("#2b1a0f"), Al.C)
+                u.paragraph(t, x + w - 70f, y + 22f, w - 70f, 25f, Pal.INK, Al.R, Fonts.MED, 36f)
+            }
+        }
+        card.space(4f)
+        card.button("هيا نبدأ", true) { app.closeModal(); app.playCurrent() }
+        card.button("ألقِ نظرة على الخارطة") { app.closeModal() }
+        card.draw(ui)
+    }
 }

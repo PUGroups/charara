@@ -7,7 +7,7 @@ It is safe to run again: every file is first cut back to what the first four cou
 order, so the ids and references of the first four countries never move (the saved games keep their stars).
 
 Each country is a module in tools/countries/ (see gaza.py). To add a country: write its module, write its questions in
-tools/trivia/, add its name to MIDDLE (never after the two last summits), and add its map theme, landmarks and palace in the game (core/CountryTheme.kt, tools/content/palaces.js).
+tools/trivia/, add its name to MIDDLE (never after the two last summits), and add its map theme and landmarks in the game (core/CountryTheme.kt).
 """
 import importlib.util, json, os, subprocess, sys, tempfile
 

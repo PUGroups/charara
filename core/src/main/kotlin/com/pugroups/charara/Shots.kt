@@ -34,11 +34,10 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         fun firstOf(t: LevelType) = d.levels.indexOfFirst { it.type == t }
         fun unlockTo(i: Int) { for (k in 0 until i) app.store.record(d.levels[k].id, 3) }
         fun demo(stage: Int) { (app.screen as? PlayScreen)?.demo(stage) }
-        fun hubDemo(stage: Int) { (app.screen as? HubScreen)?.demo(stage) }
         fun mapDemo(c: Int, frac: Float) { (app.screen as? MapScreen)?.demoShow(c, frac) }
         fun mapSky() { (app.screen as? MapScreen)?.demoSky() }
         step("welcome", 60) { }
-        step("hub_empty", 60) { app.closeModal() }
+        step("map_new", 60) { app.closeModal() }
         step("map", 40) { unlockTo(11); app.goMap() }
         step("map_algeria_top", 30) { mapDemo(1, 0f) }
         step("map_andalus_top", 30) { mapDemo(0, 0f) }
@@ -73,32 +72,6 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("hidden", 40) { val i = firstOf(LevelType.HIDDEN); unlockTo(i); app.startLevel(i) }
         step("pause", 10) { app.pauseMenu(firstOf(LevelType.HIDDEN)) }
         step("pause_giveup", 10) { app.closeModal(); app.pauseMenu(firstOf(LevelType.HIDDEN), true) }
-        step("hub", 70) { app.goHub() }
-        step("hub_room", 80) { hubDemo(1) }
-        step("hub_buy", 70) { hubDemo(2) }
-        step("hub_floor", 60) { hubDemo(3) }
-        step("hub_floor2", 50) { hubDemo(4) }
-        step("hub_shape", 60) { hubDemo(5) }
-        step("hub_walls", 60) { hubDemo(6) }
-        step("hub_over", 80) { hubDemo(7) }
-        step("hub_locked", 25) { hubDemo(8) }
-        step("hub_area_ask", 30) { hubDemo(9) }
-        step("hub_area_bought", 90) { hubDemo(10) }
-        step("hub_dining", 90) { hubDemo(11) }
-        step("hub_palaces", 30) { hubDemo(12) }
-        step("hub_algeria", 80) { hubDemo(13) }
-        step("hub_algeria_room", 90) { hubDemo(14) }
-        step("hub_algeria_over", 90) { hubDemo(15) }
-        step("hub_egypt", 80) { hubDemo(16) }
-        step("hub_egypt_court", 90) { hubDemo(17) }
-        step("hub_egypt_over", 90) { hubDemo(18) }
-        step("hub_sham", 80) { hubDemo(19) }
-        step("hub_sham_room", 90) { hubDemo(20) }
-        step("hub_sham_over", 90) { hubDemo(21) }
-        step("hub_gaza", 80) { hubDemo(22) }
-        step("hub_gaza_over", 90) { hubDemo(23) }
-        step("hub_palestine", 80) { hubDemo(24) }
-        step("hub_palestine_over", 90) { hubDemo(25) }
         step("result_win", 50) { app.closeModal(); app.finish(firstOf(LevelType.WORDS), 2, "وجدتَ كل الكلمات المطلوبة.") }
         step("result_room", 50) { app.closeModal(); app.finish(7, 3, null) }
         step("result_fail", 40) { app.closeModal(); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
