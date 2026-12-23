@@ -13,7 +13,6 @@ import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.tan
 
 /**
  * The land and sky behind a palace. The land is low-poly 3D (meadow, pine and round-tree woods, two rings of faceted mountains
@@ -92,12 +91,12 @@ internal class Backdrop {
         for (i in 0 until 26) {
             val a = (i * 360f / 26f + rnd() * 9f) * PI.toFloat() / 180f
             val d = 350f + rnd() * 30f
-            mountain(mb, cos(a) * d, sin(a) * d, 46f + rnd() * 26f, 30f + rnd() * 30f, if (i % 2 == 0) "#6d7f8f" else "#7b8a80", rnd() * 50f)
+            mountain(mb, cos(a) * d, sin(a) * d, 46f + rnd() * 26f, 24f + rnd() * 18f, if (i % 2 == 0) "#6d7f8f" else "#7b8a80", rnd() * 50f)
         }
         for (i in 0 until 20) {
             val a = (i * 360f / 20f + 7f + rnd() * 10f) * PI.toFloat() / 180f
             val d = 455f + rnd() * 30f
-            mountain(mb, cos(a) * d, sin(a) * d, 75f + rnd() * 35f, 55f + rnd() * 40f, "#66789a", rnd() * 50f)
+            mountain(mb, cos(a) * d, sin(a) * d, 75f + rnd() * 35f, 40f + rnd() * 26f, "#66789a", rnd() * 50f)
         }
         land = mb.build()
     }
@@ -133,8 +132,9 @@ internal class Backdrop {
             }
         }
         // the sun or the moon on its arc, kept inside the view
-        val x = -0.72f + 1.44f * time.arc
-        val y = 0.2f + 0.2f * sin(PI.toFloat() * time.arc)
+        // to one side of the title that sits in the middle of the sky
+        val x = if (time.arc < 0.5f) -0.84f + 0.8f * time.arc else 0.44f + 0.8f * (time.arc - 0.5f)
+        val y = 0.3f + 0.08f * sin(PI.toFloat() * time.arc)
         if (time.sun) {
             val disc = Pal.hex("#ffb45c").lerp(Pal.hex("#fff4c4"), 1f - time.glow)
             oval(mb, x, y, 0.11f, 0.075f, Color(horizon).lerp(disc, 0.45f))
@@ -163,7 +163,7 @@ internal class Backdrop {
      */
     fun draw(g: Gfx3D, az: Float, el: Float, w: Float, h: Float, scene: Lights) {
         // where the horizon stands on the screen (-1 bottom, 1 top): it rises as the camera looks further down
-        val line = (0.6f + (el - 0.6f) * 0.5f).coerceIn(0.4f, 0.82f)
+        val line = (0.52f + (el - 0.78f) * 0.5f).coerceIn(0.45f, 0.8f)
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
         g.beginFlat()
         model.setToTranslation(0f, line, 0f)
@@ -187,7 +187,7 @@ internal class Backdrop {
         haze.set(horizon)
         g.begin(cam, lights, 120f, 800f, haze)
         // only the strip around the horizon: below it the garden's own lawn is already on the screen
-        val cut = (line - 2f * (HEIGHT - 1f) / (CLIP * 2f * tan(16f * PI.toFloat() / 180f))).coerceAtLeast(-1f)
+        val cut = line - STRIP
         val vp = java.nio.ByteBuffer.allocateDirect(64).order(java.nio.ByteOrder.nativeOrder()).asIntBuffer()
         Gdx.gl.glGetIntegerv(GL20.GL_VIEWPORT, vp)
         val px = vp.get(0); val py = vp.get(1); val pw = vp.get(2); val ph = vp.get(3)
@@ -209,7 +209,7 @@ internal class Backdrop {
         const val WIDE = 2.4f
         const val HEIGHT = 17f
         const val BACK = 40f
-        /** The land is drawn from this distance outwards. */
-        const val CLIP = 100f
+        /** How far below the horizon the far land is painted (screen units, the view is 2 high). */
+        const val STRIP = 0.28f
     }
 }
