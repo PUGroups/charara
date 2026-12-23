@@ -276,7 +276,14 @@ internal object CountryArt {
         }
         for (lm in L.landmarks + L.topLandmark) {
             if (!vis(p, lm.top - 10f, lm.bottom + 10f)) continue
-            items.add(Item(lm.y) { Landmarks.draw(p, lm.kind, lm.x, lm.y, lm.s) })
+            val stage = L.ruins[lm.kind]
+            items.add(Item(lm.y) {
+                if (stage == null) Landmarks.draw(p, lm.kind, lm.x, lm.y, lm.s)
+                else {
+                    Landmarks.draw(FadedPainter(p, 0.85f - 0.27f * stage), lm.kind, lm.x, lm.y, lm.s)
+                    scaffold(p, lm, stage)
+                }
+            })
         }
         items.sortBy { it.y }
         for (it in items) it.draw()

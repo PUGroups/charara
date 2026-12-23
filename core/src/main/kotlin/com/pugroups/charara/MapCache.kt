@@ -14,16 +14,18 @@ internal class MapCache(val L: CountryLayout) {
 
     private val tiles = ArrayList<Tile>()
     private var scale = 0f
+    private var ruins: Map<String, Int> = emptyMap()
     private var broken = false
     private var painter: UiPainter? = null
     private val count = ceil(L.h / TILE_H).toInt()
 
     /** True when the tiles exist at the scale this screen needs. */
-    fun fits(ui: Ui): Boolean = broken || (tiles.isNotEmpty() && scale == scaleFor(ui))
+    fun fits(ui: Ui): Boolean = broken || (tiles.isNotEmpty() && scale == scaleFor(ui) && ruins == L.ruins)
 
     fun bake(ui: Ui) {
         release()
         scale = scaleFor(ui)
+        ruins = L.ruins
         val pp = UiPainter(ui)
         painter = pp
         val pw = Math.round(W * scale)

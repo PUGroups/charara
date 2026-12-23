@@ -45,6 +45,8 @@ internal class CountryLayout(val th: Theme, val n: Int) {
     val nodeAt = IntArray(n)
     val bridges = ArrayList<Bridge>()
     val landmarks = ArrayList<Placed>()
+    /** Buildings that wait to be restored: kind -> the stages done (absent = drawn whole). */
+    var ruins: Map<String, Int> = emptyMap()
     val topLandmark: Placed
     val props = ArrayList<PropAt>()
     val seaBoats = ArrayList<BoatAt>()

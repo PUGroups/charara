@@ -1,5 +1,6 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Heritage
 import com.badlogic.gdx.ApplicationAdapter
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.Preferences
@@ -124,6 +125,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         prefs = Gdx.app.getPreferences("qasr.v1")
         store = Store.restore(prefs.getString("store", null))
         sfx.muted = store.mute
+        if (Heritage.refundPalaces(store)) save()
         platform.heartReminder(0L)
         goMap()
         if (shots != null) shotRunner = ShotRunner(this, shots)
@@ -212,6 +214,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     /** Replaces the progress with a saved copy (checked by the caller). */
     fun restoreBackup(text: String) {
         store = Store.restore(text)
+        Heritage.refundPalaces(store)
         sfx.muted = store.mute
         save()
         goMap()
@@ -336,7 +339,11 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         val last = next < 0
         val newRoom = !last && data.levels[next].ch != lv.ch
         if (newRoom) { mapCountry = data.levels[next].ch; mapNewCountry = true }
-        val extra = if (last) "أنهيتَ كل المراحل. يمكنك إعادة أي مرحلة لتكسب نجومًا أكثر." else ""
+        val extra = when {
+            last -> "أنهيتَ كل المراحل. يمكنك إعادة أي مرحلة لتكسب نجومًا أكثر."
+            r.gain > 0 && Heritage.sites.any { Heritage.canBuy(store, it) } -> "نجومك تكفي لاكتشاف شيء على خارطة الأندلس."
+            else -> ""
+        }
         sfx.win()
         openModal(ResultModal(i, next, stars, r.gain, maxOf(best0, stars), note ?: "", extra, coinGain))
     }

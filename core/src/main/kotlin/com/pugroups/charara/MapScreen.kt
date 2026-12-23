@@ -2,6 +2,7 @@ package com.pugroups.charara
 
 import java.util.Calendar
 import com.pugroups.charara.logic.DaySky
+import com.pugroups.charara.logic.Heritage
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.Rng
@@ -200,7 +201,10 @@ class MapScreen(private val app: CharaApp) : Screen {
                     break
                 }
             }
-            if (!used) skyTap(v)
+            if (!used) {
+                val site = siteTapped(ui, v)
+                if (site != null) { app.sfx.tick(); app.openModal(HeritageModal(site)) } else skyTap(v)
+            }
         }
         if (demoSky) {
             val h = v.sky.anyCloud(v.sc.offset, ui.h)
@@ -263,6 +267,7 @@ class MapScreen(private val app: CharaApp) : Screen {
 
     // ---------- drawing ----------
     private fun drawView(ui: Ui, dt: Float, v: CView, ox: Float) {
+        v.L.ruins = Heritage.sites.filter { !it.mosque }.associate { it.id to Heritage.level(app.store, it) }.filterValues { it < Heritage.STAGES }
         val cache = app.mapCaches.cache(ui, v.L)
         val pp = painter ?: UiPainter(ui).also { painter = it }
         v.sky.update(dt)
@@ -272,7 +277,8 @@ class MapScreen(private val app: CharaApp) : Screen {
         pp.oy = -v.sc.offset
         v.sky.drawBack(pp)
         v.sky.drawClouds(pp)
-        hourOfDay(ui, ox)
+        hourOfDay(ui, v, ox)
+        badges(ui, v, ox)
         MapNodes.draw(pp, v.L, v.st)
         v.sky.drawFront(pp)
         pp.ox = 0f
@@ -284,6 +290,7 @@ class MapScreen(private val app: CharaApp) : Screen {
     private var hour: DaySky = DaySky.at(12 * 60)
     private val duskTint = Pal.hex("#f08a4b")
     private val nightTint = Pal.hex("#0a1440")
+    private val lampColor = Pal.hex("#ffc766")
     private val moonHalo = Pal.hex("#a9bbf0")
     private val moonDisc = Pal.hex("#f3f6ff")
     private val moonDent = Pal.hex("#cfd8ee")
@@ -291,7 +298,7 @@ class MapScreen(private val app: CharaApp) : Screen {
     private var nightTime = 0f
 
     /** Tints the map (not the level discs, which are drawn after) and hangs the moon and the stars at night. */
-    private fun hourOfDay(ui: Ui, ox: Float) {
+    private fun hourOfDay(ui: Ui, v: CView, ox: Float) {
         val now = System.currentTimeMillis()
         if (now - clockAt > 20_000L) {
             clockAt = now
@@ -302,20 +309,63 @@ class MapScreen(private val app: CharaApp) : Screen {
         val night = 1f - hour.day
         if (night <= 0f) return
         ui.rect(ox, 0f, ui.w, ui.h, nightTint, 0.55f * night)
-        val r = Rng(19)
-        for (i in 0 until 46) {
-            val x = r.next().toFloat() * ui.w
-            val y = r.next().toFloat() * ui.h
-            val tw = 0.55f + 0.45f * sin(nightTime * 1.7f + i * 2.1f)
-            ui.circle(ox + x, y, 1.6f + r.next().toFloat() * 1.8f, starColor, 0.8f * night * tw)
+        // the stars and the moon belong to the map's own sky: they scroll away with it, and the moon stands where the sun was
+        val top = -v.sc.offset
+        if (top + CountryLayout.HORIZON > 0f) {
+            val r = Rng(19)
+            val lowest = max(90f, CountryLayout.HORIZON - v.L.th.rangeH * 0.75f)
+            for (i in 0 until 40) {
+                val x = r.next().toFloat() * CountryLayout.W
+                val y = 10f + r.next().toFloat() * (lowest - 10f)
+                val tw = 0.55f + 0.45f * sin(nightTime * 1.7f + i * 2.1f)
+                ui.circle(ox + x, top + y, 1.4f + r.next().toFloat() * 1.8f, starColor, 0.9f * night * tw)
+            }
+            val mx = ox + 570f
+            val my = top + 150f
+            ui.glow(mx, my, 130f, moonHalo, 0.55f * night)
+            ui.circle(mx, my, 34f, moonDisc, night)
+            ui.circle(mx - 11f, my + 6f, 7f, moonDent, night)
+            ui.circle(mx + 9f, my - 9f, 8f, moonDent, night)
+            ui.circle(mx + 12f, my + 12f, 4.5f, moonDent, night)
         }
-        val mx = ox + 92f
-        val my = 176f
-        ui.glow(mx, my, 110f, moonHalo, 0.5f * night)
-        ui.circle(mx, my, 36f, moonDisc, night)
-        ui.circle(mx - 12f, my + 6f, 7f, moonDent, night)
-        ui.circle(mx + 10f, my - 9f, 9f, moonDent, night)
-        ui.circle(mx + 13f, my + 13f, 4.5f, moonDent, night)
+    }
+
+    // ---------- the places that stars can restore or tell about ----------
+    private fun badgeY(l: Placed) = max(l.top + 30f, l.y - 150f)
+
+    private fun badges(ui: Ui, v: CView, ox: Float) {
+        val night = 1f - hour.day
+        for (site in Heritage.sites) {
+            val level = Heritage.level(app.store, site)
+            for (l in v.L.landmarks + v.L.topLandmark) {
+                if (l.kind != site.id) continue
+                val x = ox + l.x
+                val y = badgeY(l) - v.sc.offset
+                if (y < -80f || y > ui.h + 80f) continue
+                // a restored building lights up at night
+                if (!site.mosque && level == site.steps && night > 0f) ui.glow(x, l.y - 60f - v.sc.offset, 150f, lampColor, 0.45f * night)
+                val done = level == site.steps
+                val pulse = if (Heritage.canBuy(app.store, site)) 0.5f + 0.5f * sin(nightTime * 4f) else 0f
+                ui.circle(x, y + 3f, 30f + 3f * pulse, Pal.BLACK, 0.25f)
+                ui.circle(x, y, 30f + 3f * pulse, Pal.hex("#b9741a"))
+                ui.circle(x, y, 26f + 3f * pulse, if (done) Pal.hex("#59b947") else Pal.hex("#ffcf3f"))
+                if (done) ui.icon("star", x, y, 32f, Pal.WHITE)
+                else {
+                    ui.icon("star", x, y - 8f, 22f, Pal.WHITE)
+                    ui.text(site.price.toString(), x, y + 11f, 20f, Pal.hex("#4a2a08"), Al.C)
+                }
+            }
+        }
+    }
+
+    /** The place under the finger: its badge or the building itself. */
+    private fun siteTapped(ui: Ui, v: CView): String? {
+        for (l in v.L.landmarks + v.L.topLandmark) {
+            if (Heritage.site(l.kind) == null) continue
+            val y = -v.sc.offset
+            if (ui.tapped(l.x - 34f, badgeY(l) + y - 34f, 68f, 68f) || ui.tapped(l.left, l.top + y, l.right - l.left, l.bottom - l.top)) return l.kind
+        }
+        return null
     }
 
     // ---------- the buttons over the map ----------

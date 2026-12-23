@@ -51,6 +51,12 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("map_palestine_top", 30) { mapDemo(5, 0f) }
         step("map_palestine_bottom", 30) { mapDemo(5, 1f) }
         step("map_sky", 16) { mapDemo(1, 0.5f); mapSky() }
+        step("night_sky_top", 30) { app.closeModal(); app.goMap(); mapDemo(0, 0f) }
+        step("card_restore", 20) { app.store.bonus += 60; app.openModal(HeritageModal("andalus.alhambra")) }
+        step("card_mosque", 20) { app.openModal(HeritageModal("andalus.mezquita")) }
+        step("restored_part", 30) { app.closeModal(); com.pugroups.charara.logic.Heritage.sites.filter { !it.mosque }.forEach { com.pugroups.charara.logic.Heritage.buy(app.store, it) }; mapDemo(0, 0f) }
+        step("restored_full", 30) { com.pugroups.charara.logic.Heritage.sites.filter { !it.mosque }.forEach { s -> repeat(3) { com.pugroups.charara.logic.Heritage.buy(app.store, s) } }; mapDemo(0, 0f) }
+        step("andalus_mid", 30) { mapDemo(0, 0.5f) }
         step("match", 20) { val i = firstOf(LevelType.MATCH3); unlockTo(i); app.startLevel(i) }
         step("match_move", 9) { demo(0) }
         step("match_after", 80) { }
