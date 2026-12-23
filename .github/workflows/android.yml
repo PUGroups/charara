@@ -62,6 +62,42 @@ jobs:
   # Development branch only: the same build, plus a scripted run of the game's screens under a virtual display
   # (see core/.../Shots.kt). The outcome (build errors, log tails, screenshots) is written to a branch named ci-logs,
   # so it can be read without a GitHub API token. Needs write access for that push.
+  shots:
+    if: github.ref == 'refs/heads/shots-tmp2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Screenshots at noon and at night
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa libxrandr2 libxcursor1 libxi6 libxinerama1 libxxf86vm1
+          export LIBGL_ALWAYS_SOFTWARE=1
+          h=$(date -u +%-H)
+          for pair in noon:12 night:23; do
+            off=$(( (${pair#*:} - h + 36) % 24 - 12 ))
+            if [ $off -ge 0 ]; then export TZ="Etc/GMT-$off"; else export TZ="Etc/GMT+$(( -off ))"; fi
+            mkdir -p /tmp/shots/${pair%:*}
+            xvfb-run -a -s "-screen 0 1280x1700x24" ./gradlew --no-daemon --console=plain :desktop:run --args="--shots /tmp/shots/${pair%:*} 720 1280"
+          done
+      - name: Publish to a temporary branch
+        if: always()
+        run: |
+          cd /tmp/shots
+          git init -q -b shots-out
+          git config user.name ci
+          git config user.email ci@users.noreply.github.com
+          git add -A
+          git commit -qm screenshots
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" shots-out
+
   dev:
     if: github.ref == 'refs/heads/kotlin-port'
     runs-on: ubuntu-latest
