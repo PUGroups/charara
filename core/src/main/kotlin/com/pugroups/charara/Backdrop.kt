@@ -114,8 +114,8 @@ internal class Backdrop {
     private fun buildSky() {
         sky.forEach { it.dispose() }
         val mb = MeshBuf()
-        mb.flat(-WIDE, -0.6f, horizon, WIDE, -0.6f, horizon, WIDE, 0f, horizon)
-        mb.flat(-WIDE, -0.6f, horizon, WIDE, 0f, horizon, -WIDE, 0f, horizon)
+        mb.flat(-WIDE, -STRIP, horizon, WIDE, -STRIP, horizon, WIDE, 0f, horizon)
+        mb.flat(-WIDE, -STRIP, horizon, WIDE, 0f, horizon, -WIDE, 0f, horizon)
         mb.flat(-WIDE, 0f, horizon, WIDE, 0f, horizon, WIDE, 0.45f, top)
         mb.flat(-WIDE, 0f, horizon, WIDE, 0.45f, top, -WIDE, 0.45f, top)
         mb.flat(-WIDE, 0.45f, top, WIDE, 0.45f, top, WIDE, 2.2f, top)
