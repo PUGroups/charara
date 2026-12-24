@@ -5,6 +5,7 @@ import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.GameData
 import com.pugroups.charara.logic.Level
 import com.pugroups.charara.logic.LevelType
+import com.pugroups.charara.logic.RingCfg
 
 /** A number of coins as it is said: "عملة واحدة", "عملتان", "10 عملات", "12 عملة". */
 internal fun coinsAr(n: Int): String = when {
@@ -96,6 +97,7 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.PROVERB -> ProverbView(api, d.puzzles.proverbs[level.ref])
     LevelType.TRIVIA -> TriviaView(api, d.trivia[level.ref])
     LevelType.BUS -> BusView(api, BusCfg.of(level.ref))
+    LevelType.RINGS -> RingsView(api, RingCfg.of(level.ref))
     else -> null
 }
 

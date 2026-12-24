@@ -227,7 +227,7 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
             val k = if (b.id == bumpId && t - bumpAt < 0.4f) sin((t - bumpAt) * 45f) * 6f * (1f - (t - bumpAt) / 0.4f) else 0f
             val dx = if (b.dir % 2 == 1) k else 0f
             val dy = if (b.dir % 2 == 0) k else 0f
-            if (b.id == hintId) ui.rrect(r[0] - 6f, r[1] - 6f, r[2] + 12f, r[3] + 12f, 22f, Pal.GOLD, 0.55f + 0.35f * sin(t * 8f))
+            if (b.id == hintId) ui.rrect(r[0] - 9f, r[1] - 9f, r[2] + 18f, r[3] + 18f, 24f, Pal.GOLD, 0.8f + 0.2f * sin(t * 8f))
             bus(ui, r[0] + dx, r[1] + dy, r[2], r[3], b.dir, b.color, b.seats, 0)
         }
     }
