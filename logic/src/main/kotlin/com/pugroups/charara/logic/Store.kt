@@ -305,7 +305,7 @@ class Campaign(private val levels: List<Level>) {
     fun unlocked(store: Store, i: Int): Boolean =
         i == 0 || (i > 0 && i < levels.size && (store.openAll || store.done(levels[i - 1].id) ||
             // a level added later in front of a finished one does not lock it again
-            ((levels[i - 1].type == LevelType.PLANKS || levels[i - 1].type == LevelType.PATH) && store.done(levels[i].id))))
+            ((levels[i - 1].type == LevelType.PLANKS || levels[i - 1].type == LevelType.PATH || levels[i - 1].type == LevelType.ROPES) && store.done(levels[i].id))))
     fun indexOf(id: String): Int = levels.indexOfFirst { it.id == id }
 
     /** The level to play next: the first one not yet finished, -1 when everything is done. */
