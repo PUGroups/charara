@@ -41,6 +41,7 @@ internal object MapNodes {
         LevelType.BUS -> K.BUS
         LevelType.RINGS -> K.RINGS
         LevelType.PLANKS -> K.PLANKS
+        LevelType.PATH -> K.PATH
     }
 
     fun cup(p: Painter, cx: Float, cy: Float, s: Float, body: Color, rim: Color, a: Float) {

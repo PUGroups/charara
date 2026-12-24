@@ -5,6 +5,7 @@ import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.GameData
 import com.pugroups.charara.logic.Level
 import com.pugroups.charara.logic.LevelType
+import com.pugroups.charara.logic.PathCfg
 import com.pugroups.charara.logic.PlankCfg
 import com.pugroups.charara.logic.RingCfg
 
@@ -100,6 +101,7 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.BUS -> BusView(api, BusCfg.of(level.ref))
     LevelType.RINGS -> RingsView(api, RingCfg.of(level.ref))
     LevelType.PLANKS -> PlanksView(api, PlankCfg.of(level.ref))
+    LevelType.PATH -> PathView(api, PathCfg.of(level.ref))
     else -> null
 }
 
