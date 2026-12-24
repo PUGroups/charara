@@ -11,8 +11,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * Boards and screws: tapping a screw lifts it, tapping a free hole puts it there. A board left on one screw swings down and
- * hangs; a board with no screw falls. The level is lost when no free hole (or no screw) is left while boards remain.
+ * Boards and screws: tapping a screw lifts it, tapping a free hole puts it there. A board left on one screw swings down until
+ * it hangs or leans on a screw or on a board of its colour (the rules say where); a board with no screw falls. The level is lost when no free hole (or no screw) is left while boards remain.
  */
 class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView() {
     private val puzzle = PlankGen.make(cfg)
@@ -25,8 +25,6 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
     private var hintId = NONE
     private var hintHole = 0
     private var hintAt = -10f
-    private var bumpId = NONE
-    private var bumpAt = -10f
 
     /** The screw that is lifted and waits for a hole (NONE: none). */
     private var lifted = NONE
@@ -46,7 +44,7 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
 
     private fun restart() {
         game = PlankGame(puzzle)
-        fallAt.clear(); angle.clear(); spin.clear(); hung.clear(); fly = null; lifted = NONE
+        fallAt.clear(); angle.clear(); spin.clear(); arcs.clear(); hung.clear(); fly = null; lifted = NONE
         over = false; lost = false; finishAt = -1f; hintId = NONE
         api.sfx.swap()
     }
@@ -54,12 +52,6 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
     private fun lift(j: Int) {
         if (over || !(game.holds(j) || game.moved.containsValue(j))) return
         if (lifted == j) { lifted = NONE; api.sfx.swap(); return }
-        if (!(if (game.holds(j)) game.reachable(j) else game.parked(j))) {
-            bumpId = j; bumpAt = t
-            api.sfx.jam()
-            api.toast("هذا البرغي تحت لوح، فكّ ما فوقه أولاً.", 1.8f)
-            return
-        }
         lifted = j
         api.sfx.swap()
     }
@@ -81,29 +73,47 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
                 spin[p] = 0f
             }
         }
+        findArcs()
         if (fell) api.sfx.chime() else api.sfx.swap()
         if (game.won) { over = true; finishAt = t + 1.2f; api.sfx.win() }
         else if (game.lost) { over = true; lost = true; finishAt = t + 1.6f }
     }
 
-    /** The direction from screw `from` to the other end of board p, as it was built (radians, y down). */
-    private fun restAngle(p: Int, from: Int): Float {
-        val pl = puzzle.planks[p]
-        val to = if (pl.a == from) pl.b else pl.a
-        return atan2((to / cfg.w - from / cfg.w).toFloat(), (to % cfg.w - from % cfg.w).toFloat())
+    private fun restAngle(p: Int, from: Int) = Math.toRadians(puzzle.builtAngle(p, from).toDouble()).toFloat()
+
+    /** Where each loose board may swing: the direction it comes to rest in, and how far it can go to either side before it hits something. */
+    private class Arc(val rest: Float, val back: Float, val on: Float)
+    private val arcs = HashMap<Int, Arc>()
+
+    private fun findArcs() {
+        arcs.clear()
+        for (p in puzzle.planks.indices) if (game.present(p) && game.pivot(p) >= 0) {
+            fun rad(d: Int) = Math.toRadians(d.toDouble()).toFloat()
+            arcs[p] = Arc(rad(game.angle[p]), rad(game.sweep(p, -1)), rad(game.sweep(p, 1)))
+        }
     }
 
-    /** A damped pendulum: every swinging board comes to rest pointing down. */
+    /** Damped pendulums. A board bounces a little off what is in its way and comes to rest where the rules put it. */
     private fun swing(dt: Float) {
-        val step = minOf(dt, 0.033f)
-        for (p in angle.keys.toList()) {
-            if (!game.present(p)) continue
-            var off = angle[p]!! - DOWN
-            while (off > PI) off -= (2 * PI).toFloat()
-            while (off < -PI) off += (2 * PI).toFloat()
-            val w = (spin[p]!! - 30f * sin(off) * step) * (1f - 2.2f * step)
-            spin[p] = w
-            angle[p] = DOWN + off + w * step
+        var left = minOf(dt, 0.05f)
+        while (left > 0f) {
+            val step = minOf(left, 0.008f)
+            left -= step
+            for (p in angle.keys.toList()) {
+                val arc = arcs[p] ?: continue
+                if (!game.present(p)) continue
+                var off = angle[p]!! - arc.rest
+                while (off > PI) off -= (2 * PI).toFloat()
+                while (off < -PI) off += (2 * PI).toFloat()
+                // gravity, a little stronger on short boards
+                val pull = 34f / puzzle.length(p).toFloat().coerceIn(1f, 3f)
+                var w = (spin[p]!! - pull * sin(arc.rest + off - DOWN) * step) * (1f - 1.7f * step)
+                off += w * step
+                if (off > arc.on) { off = maxOf(arc.on, off - 6f * step); if (w > 0f) { if (w > 1.2f) api.sfx.tick(); w *= -0.32f } }
+                if (off < -arc.back) { off = minOf(-arc.back, off + 6f * step); if (w < 0f) { if (w < -1.2f) api.sfx.tick(); w *= -0.32f } }
+                spin[p] = w
+                angle[p] = arc.rest + off
+            }
         }
     }
 
@@ -150,7 +160,7 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         fun px(spot: Int) = if (spot < 0) Ui.DW / 2f + ((-spot - 1) - (cfg.spare - 1) / 2f) * 110f else x0 + (spot % cfg.w) * cs
         fun py(spot: Int) = if (spot < 0) spareY else y0 + (spot / cfg.w) * cs
         val half = cs * 0.2f
-        val screwR = cs * 0.2f
+        val screwR = cs * 0.165f
 
         val holes = (1..cfg.spare).map { -it } + puzzle.joints
         if (ui.ptr.tap && !over && ui.enabled && fly == null) {
@@ -169,7 +179,7 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         }
 
         // boards from the lowest up
-        for ((i, p) in puzzle.planks.withIndex()) {
+        for ((i, p) in puzzle.planks.withIndex().sortedBy { it.value.layer }) {
             val fall = fallAt[i]
             val f = if (fall != null) ((t - fall) / 0.8f).coerceIn(0f, 1f) else 0f
             if (!game.present(i) && (fall == null || f >= 1f)) continue
@@ -189,27 +199,28 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
                 x1 = mx - cos(turn) * half0; y1 = my - sin(turn) * half0
                 x2 = mx + cos(turn) * half0; y2 = my + sin(turn) * half0
             }
-            plank(ui, x1, y1, x2, y2, half, WOODS[i % WOODS.size], 1f - f)
-            // its two screw holes
-            for ((x, y) in listOf(x1 to y1, x2 to y2)) ui.circle(x, y, screwR * 0.6f, Pal.hex("#3a220e"), 0.55f * (1f - f))
+            plank(ui, x1, y1, x2, y2, half, WOODS[p.layer % WOODS.size], 1f - f)
+            // its two screw holes: through an empty one the board behind is seen
+            for ((x, y) in listOf(x1 to y1, x2 to y2)) {
+                ui.circle(x, y, screwR * 0.8f, Pal.hex("#5b3a1a"), 1f - f)
+                ui.circle(x, y + 1.5f, screwR * 0.66f, Pal.hex("#e3bd80"), 1f - f)
+            }
         }
         val f = fly
         for (j in puzzle.joints) {
             if (!game.screwed(j) || j == lifted) continue
-            val k = if (j == bumpId && t - bumpAt < 0.4f) sin((t - bumpAt) * 45f) * 6f * (1f - (t - bumpAt) / 0.4f) else 0f
             if (j == hintId) ui.circle(px(j), py(j), screwR * 1.6f, Pal.GOLD, 0.75f + 0.25f * sin(t * 8f))
-            // a screw under a board shows faintly through it
-            screw(ui, px(j) + k, py(j), screwR, if (game.reachable(j) || !game.holds(j)) 1f else 0.38f)
+            screw(ui, px(j), py(j), screwR, 1f)
         }
         for (spot in game.moved.values) {
             if (spot == lifted || (f != null && spot == f.to)) continue
             if (spot == hintId) ui.circle(px(spot), py(spot), screwR * 1.6f, Pal.GOLD, 0.75f + 0.25f * sin(t * 8f))
-            screw(ui, px(spot), py(spot), screwR, if (spot < 0 || !game.covered(spot)) 1f else 0.38f)
+            screw(ui, px(spot), py(spot), screwR, 1f)
         }
         if (lifted != NONE) {
             // unscrewed and held above its hole
             val x = px(lifted); val y = py(lifted)
-            ui.line(x, y - screwR * 1.3f, x, y, screwR * 0.6f, Pal.hex("#8b929e"))
+            ui.line(x, y - screwR * 1.3f, x, y, screwR * 0.6f, Pal.hex("#7a5326"))
             screw(ui, x, y - screwR * 1.5f, screwR * 1.15f, 1f)
         }
         if (f != null) {
@@ -230,36 +241,45 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         ui.circle(x, y + 2f, r * 0.65f, Pal.hex("#fff4df"))
     }
 
-    /** A wooden board between two points, rounded past them, with a darker edge and two lines of grain. */
+    /** A wooden board with square ends that reach a little past its two holes, with a dark edge, a shadow and grain. */
     private fun plank(ui: Ui, x1: Float, y1: Float, x2: Float, y2: Float, half: Float, c: Color, a: Float) {
-        fun bar(dy: Float, w: Float, col: Color, alpha: Float) {
-            ui.line(x1, y1 + dy, x2, y2 + dy, w, col, alpha)
-            if (a >= 0.99f && alpha >= 0.99f) { ui.circle(x1, y1 + dy, w / 2f, col); ui.circle(x2, y2 + dy, w / 2f, col) }
-        }
-        bar(8f, half * 2f, mix(c, Pal.BLACK, 0.6f), if (a >= 0.99f) 1f else 0.3f * a)
-        bar(0f, half * 2f, mix(c, Pal.BLACK, 0.3f), a)
-        bar(-1f, half * 2f - 8f, c, a)
         val len = hypot(x2 - x1, y2 - y1)
-        val nx = -(y2 - y1) / len
-        val ny = (x2 - x1) / len
-        for ((o, w) in listOf(-0.45f to 3f, 0.3f to 2f))
-            ui.line(x1 + nx * half * o, y1 + ny * half * o, x2 + nx * half * o, y2 + ny * half * o, w, mix(c, Pal.WHITE, 0.35f), 0.7f * a)
+        val dx = (x2 - x1) / len; val dy = (y2 - y1) / len
+        fun bar(oy: Float, past: Float, w: Float, col: Color, alpha: Float) =
+            ui.line(x1 - dx * past, y1 + oy - dy * past, x2 + dx * past, y2 + oy + dy * past, w, col, alpha)
+        bar(7f, half, half * 2f, Pal.BLACK, 0.2f * a)
+        bar(0f, half, half * 2f - 5f, mix(c, Pal.BLACK, 0.55f), a)
+        bar(0f, half - 2.5f, half * 2f, mix(c, Pal.BLACK, 0.55f), a)
+        bar(0f, half - 4f, half * 2f - 6f, c, a)
+        val nx = -dy; val ny = dx
+        // a light upper edge and wavy grain
+        val lit = if (ny < 0f) 1f else -1f
+        ui.line(x1 - dx * (half - 6f) + nx * lit * half * 0.72f, y1 - dy * (half - 6f) + ny * lit * half * 0.72f,
+            x2 + dx * (half - 6f) + nx * lit * half * 0.72f, y2 + dy * (half - 6f) + ny * lit * half * 0.72f, 3f, mix(c, Pal.WHITE, 0.35f), 0.7f * a)
+        val dark = mix(c, Pal.BLACK, 0.28f)
+        val total = len + 2f * (half - 8f)
+        val steps = (total / 22f).toInt().coerceAtLeast(3)
+        for ((g, o) in floatArrayOf(-0.42f, 0f, 0.42f).withIndex()) for (k in 0 until steps) {
+            fun wave(q: Int) = half * (o + 0.1f * sin(q * 0.9f + g * 2.1f))
+            val u = k * total / steps - (half - 8f); val v = (k + 1) * total / steps - (half - 8f)
+            ui.line(x1 + dx * u + nx * wave(k), y1 + dy * u + ny * wave(k), x1 + dx * v + nx * wave(k + 1), y1 + dy * v + ny * wave(k + 1), 2f, dark, 0.65f * a)
+        }
     }
 
     private fun screw(ui: Ui, x: Float, y: Float, r: Float, a: Float) {
         ui.circle(x + 2f, y + 4f, r, Pal.BLACK, 0.25f * a)
-        ui.circle(x, y, r, Pal.hex("#6b7280"), a)
-        ui.circle(x, y - 1f, r * 0.84f, Pal.hex("#d5dae3"), a)
+        ui.circle(x, y, r, Pal.hex("#6b4a1f"), a)
+        ui.circle(x, y - 1f, r * 0.84f, Pal.hex("#d8b066"), a)
         ui.circle(x - r * 0.25f, y - r * 0.3f, r * 0.3f, Pal.WHITE, 0.6f * a)
         val s = r * 0.45f
-        ui.line(x - s, y - s - 1f, x + s, y + s - 1f, r * 0.22f, Pal.hex("#4b515c"), a)
-        ui.line(x - s, y + s - 1f, x + s, y - s - 1f, r * 0.22f, Pal.hex("#4b515c"), a)
+        ui.line(x - s, y - s - 1f, x + s, y + s - 1f, r * 0.22f, Pal.hex("#5b3a14"), a)
+        ui.line(x - s, y + s - 1f, x + s, y - s - 1f, r * 0.22f, Pal.hex("#5b3a14"), a)
     }
 
     companion object {
         /** No screw: the spare holes are -1, -2, ... */
         private const val NONE = Int.MIN_VALUE
         private const val DOWN = (PI / 2).toFloat()
-        private val WOODS = listOf("#4a86b8", "#a65a2a", "#3fa62a", "#c9466a", "#d99a2b", "#7a5ab5").map { Pal.hex(it) }
+        private val WOODS = listOf("#4a86b8", "#a0522a", "#4fae26", "#c9466a").map { Pal.hex(it) }
     }
 }

@@ -1,20 +1,27 @@
 package com.pugroups.charara.logic
 
-import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
-/** A board screwed at its two end points; `layer` is its height in the pile (higher lies on top). */
+/** A board screwed at its two end points. Boards of one `layer` have one colour and lie at one height, so they stop each other. */
 class Plank(val a: Int, val b: Int, val layer: Int)
 
-class PlankCfg(val planks: Int, val spare: Int, val seed: Int) {
+/** `pick` is the number of the layout that PlankGen.search chose for this level (-1: not chosen yet). */
+class PlankCfg(val planks: Int, val spare: Int, val seed: Int, val pick: Int = -1) {
     val w = 4
     val h = 5
 
     companion object {
         const val COUNT = 22
+        /** Found with PlankGen.search, which is too slow to run on a phone; search again when the rules change (PlanksTest fails then). */
+        private val PICKS = intArrayOf(0, 2, 2, 0, 3, 2, 2, 6, 1, 0, 3, 7, 7, 0, 1, 1, 14, 8, 4, 3, 13, 21)
         fun of(ref: Int): PlankCfg {
             val k = ref.coerceIn(0, COUNT - 1)
-            return PlankCfg(5 + k * 8 / (COUNT - 1), if (k < 7) 3 else 2, 7300 + k * 61)
+            return PlankCfg(4 + k * 6 / (COUNT - 1), if (k < 15) 2 else 1, 7300 + k * 61, PICKS.getOrElse(k) { -1 })
         }
     }
 }
@@ -22,29 +29,36 @@ class PlankCfg(val planks: Int, val spare: Int, val seed: Int) {
 class PlankPuzzle(val cfg: PlankCfg, val planks: List<Plank>, val solution: List<Pair<Int, Int>>) {
     /** The grid points that have a screw at the start (point = y * w + x). */
     val joints: List<Int> = planks.flatMap { listOf(it.a, it.b) }.distinct().sorted()
-    /** Does plank p lie over grid point j (its ends included)? */
-    fun lies(p: Int, j: Int): Boolean {
-        val pl = planks[p]
-        val ax = pl.a % cfg.w; val ay = pl.a / cfg.w
-        val bx = pl.b % cfg.w; val by = pl.b / cfg.w
-        val x = j % cfg.w; val y = j / cfg.w
-        return (bx - ax) * (y - ay) == (by - ay) * (x - ax) && x in minOf(ax, bx)..maxOf(ax, bx) && y in minOf(ay, by)..maxOf(ay, by)
-    }
-    /** How long plank p is, in grid steps. */
+
+    /** How long plank p is between its two screws, in grid steps. */
     fun length(p: Int): Double {
         val pl = planks[p]
         return hypot((pl.a % cfg.w - pl.b % cfg.w).toDouble(), (pl.a / cfg.w - pl.b / cfg.w).toDouble())
     }
+
+    /** The direction from its screw `from` to its other one, as it was built: whole degrees, 0 to the right, 90 down. */
+    fun builtAngle(p: Int, from: Int): Int {
+        val pl = planks[p]
+        val to = if (pl.a == from) pl.b else pl.a
+        return Math.toDegrees(atan2((to / cfg.w - from / cfg.w).toDouble(), (to % cfg.w - from % cfg.w).toDouble())).roundToInt()
+    }
 }
 
 /**
- * Tapping a screw lifts it, and it goes into a free hole. A screw under a higher board cannot be reached. A board left on one
- * screw swings down and hangs from it (and may then cover other holes); a board with no screw left falls. A hole takes a
- * screw only when it is empty and no board lies over it. A screw put away can be moved again to another free hole.
+ * Tapping a screw lifts it, and it goes into a free hole. A board left on one screw swings down until it hangs straight, or
+ * until it comes to rest against something: a screw (also one that was put away in a hole of the board) or a board of its own
+ * colour. When what holds it up goes, it swings on. A board with no screw left falls. A hole takes a screw only when it is
+ * empty and no board lies over it. A screw put away can be moved again to another free hole.
  */
 class PlankGame(val puzzle: PlankPuzzle) {
+    private val w = puzzle.cfg.w
+
     /** Screws taken out, in order: the grid point each came from -> the hole it went to (-1, -2, ... are the spare holes). */
     val moved = LinkedHashMap<Int, Int>()
+
+    /** The direction of each board from the screw it hangs on, in degrees; it only counts for a board on one screw. */
+    val angle = IntArray(puzzle.planks.size) { 0 }
+    private val loose = BooleanArray(puzzle.planks.size)
 
     fun screwed(j: Int) = j !in moved
     fun present(p: Int) = screwed(puzzle.planks[p].a) || screwed(puzzle.planks[p].b)
@@ -61,15 +75,72 @@ class PlankGame(val puzzle: PlankPuzzle) {
         }
     }
 
-    /** Does board p, where it is now, lie over grid point j? */
-    fun over(p: Int, j: Int): Boolean {
-        if (!present(p)) return false
+    /** The two ends of board p when it points to `deg`: x1, y1, x2, y2 in grid steps. */
+    private fun ends(p: Int, deg: Int): DoubleArray {
         val o = pivot(p)
-        if (o < 0) return puzzle.lies(p, j)
-        val w = puzzle.cfg.w
-        val below = j / w - o / w
-        return j % w == o % w && below >= 0 && below <= puzzle.length(p) + 0.2
+        val pl = puzzle.planks[p]
+        if (o < 0) return doubleArrayOf((pl.a % w).toDouble(), (pl.a / w).toDouble(), (pl.b % w).toDouble(), (pl.b / w).toDouble())
+        val x = (o % w).toDouble()
+        val y = (o / w).toDouble()
+        val l = puzzle.length(p)
+        val d = (deg % 360 + 360) % 360
+        return doubleArrayOf(x, y, x + COS[d] * l, y + SIN[d] * l)
     }
+
+    /** How near board p, pointing to `deg`, comes to anything that would stop it: below 0 it is inside it. */
+    private fun room(p: Int, deg: Int): Double {
+        val e = ends(p, deg)
+        val o = pivot(p)
+        var best = 9.0
+        for (j in puzzle.joints) {
+            if (j == o || !(screwed(j) || moved.containsValue(j))) continue
+            best = minOf(best, pointDist((j % w).toDouble(), (j / w).toDouble(), e) - HALF - SCREW)
+        }
+        for (q in puzzle.planks.indices) {
+            if (q == p || puzzle.planks[q].layer != puzzle.planks[p].layer || !present(q)) continue
+            best = minOf(best, boardDist(e, ends(q, angle[q])) - 2 * HALF)
+        }
+        return best
+    }
+
+    private fun canPoint(p: Int, from: Int, to: Int): Boolean {
+        val r = room(p, to)
+        return r >= 0.0 || r > room(p, from)
+    }
+
+    /** Lets every loose board swing down, all together, a degree at a time, until each hangs straight or leans on something. */
+    private fun settle() {
+        for (p in puzzle.planks.indices) {
+            val o = pivot(p)
+            if (o >= 0 && !loose[p]) { loose[p] = true; angle[p] = puzzle.builtAngle(p, o) }
+        }
+        var any = true
+        var rounds = 0
+        while (any && rounds++ < 1000) {
+            any = false
+            for (p in puzzle.planks.indices) {
+                if (!present(p) || pivot(p) < 0) continue
+                val off = offDown(angle[p])
+                if (off == 0) continue
+                val next = angle[p] + (if (off > 0) -1 else 1)
+                if (canPoint(p, angle[p], next)) { angle[p] = next; any = true }
+            }
+        }
+    }
+
+    /** Does board p lean on something instead of hanging straight down? */
+    fun leans(p: Int) = present(p) && pivot(p) >= 0 && offDown(angle[p]) != 0
+
+    /** How many degrees board p could be turned from where it rests, in direction `by` (1 or -1), before it hits something. */
+    fun sweep(p: Int, by: Int): Int {
+        var n = 0
+        while (n < 170 && canPoint(p, angle[p] + n * by, angle[p] + (n + 1) * by)) n++
+        return n
+    }
+
+    /** Does board p, where it is now, lie over grid point j (so that no screw fits in)? */
+    fun over(p: Int, j: Int): Boolean =
+        present(p) && pointDist((j % w).toDouble(), (j / w).toDouble(), ends(p, angle[p])) < HALF + SCREW - 1e-6
 
     fun covered(j: Int) = puzzle.planks.indices.any { over(it, j) }
 
@@ -82,97 +153,146 @@ class PlankGame(val puzzle: PlankPuzzle) {
     val free get() = freeHoles().size
 
     /** Does the screw at this joint still hold a board? */
-    fun holds(j: Int) = screwed(j) && puzzle.planks.indices.any { present(it) && (puzzle.planks[it].a == j || puzzle.planks[it].b == j) }
+    fun holds(j: Int) = screwed(j) && puzzle.planks.any { it.a == j || it.b == j }
 
-    fun reachable(j: Int): Boolean {
-        if (!holds(j)) return false
-        var top = -1
-        for (p in puzzle.planks) if (p.a == j || p.b == j) top = maxOf(top, p.layer)
-        return puzzle.planks.indices.none {
-            val p = puzzle.planks[it]
-            p.a != j && p.b != j && p.layer > top && over(it, j)
-        }
-    }
+    /** Is there a screw put away in this hole? */
+    fun parked(hole: Int) = moved.containsValue(hole)
 
-    /** Is there a screw put away in this hole that can be taken out again? */
-    fun parked(hole: Int) = moved.containsValue(hole) && (hole < 0 || !covered(hole))
-
-    /** Moves the screw of joint j, or the one put away in hole j, to a free hole. */
+    /** Moves the screw of joint j, or the one put away in hole j, to a free hole; the boards swing to where they rest. */
     fun tap(j: Int, hole: Int): Boolean {
         if (hole !in freeHoles()) return false
-        if (j >= 0 && reachable(j)) { moved[j] = hole; return true }
-        if (!parked(j)) return false
-        val from = moved.entries.first { it.value == j }.key
-        moved[from] = hole
+        if (j >= 0 && holds(j)) moved[j] = hole
+        else {
+            if (!parked(j)) return false
+            moved[moved.entries.first { it.value == j }.key] = hole
+        }
+        settle()
         return true
     }
 
-    val lost get() = !won && (free <= 0 || puzzle.joints.none { reachable(it) })
+    val lost get() = !won && free <= 0
 
-    /** Moves (screw, hole) that bring every board down from here; null when there is no way. */
-    fun solve(limit: Int = 20000): List<Pair<Int, Int>>? {
-        val dead = HashSet<String>()
+    fun copy(): PlankGame {
         val g = PlankGame(puzzle)
         g.moved.putAll(moved)
+        angle.copyInto(g.angle)
+        loose.copyInto(g.loose)
+        return g
+    }
+
+    /** Moves (screw, hole) that bring every board down from here; null when no way was found. */
+    fun solve(limit: Int = 1500): List<Pair<Int, Int>>? {
+        val seen = HashSet<String>()
         val path = ArrayList<Pair<Int, Int>>()
-        fun go(): Boolean {
+        fun go(g: PlankGame): Boolean {
             if (g.won) return true
-            var from = 0L
-            var to = 0L
-            for ((j, h) in g.moved) { from = from or (1L shl j); to = to or (1L shl (if (h < 0) 40 - h else h)) }
-            val key = "$from:$to"
-            if (dead.size > limit || key in dead) return false
-            dead.add(key)
+            val key = g.moved.keys.sorted().joinToString(",") + "|" + g.moved.values.map { if (it < 0) -1 else it }.sorted().joinToString(",") +
+                "|" + puzzle.planks.indices.joinToString(",") { if (g.present(it) && g.pivot(it) >= 0) g.angle[it].toString() else "" }
+            if (seen.size > limit || !seen.add(key)) return false
             val holes = g.freeHoles()
             // the spare holes are all alike: one of them is enough to try
             val choices = holes.filter { it >= 0 } + listOfNotNull(holes.firstOrNull { it < 0 })
-            fun visit(j: Int): Boolean {
-                val before = LinkedHashMap(g.moved)
-                for (h in choices) {
-                    if (!g.tap(j, h)) continue
-                    path.add(j to h)
-                    if (go()) return true
-                    path.removeAt(path.lastIndex)
-                    g.moved.clear(); g.moved.putAll(before)
-                }
-                return false
+            for (j in puzzle.joints.filter { g.holds(it) } + g.moved.values.toList()) for (h in choices) {
+                if (j < 0 && h < 0) continue
+                val c = g.copy()
+                if (!c.tap(j, h)) continue
+                path.add(j to h)
+                if (go(c)) return true
+                path.removeAt(path.lastIndex)
             }
-            for (j in puzzle.joints) if (g.reachable(j) && visit(j)) return true
-            // then the screws put away, which may make room
-            for (h in g.moved.values.toList()) if (g.parked(h) && visit(h)) return true
             return false
         }
-        return if (go()) path else null
+        return if (go(copy())) path else null
+    }
+
+    companion object {
+        /** Half the width of a board, and how far a screw keeps a board's edge from its middle, in grid steps. */
+        const val HALF = 0.2
+        const val SCREW = 0.15
+        private val COS = DoubleArray(360) { cos(Math.toRadians(it.toDouble())) }
+        private val SIN = DoubleArray(360) { sin(Math.toRadians(it.toDouble())) }
+
+        /** Degrees from hanging straight down, -179..180. */
+        fun offDown(deg: Int): Int { val d = ((deg - 90) % 360 + 360) % 360; return if (d > 180) d - 360 else d }
+
+        fun pointDist(x: Double, y: Double, e: DoubleArray): Double {
+            val dx = e[2] - e[0]
+            val dy = e[3] - e[1]
+            val l = dx * dx + dy * dy
+            val t = if (l == 0.0) 0.0 else (((x - e[0]) * dx + (y - e[1]) * dy) / l).coerceIn(0.0, 1.0)
+            val px = e[0] + dx * t - x
+            val py = e[1] + dy * t - y
+            return sqrt(px * px + py * py)
+        }
+
+        fun boardDist(p: DoubleArray, q: DoubleArray): Double {
+            fun side(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double) = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+            val a = side(p[0], p[1], p[2], p[3], q[0], q[1])
+            val b = side(p[0], p[1], p[2], p[3], q[2], q[3])
+            val c = side(q[0], q[1], q[2], q[3], p[0], p[1])
+            val d = side(q[0], q[1], q[2], q[3], p[2], p[3])
+            if (a * b < 0 && c * d < 0) return 0.0
+            return minOf(minOf(pointDist(p[0], p[1], q), pointDist(p[2], p[3], q)), minOf(pointDist(q[0], q[1], p), pointDist(q[2], q[3], p)))
+        }
     }
 }
 
 object PlankGen {
-    /** A level that can always be cleared: the same config gives the same level. */
+    /** Boards of this many heights at most: few, so that many of them can stop each other. */
+    private const val LAYERS = 4
+
+    /** The level of this config; it can always be cleared. */
     fun make(cfg: PlankCfg): PlankPuzzle {
-        for (attempt in 0 until 600) {
-            val p = build(cfg, Rng(cfg.seed + attempt * 7919)) ?: continue
-            val g = PlankGame(p)
-            // some screws start out under a board, so the order matters
-            if (p.joints.count { !g.reachable(it) } < minOf(4, cfg.planks / 3)) continue
-            val solution = g.solve() ?: continue
-            return PlankPuzzle(cfg, p.planks, solution)
+        val p = build(cfg, Rng(cfg.seed + (if (cfg.pick >= 0) cfg.pick else search(cfg)) * 7919)) ?: error("no plank level for seed ${cfg.seed}")
+        return PlankPuzzle(cfg, p.planks, PlankGame(p).solve() ?: error("plank level ${cfg.seed} cannot be cleared"))
+    }
+
+    /** The number of a layout that can be cleared; of a few, the one in which careless play goes wrong most often (the first ones are easy). */
+    fun search(cfg: PlankCfg): Int {
+        var best = -1
+        var bestScore = -1
+        var found = 0
+        val easy = cfg.planks <= 4
+        for (attempt in 0 until 3000) {
+            val rng = Rng(cfg.seed + attempt * 7919)
+            val p = build(cfg, rng) ?: continue
+            if (PlankGame(p).solve(300) == null) continue
+            var score = 0
+            repeat(8) {
+                val g = PlankGame(p)
+                var leaned = false
+                while (!g.won && !g.lost) {
+                    val js = p.joints.filter { j -> g.holds(j) }
+                    val hs = g.freeHoles()
+                    g.tap(js[rng.int(js.size)], hs[rng.int(hs.size)])
+                    if (p.planks.indices.any { i -> g.leans(i) }) leaned = true
+                }
+                if (leaned) score += 1
+                if (g.lost) score += if (easy) 0 else 3
+            }
+            if (score > bestScore) { bestScore = score; best = attempt }
+            if (++found >= 8) break
         }
-        error("no plank level for seed ${cfg.seed}")
+        return best
     }
 
     private fun build(cfg: PlankCfg, rng: Rng): PlankPuzzle? {
+        val w = cfg.w
+        fun line(a: Int, b: Int) = doubleArrayOf((a % w).toDouble(), (a / w).toDouble(), (b % w).toDouble(), (b / w).toDouble())
         val planks = ArrayList<Plank>()
-        val used = HashSet<Int>()
+        val joints = HashSet<Int>()
         var tries = 0
-        while (planks.size < cfg.planks && tries++ < 500) {
-            val a = rng.int(cfg.w * cfg.h)
-            val b = rng.int(cfg.w * cfg.h)
-            val dx = abs(a % cfg.w - b % cfg.w)
-            val dy = abs(a / cfg.w - b / cfg.w)
-            if (a == b || !(dx == 0 || dy == 0 || dx == dy) || maxOf(dx, dy) > 3) continue
-            val key = minOf(a, b) * 100 + maxOf(a, b)
-            if (!used.add(key)) continue
-            planks.add(Plank(a, b, planks.size))
+        while (planks.size < cfg.planks && tries++ < 400) {
+            // most boards share a screw with one that is there already
+            val a = if (joints.isEmpty() || rng.next() < 0.25) rng.int(w * cfg.h) else joints.sorted()[rng.int(joints.size)]
+            val b = rng.int(w * cfg.h)
+            val e = line(a, b)
+            if (a == b || hypot(e[2] - e[0], e[3] - e[1]) > 3.7 || planks.any { (it.a == a && it.b == b) || (it.a == b && it.b == a) }) continue
+            // a board lies over no screw but its own two
+            if (joints.any { it != a && it != b && PlankGame.pointDist((it % w).toDouble(), (it / w).toDouble(), e) < 0.42 }) continue
+            if (planks.any { p -> listOf(a, b).any { it != p.a && it != p.b && PlankGame.pointDist((it % w).toDouble(), (it / w).toDouble(), line(p.a, p.b)) < 0.42 } }) continue
+            val layer = (0 until LAYERS).firstOrNull { l -> planks.none { it.layer == l && PlankGame.boardDist(line(it.a, it.b), e) < 0.5 } } ?: continue
+            planks.add(Plank(a, b, layer)); joints.add(a); joints.add(b)
         }
         return if (planks.size == cfg.planks) PlankPuzzle(cfg, planks, emptyList()) else null
     }

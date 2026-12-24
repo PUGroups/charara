@@ -106,6 +106,9 @@ class RopeGame(val puzzle: RopePuzzle) {
         return g
     }
 
+    /** What the ropes would do if `peg` went to `hole` (the game itself does not change). */
+    fun preview(peg: Int, hole: Int): RopeGame = copy().also { it.move(peg, hole) }
+
     private fun options(): List<Pair<Int, Int>> {
         val open = (0 until holes).filter { empty(it) }
         return pegs.indices.filter { !gone[it / 2] }.flatMap { p -> open.map { p to it } }
