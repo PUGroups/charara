@@ -84,13 +84,13 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         // the puzzle kinds that came later: the level opens, a hint is shown, then one scripted move
         val kinds = listOf(
             "water" to LevelType.WATER, "nuts" to LevelType.NUTS, "rects" to LevelType.RECTS, "arrows" to LevelType.ARROWS,
-            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB, "trivia" to LevelType.TRIVIA, "bus" to LevelType.BUS, "rings" to LevelType.RINGS, "planks" to LevelType.PLANKS
+            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB, "trivia" to LevelType.TRIVIA, "bus" to LevelType.BUS, "rings" to LevelType.RINGS, "planks" to LevelType.PLANKS, "path" to LevelType.PATH
         )
         for ((name, type) in kinds) {
             step(name, 20) { app.closeModal(); val i = firstOf(type); unlockTo(i); app.startLevel(i) }
             step(name + "_hint", 45) { demo(0) }
             step(name + "_move", if (type == LevelType.ARROWS) 7 else 36) { demo(1) }
-            if (type == LevelType.ARROWS || type == LevelType.BLOCKS || type == LevelType.BUS || type == LevelType.RINGS || type == LevelType.PLANKS) step(name + "_after", 40) { }
+            if (type == LevelType.ARROWS || type == LevelType.BLOCKS || type == LevelType.BUS || type == LevelType.RINGS || type == LevelType.PLANKS || type == LevelType.PATH) step(name + "_after", 40) { }
             if (type == LevelType.TRIVIA) {
                 // the next question, then a hint that crosses two wrong answers out
                 step("trivia_next", 45) { demo(2) }
