@@ -123,7 +123,7 @@ jobs:
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libglu1-mesa libxrandr2 libxcursor1 libxi6 libxinerama1 libxxf86vm1
           mkdir -p /tmp/shots
           export LIBGL_ALWAYS_SOFTWARE=1
-          xvfb-run -a -s "-screen 0 1280x1700x24" ./gradlew --no-daemon --console=plain :desktop:run --args="--shots /tmp/shots 720 1280" 2>&1 | tee shots.log
+          xvfb-run -a -s "-screen 0 1280x1700x24" ./gradlew --no-daemon --console=plain :desktop:run --args="--shots /tmp/shots 720 1600" 2>&1 | tee shots.log
 
       - name: Publish the build report
         if: always()
