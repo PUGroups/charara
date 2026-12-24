@@ -22,14 +22,14 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
     private var finishAt = -1f
     private var over = false
     private var lost = false
-    private var hintId = -1
+    private var hintId = NONE
     private var hintHole = 0
     private var hintAt = -10f
-    private var bumpId = -1
+    private var bumpId = NONE
     private var bumpAt = -10f
 
-    /** The screw that is lifted and waits for a hole (-1: none). */
-    private var lifted = -1
+    /** The screw that is lifted and waits for a hole (NONE: none). */
+    private var lifted = NONE
     private class Fly(val from: Int, val to: Int, var t: Float = 0f)
     private var fly: Fly? = null
     private val fallAt = HashMap<Int, Float>()
@@ -46,15 +46,15 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
 
     private fun restart() {
         game = PlankGame(puzzle)
-        fallAt.clear(); angle.clear(); spin.clear(); hung.clear(); fly = null; lifted = -1
-        over = false; lost = false; finishAt = -1f; hintId = -1
+        fallAt.clear(); angle.clear(); spin.clear(); hung.clear(); fly = null; lifted = NONE
+        over = false; lost = false; finishAt = -1f; hintId = NONE
         api.sfx.swap()
     }
 
     private fun lift(j: Int) {
-        if (over || !game.holds(j)) return
-        if (lifted == j) { lifted = -1; api.sfx.swap(); return }
-        if (!game.reachable(j)) {
+        if (over || !(game.holds(j) || game.moved.containsValue(j))) return
+        if (lifted == j) { lifted = NONE; api.sfx.swap(); return }
+        if (!(if (game.holds(j)) game.reachable(j) else game.parked(j))) {
             bumpId = j; bumpAt = t
             api.sfx.jam()
             api.toast("هذا البرغي تحت لوح، فكّ ما فوقه أولاً.", 1.8f)
@@ -66,10 +66,10 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
 
     private fun drop(hole: Int) {
         val j = lifted
-        if (over || j < 0) return
+        if (over || j == NONE) return
         val before = puzzle.planks.indices.filter { game.present(it) }
         if (!game.tap(j, hole)) return
-        lifted = -1; hintId = -1
+        lifted = NONE; hintId = NONE
         fly = Fly(j, hole)
         var fell = false
         for (p in before) {
@@ -156,15 +156,15 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         if (ui.ptr.tap && !over && ui.enabled && fly == null) {
             val hit = holes.map { it to hypot(ui.ptr.tapX - px(it), ui.ptr.tapY - py(it)) }
                 .filter { it.second < cs * 0.45f }.minByOrNull { it.second }?.first
-            if (hit != null) { if (hit >= 0 && game.holds(hit)) lift(hit) else drop(hit) }
+            if (hit != null) { if ((hit >= 0 && game.holds(hit)) || game.moved.containsValue(hit)) lift(hit) else drop(hit) }
         }
-        if (hintId >= 0 && t - hintAt > 4f) hintId = -1
+        if (hintId != NONE && t - hintAt > 4f) hintId = NONE
 
         val open = game.freeHoles()
         for (h in holes) {
             hole(ui, px(h), py(h), if (h < 0) screwR else screwR * 0.8f)
-            val wanted = hintId >= 0 && h == hintHole
-            if (h in open && (lifted >= 0 || wanted))
+            val wanted = hintId != NONE && h == hintHole
+            if (h in open && (lifted != NONE || wanted))
                 ui.circle(px(h), py(h), screwR * 0.5f, if (wanted) Pal.GOLD else Pal.hex("#44b86a"), 0.6f + 0.3f * sin(t * 8f))
         }
 
@@ -201,8 +201,12 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
             // a screw under a board shows faintly through it
             screw(ui, px(j) + k, py(j), screwR, if (game.reachable(j) || !game.holds(j)) 1f else 0.38f)
         }
-        for (spot in game.moved.values) if (f == null || spot != f.to) screw(ui, px(spot), py(spot), screwR, 1f)
-        if (lifted >= 0) {
+        for (spot in game.moved.values) {
+            if (spot == lifted || (f != null && spot == f.to)) continue
+            if (spot == hintId) ui.circle(px(spot), py(spot), screwR * 1.6f, Pal.GOLD, 0.75f + 0.25f * sin(t * 8f))
+            screw(ui, px(spot), py(spot), screwR, if (spot < 0 || !game.covered(spot)) 1f else 0.38f)
+        }
+        if (lifted != NONE) {
             // unscrewed and held above its hole
             val x = px(lifted); val y = py(lifted)
             ui.line(x, y - screwR * 1.3f, x, y, screwR * 0.6f, Pal.hex("#8b929e"))
@@ -218,7 +222,7 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
         if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over)) restart()
-        ui.text(if (lifted >= 0) "اختر ثقبًا فارغًا" else "المس برغيًا لترفعه", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
+        ui.text(if (lifted != NONE) "اختر ثقبًا فارغًا" else "المس برغيًا لترفعه", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 
     private fun hole(ui: Ui, x: Float, y: Float, r: Float) {
@@ -253,6 +257,8 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
     }
 
     companion object {
+        /** No screw: the spare holes are -1, -2, ... */
+        private const val NONE = Int.MIN_VALUE
         private const val DOWN = (PI / 2).toFloat()
         private val WOODS = listOf("#4a86b8", "#a65a2a", "#3fa62a", "#c9466a", "#d99a2b", "#7a5ab5").map { Pal.hex(it) }
     }

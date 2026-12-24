@@ -80,7 +80,8 @@ class PathView(private val api: GameApi, private val cfg: PathCfg) : GameView() 
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
-        if (started && !over && rolled < 0f) {
+        // the clock stands still while a menu is open
+        if (started && !over && rolled < 0f && ui.enabled) {
             left -= minOf(dt, 0.25f)
             if (left <= 0f) { left = 0f; over = true; lost = true; drawing = false; finishAt = t + 0.6f; api.sfx.jam() }
         }

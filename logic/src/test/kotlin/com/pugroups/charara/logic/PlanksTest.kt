@@ -14,4 +14,16 @@ class PlanksTest {
             assertTrue(g.won, "level $ref is not cleared")
         }
     }
+
+    @Test fun aScrewPutAwayCanBeMovedAgain() {
+        val p = PlankGen.make(PlankCfg.of(0))
+        val g = PlankGame(p)
+        val j = p.joints.first { g.reachable(it) }
+        assertTrue(g.tap(j, -1))
+        assertTrue(g.parked(-1) && -1 !in g.freeHoles())
+        assertTrue(g.tap(-1, -2))
+        assertTrue(-1 in g.freeHoles() && -2 !in g.freeHoles())
+        assertTrue(!g.tap(-1, -3), "there is no screw left in that hole")
+        assertTrue(!g.screwed(j))
+    }
 }

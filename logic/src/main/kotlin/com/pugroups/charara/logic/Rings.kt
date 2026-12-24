@@ -12,27 +12,34 @@ class Link(val holder: Int, val held: Int, val dir: Int)
 /** A ring on the grid. A hub is closed and only holds; the others have one gap. `stub` is a loose rod that turns with the ring (-1: none). */
 class Ring(val id: Int, val x: Int, val y: Int, val hub: Boolean, val gap: Int, val stub: Int)
 
-class RingCfg(val w: Int, val h: Int, val stubs: Int, val seed: Int) {
+/** `count` rings stand on a w x h grid; the other places stay empty. */
+class RingCfg(val w: Int, val h: Int, val count: Int, val stubs: Int, val seed: Int) {
     companion object {
         const val COUNT = 22
         fun of(ref: Int): RingCfg {
             val k = ref.coerceIn(0, COUNT - 1)
-            return RingCfg(if (k < 6) 3 else 4, if (k < 4) 3 else if (k < 12) 4 else 5, if (k < 3) 0 else minOf(4, 1 + k / 5), 9100 + k * 53)
+            return RingCfg(if (k < 6) 3 else 4, if (k < 4) 3 else if (k < 12) 4 else 5, 4 + k * 10 / (COUNT - 1), if (k < 3) 0 else minOf(3, 1 + k / 7), 9100 + k * 53)
         }
     }
 }
 
-class RingPuzzle(val cfg: RingCfg, val rings: List<Ring>, val links: List<Link>, val solution: List<Int>)
+/** A quarter turn of ring `id`: `by` is 1 clockwise, -1 the other way. */
+data class Turn(val id: Int, val by: Int)
+
+class RingPuzzle(val cfg: RingCfg, val rings: List<Ring>, val links: List<Link>, val solution: List<Turn>)
 
 /**
- * Tapping a ring turns it a quarter clockwise. A ring cannot turn while it holds another, while its loose rod would hit a
- * neighbour, or while a neighbour's loose rod sits in its gap. A clip comes off when the gap reaches it; a ring with no
- * clip on either side falls off the board.
+ * A ring is turned a quarter at a time, either way. It cannot turn while it holds another, while one of its loose rods would
+ * hit a neighbour, or while a neighbour's loose rod sits in its gap. A clip comes off when the gap reaches it; its rod stays
+ * on the ring it belongs to and gets in the way from then on. A ring with no clip on either side falls off the board.
  */
 class RingGame(val puzzle: RingPuzzle) {
     private val n = puzzle.rings.size
     val gap = IntArray(n) { puzzle.rings[it].gap }
-    val stub = IntArray(n) { puzzle.rings[it].stub }
+    /** The loose rods of each ring, one bit for each direction. */
+    val rods = IntArray(n) { val d = puzzle.rings[it].stub; if (d >= 0) 1 shl d else 0 }
+    /** Those that still lie where their clip came off: the ring that got away slides past them. */
+    private val resting = IntArray(n)
     val on = BooleanArray(puzzle.links.size) { true }
     private val at = IntArray(puzzle.cfg.w * puzzle.cfg.h) { -1 }.also { a -> for (r in puzzle.rings) a[r.y * puzzle.cfg.w + r.x] = r.id }
 
@@ -40,6 +47,7 @@ class RingGame(val puzzle: RingPuzzle) {
     val won get() = on.none { it }
     fun present(id: Int) = puzzle.links.indices.any { on[it] && (puzzle.links[it].holder == id || puzzle.links[it].held == id) }
     fun holds(id: Int) = puzzle.links.indices.any { on[it] && puzzle.links[it].holder == id }
+    fun hasRod(id: Int, dir: Int) = rods[id] shr dir and 1 == 1
 
     private fun neighbour(id: Int, dir: Int): Int {
         val r = puzzle.rings[id]
@@ -50,63 +58,71 @@ class RingGame(val puzzle: RingPuzzle) {
         return if (o >= 0 && present(o)) o else -1
     }
 
-    fun canTurn(id: Int): Boolean {
+    fun canTurn(id: Int, by: Int): Boolean {
         if (!present(id) || puzzle.rings[id].hub || holds(id)) return false
-        if (stub[id] >= 0) {
-            val d = (stub[id] + 1) % 4
-            val o = neighbour(id, d)
-            if (o >= 0 && (puzzle.rings[o].hub || gap[o] != (d + 2) % 4 || stub[o] == (d + 2) % 4)) return false
-        }
         for (d in 0 until 4) {
             val o = neighbour(id, d)
-            if (o >= 0 && stub[o] == (d + 2) % 4) return false
+            if (o < 0) continue
+            val back = (d + 2) % 4
+            if (hasRod(o, back) && resting[o] shr back and 1 == 0) return false
+            // the rod that comes to point this way needs the neighbour's gap, and an empty one
+            if (hasRod(id, (d - by + 4) % 4) && (puzzle.rings[o].hub || gap[o] != back || hasRod(o, back))) return false
         }
         return true
     }
 
+    private fun turned(mask: Int, by: Int) = (if (by > 0) (mask shl 1) or (mask shr 3) else (mask shr 1) or (mask shl 3)) and 15
+
     /** Turns the ring; returns the clips that came off, or null when it cannot turn. */
-    fun tap(id: Int): List<Int>? {
-        if (!canTurn(id)) return null
-        gap[id] = (gap[id] + 1) % 4
-        if (stub[id] >= 0) stub[id] = (stub[id] + 1) % 4
+    fun turn(id: Int, by: Int): List<Int>? {
+        if (!canTurn(id, by)) return null
+        gap[id] = (gap[id] + by + 4) % 4
+        rods[id] = turned(rods[id], by)
+        resting[id] = 0
         val off = puzzle.links.indices.filter { on[it] && puzzle.links[it].held == id && puzzle.links[it].dir == gap[id] }
-        for (i in off) on[i] = false
+        for (i in off) {
+            on[i] = false
+            val l = puzzle.links[i]
+            val bit = 1 shl (l.dir + 2) % 4
+            rods[l.holder] = rods[l.holder] or bit
+            resting[l.holder] = resting[l.holder] or bit
+        }
         return off
     }
 
     private fun copy(): RingGame {
         val g = RingGame(puzzle)
-        gap.copyInto(g.gap); stub.copyInto(g.stub); on.copyInto(g.on)
+        gap.copyInto(g.gap); rods.copyInto(g.rods); resting.copyInto(g.resting); on.copyInto(g.on)
         return g
     }
 
-    private fun key(): String = buildString { for (i in 0 until n) { append(gap[i]); append(stub[i] + 1) } }
+    private fun key(): String = buildString { for (i in 0 until n) { append((gap[i] + 48).toChar()); append((rods[i] + 48).toChar()); append((resting[i] + 48).toChar()) } }
 
-    /** The shortest taps that take one more clip off, or null when there are none. */
-    fun nextRelease(limit: Int = 4000): List<Int>? {
+    /** The shortest turns that take one more clip off, or null when there are none. */
+    fun nextRelease(limit: Int = 4000): List<Turn>? {
         val seen = hashSetOf(key())
-        val queue = ArrayDeque<Pair<RingGame, List<Int>>>()
+        val queue = ArrayDeque<Pair<RingGame, List<Turn>>>()
         queue.add(copy() to emptyList())
         while (queue.isNotEmpty() && seen.size < limit) {
             val (g, path) = queue.removeFirst()
-            for (r in puzzle.rings) {
-                if (!g.canTurn(r.id)) continue
+            for (r in puzzle.rings) for (by in intArrayOf(1, -1)) {
+                if (!g.canTurn(r.id, by)) continue
                 val c = g.copy()
-                val off = c.tap(r.id) ?: continue
-                if (off.isNotEmpty()) return path + r.id
-                if (seen.add(c.key())) queue.add(c to path + r.id)
+                val off = c.turn(r.id, by) ?: continue
+                if (off.isNotEmpty()) return path + Turn(r.id, by)
+                if (seen.add(c.key())) queue.add(c to path + Turn(r.id, by))
             }
         }
         return null
     }
 
-    /** Taps that clear the board from here, taking one clip off at a time; null when stuck. */
-    fun solve(): List<Int>? {
+    /** Turns that clear the board from here, taking one clip off at a time; null when stuck. */
+    fun solve(): List<Turn>? {
         val g = copy()
-        val all = ArrayList<Int>()
+        val all = ArrayList<Turn>()
         while (!g.won) {
             val step = g.nextRelease() ?: return null
-            for (id in step) g.tap(id)
+            for (m in step) g.turn(m.id, m.by)
             all.addAll(step)
         }
         return all
@@ -125,22 +141,34 @@ object RingGen {
     }
 
     private fun build(cfg: RingCfg, rng: Rng): RingPuzzle? {
-        val n = cfg.w * cfg.h
+        // a connected patch of places
+        val cells = ArrayList<Int>()
+        fun beside(c: Int): List<Int> = (0 until 4).mapNotNull { d ->
+            val x = c % cfg.w + RingDirs.DX[d]
+            val y = c / cfg.w + RingDirs.DY[d]
+            if (x in 0 until cfg.w && y in 0 until cfg.h) y * cfg.w + x else null
+        }
+        cells.add(rng.int(cfg.w * cfg.h))
+        while (cells.size < cfg.count) {
+            val next = cells.flatMap { beside(it) }.filter { it !in cells }.distinct()
+            cells.add(next[rng.int(next.size)])
+        }
+        val n = cells.size
+        fun ringAt(i: Int, d: Int): Int {
+            val x = cells[i] % cfg.w + RingDirs.DX[d]
+            val y = cells[i] / cfg.w + RingDirs.DY[d]
+            return if (x in 0 until cfg.w && y in 0 until cfg.h) cells.indexOf(y * cfg.w + x) else -1
+        }
         val rank = rng.shuffle(MutableList(n) { it })
         val links = ArrayList<Link>()
-        fun join(a: Int, b: Int, dirAB: Int) {
-            // the one with the lower rank is held and comes free first
-            if (rank[a] < rank[b]) links.add(Link(b, a, dirAB)) else links.add(Link(a, b, (dirAB + 2) % 4))
-        }
         val pairs = ArrayList<IntArray>()
-        for (i in 0 until n) {
-            if (i % cfg.w < cfg.w - 1) pairs.add(intArrayOf(i, i + 1, 1))
-            if (i + cfg.w < n) pairs.add(intArrayOf(i, i + cfg.w, 2))
-        }
+        for (i in 0 until n) for (d in 1..2) { val o = ringAt(i, d); if (o >= 0) pairs.add(intArrayOf(i, o, d)) }
         rng.shuffle(pairs)
         val linked = BooleanArray(n)
-        for (p in pairs) if (!linked[p[0]] || !linked[p[1]] || rng.next() < 0.3) {
-            join(p[0], p[1], p[2]); linked[p[0]] = true; linked[p[1]] = true
+        for ((a, b, d) in pairs) if (!linked[a] || !linked[b] || rng.next() < 0.3) {
+            // the one with the lower rank is held and comes free first
+            if (rank[a] < rank[b]) links.add(Link(b, a, d)) else links.add(Link(a, b, (d + 2) % 4))
+            linked[a] = true; linked[b] = true
         }
         val gaps = IntArray(n)
         val hub = BooleanArray(n)
@@ -152,18 +180,16 @@ object RingGen {
             gaps[i] = free[rng.int(free.size)]
         }
         val stubs = IntArray(n) { -1 }
-        // loose rods start by pointing out of the board
-        val edge = rng.shuffle((0 until n).filter { !hub[it] && (it % cfg.w == 0 || it % cfg.w == cfg.w - 1 || it < cfg.w || it >= n - cfg.w) }.toMutableList())
-        val apart = ArrayList<Int>()
-        for (i in edge) if (apart.size < cfg.stubs && apart.none { kotlin.math.abs(it % cfg.w - i % cfg.w) + kotlin.math.abs(it / cfg.w - i / cfg.w) < 2 }) apart.add(i)
-        if (apart.size < cfg.stubs) return null
-        for (i in apart) {
-            val x = i % cfg.w
-            val y = i / cfg.w
-            val out = (0 until 4).filter { d -> x + RingDirs.DX[d] !in 0 until cfg.w || y + RingDirs.DY[d] !in 0 until cfg.h }
+        // loose rods start by pointing at an empty place, on rings that do not touch
+        var left = cfg.stubs
+        for (i in rng.shuffle((0 until n).filter { !hub[it] }.toMutableList())) {
+            val out = (0 until 4).filter { ringAt(i, it) < 0 }
+            if (left == 0 || out.isEmpty() || (0 until 4).any { d -> ringAt(i, d).let { it >= 0 && stubs[it] >= 0 } }) continue
             stubs[i] = out[rng.int(out.size)]
+            left--
         }
-        val rings = (0 until n).map { Ring(it, it % cfg.w, it / cfg.w, hub[it], gaps[it], stubs[it]) }
+        if (left > 0) return null
+        val rings = (0 until n).map { Ring(it, cells[it] % cfg.w, cells[it] / cfg.w, hub[it], gaps[it], stubs[it]) }
         return RingPuzzle(cfg, rings, links, emptyList())
     }
 }

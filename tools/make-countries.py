@@ -189,3 +189,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # the boards made in the game go in last, or their levels would be lost
+    import runpy
+    runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-boards.py"), run_name="__main__")

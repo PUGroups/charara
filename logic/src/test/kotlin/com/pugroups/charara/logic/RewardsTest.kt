@@ -241,6 +241,8 @@ class RewardsTest {
         assertTrue(Store.isSave(s.toJson()))
         assertFalse(Store.isSave("hello"))
         assertTrue(Store.restore(s.toJson()).puzzleSolved(100))
+        // the phone's date was far ahead and was put right: the puzzle of the real day is open
+        assertFalse(s.puzzleSolved(60))
     }
 
     // ---------- the sky ----------
@@ -411,5 +413,20 @@ class RewardsTest {
         assertEquals(6, c.chapterStars(s, 0))
         assertEquals(0, c.chapterStars(s, 1))
         assertEquals(3, c.current(s))
+    }
+
+    /** A player who had passed the levels before the new kinds came is not called back to the start. */
+    @Test fun addedLevelsBehindThePlayerDoNotCallHimBack() {
+        val levels = Cases.data.levels
+        val c = Campaign(levels)
+        val old = levels.filter { it.type != LevelType.PLANKS && it.type != LevelType.PATH && it.type != LevelType.ROPES }
+        val s = Store()
+        for (l in old.take(100)) s.record(l.id, 3)
+        val next = c.current(s)
+        assertTrue(next >= c.indexOf(old[99].id), "next is ${levels[next].id}")
+        assertTrue(c.unlocked(s, next))
+        // when everything else is done, the ones left behind are next
+        for (l in old) s.record(l.id, 3)
+        assertEquals(levels.indexOfFirst { !s.done(it.id) }, c.current(s))
     }
 }

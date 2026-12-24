@@ -6,11 +6,13 @@ import com.pugroups.charara.logic.RingCfg
 import com.pugroups.charara.logic.RingDirs
 import com.pugroups.charara.logic.RingGame
 import com.pugroups.charara.logic.RingGen
+import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Linked rings: tapping a ring turns it a quarter. A clip comes off a ring when the gap reaches it, and a ring with nothing
+ * Linked rings: dragging a ring round turns it either way, tapping it turns it a quarter to the right. A clip comes off a ring when the gap reaches it, and a ring with nothing
  * left on it falls away. Rings that hold others, and loose rods in the way, decide the order.
  */
 class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView() {
@@ -26,6 +28,12 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
     private var bumpId = -1
     private var bumpAt = -10f
     private val turnAt = HashMap<Int, Float>()
+    private val turnBy = HashMap<Int, Int>()
+    /** The ring under the finger, the angle the finger was last seen at and how far it has gone round since the last quarter. */
+    private var grab = -1
+    private var grabAngle = 0f
+    private var grabbed = 0f
+    private var hintBy = 1
     private val fallAt = HashMap<Int, Float>()
 
     init {
@@ -35,23 +43,23 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
 
     private fun restart() {
         game = RingGame(puzzle)
-        taps = 0; over = false; finishAt = -1f; hintId = -1
+        taps = 0; over = false; finishAt = -1f; hintId = -1; grab = -1
         turnAt.clear(); fallAt.clear()
         api.sfx.swap()
     }
 
-    private fun tapRing(id: Int) {
+    private fun turnRing(id: Int, by: Int) {
         if (over || id < 0 || !game.present(id)) return
         val before = puzzle.rings.filter { game.present(it.id) }.map { it.id }
-        val off = game.tap(id)
+        val off = game.turn(id, by)
         if (off == null) {
             bumpId = id; bumpAt = t
             api.sfx.jam()
-            api.toast(if (puzzle.rings[id].hub || game.holds(id)) "هذه الحلقة تمسك غيرها، حرّر ما تمسكه أولاً." else "قضيب سائب يمنعها من الدوران.", 1.8f)
+            api.toast(if (puzzle.rings[id].hub || game.holds(id)) "هذه الحلقة تمسك غيرها، حرّر ما تمسكه أولاً." else "قضيب سائب يمنعها من هذا الاتجاه.", 1.8f)
             return
         }
         taps++
-        turnAt[id] = t
+        turnAt[id] = t; turnBy[id] = by
         hintId = -1
         for (r in before) if (!game.present(r)) fallAt[r] = t
         if (off.isEmpty()) api.sfx.swap() else api.sfx.chime()
@@ -62,14 +70,14 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         if (over) return false
         val path = game.solve()
         if (path == null || path.isEmpty()) { api.toast("انسدّ الطريق، ابدأ من جديد."); return false }
-        hintId = path[0]; hintAt = t; hints++
+        hintId = path[0].id; hintBy = path[0].by; hintAt = t; hints++
         api.sfx.chime()
         return true
     }
 
     override fun demo(stage: Int) {
         if (stage == 0) hint()
-        else for (id in puzzle.solution.take(puzzle.solution.size / 2)) tapRing(id)
+        else for (m in puzzle.solution.take(puzzle.solution.size / 2)) turnRing(m.id, m.by)
     }
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
@@ -78,7 +86,7 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
             finishAt = -1f
             val spare = taps - puzzle.solution.size
             val stars = if (hints == 0 && spare <= 3) 3 else if (hints <= 1 && spare <= 10) 2 else 1
-            api.win(stars, "فككتَ كل الحلقات في $taps لمسة.")
+            api.win(stars, "فككتَ كل الحلقات في $taps دورة.")
         }
         api.pill("الحلقات " + game.left)
 
@@ -94,13 +102,35 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         val rad = cs * 0.34f
         val th = cs * 0.11f
 
-        if (ui.ptr.tap && !over && ui.enabled) {
-            val hit = puzzle.rings.firstOrNull {
-                val dx = ui.ptr.tapX - cx(it); val dy = ui.ptr.tapY - cy(it)
-                game.present(it.id) && dx * dx + dy * dy < cs * cs * 0.21f
+        val p = ui.ptr
+        fun ringAt(x: Float, y: Float) = puzzle.rings.firstOrNull {
+            val dx = x - cx(it); val dy = y - cy(it)
+            game.present(it.id) && dx * dx + dy * dy < cs * cs * 0.21f
+        }?.id ?: -1
+        if (ui.enabled && !over) {
+            if (p.pressed) {
+                grab = ringAt(p.x, p.y); grabbed = 0f
+                if (grab >= 0) grabAngle = atan2(p.y - cy(puzzle.rings[grab]), p.x - cx(puzzle.rings[grab]))
             }
-            if (hit != null) tapRing(hit.id)
+            if (grab >= 0 && p.down) {
+                val now = atan2(p.y - cy(puzzle.rings[grab]), p.x - cx(puzzle.rings[grab]))
+                var d = now - grabAngle
+                if (d > PI) d -= (2 * PI).toFloat()
+                if (d < -PI) d += (2 * PI).toFloat()
+                grabAngle = now
+                grabbed += d
+                if (kotlin.math.abs(grabbed) > PI / 4) {
+                    val by = if (grabbed > 0f) 1 else -1
+                    val id = grab
+                    grabbed -= by * (PI / 2).toFloat()
+                    turnRing(id, by)
+                    // a ring that is stopped or gone is let go
+                    if (turnAt[id] != t || !game.present(id)) grab = -1
+                }
+            }
+            if (p.tap) ringAt(p.tapX, p.tapY).let { if (it >= 0 && turnAt[it] != t) turnRing(it, 1) }
         }
+        if (!p.down) grab = -1
         if (hintId >= 0 && t - hintAt > 4f) hintId = -1
 
         // rods first, under the rings: each has the colour of the ring it belongs to
@@ -123,22 +153,32 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
             val y = cy(r) + f * f * cs * 2f
             val turn = turnAt[r.id]
             // the turn is shown from a quarter back to where the ring now stands
-            val back = if (turn != null) (1f - Ease.outCubic(((t - turn) / 0.18f).coerceIn(0f, 1f))) * -90f else 0f
+            val back = if (turn != null) (1f - Ease.outCubic(((t - turn) / 0.18f).coerceIn(0f, 1f))) * -90f * (turnBy[r.id] ?: 1) else 0f
             if (r.id == hintId) ui.circle(x, y, rad + th * 1.4f, Pal.GOLD, 0.6f + 0.3f * sin(t * 8f))
             if (r.id == hintId) ui.circle(x, y, rad - th, Pal.hex("#f6ead2"))
             val c = color(r)
             val gapDeg = if (r.hub) -1000f else game.gap[r.id] * 90f - 90f + back
             arc(ui, x + 3f, y + 6f, rad, th, Pal.BLACK, 0.16f * a, gapDeg)
-            val s = game.stub[r.id]
-            if (s >= 0) {
-                val ang = Math.toRadians((s * 90f - 90f + back).toDouble())
+            for (d in 0 until 4) if (game.hasRod(r.id, d)) {
+                val ang = Math.toRadians((d * 90f - 90f + back).toDouble())
                 val ux = cos(ang).toFloat(); val uy = sin(ang).toFloat()
-                rod(ui, x + ux * rad, y + uy * rad, x + ux * cs * 0.6f, y + uy * cs * 0.6f, th * 0.75f, mix(c, Pal.BLACK, 0.15f), a)
+                val ex = x + ux * cs * 0.6f; val ey = y + uy * cs * 0.6f
+                rod(ui, x + ux * rad, y + uy * rad, ex, ey, th * 0.75f, mix(c, Pal.BLACK, 0.15f), a)
+                // the clip at its end
+                ui.line(ex - uy * th * 0.8f, ey + ux * th * 0.8f, ex + uy * th * 0.8f, ey - ux * th * 0.8f, th * 0.9f, mix(c, Pal.BLACK, 0.3f), a)
+                ui.line(ex - uy * th * 0.62f, ey + ux * th * 0.62f, ex + uy * th * 0.62f, ey - ux * th * 0.62f, th * 0.55f, mix(c, Pal.WHITE, 0.12f), a)
             }
             arc(ui, x, y, rad, th, mix(c, Pal.BLACK, 0.32f), a, gapDeg)
             arc(ui, x, y - 1.5f, rad, th * 0.74f, c, a, gapDeg)
             arc(ui, x - 1f, y - th * 0.22f, rad, th * 0.2f, mix(c, Pal.WHITE, 0.55f), 0.8f * a, gapDeg)
             if (r.hub) ui.circle(x, y, th * 0.55f, c, a)
+            if (r.id == hintId) {
+                // which way to turn it
+                val s = rad * 0.4f
+                ui.line(x - s * hintBy, y, x + s * hintBy, y, th * 0.5f, Pal.hex("#b9741a"))
+                ui.line(x + s * hintBy, y, x + s * 0.35f * hintBy, y - s * 0.6f, th * 0.5f, Pal.hex("#b9741a"))
+                ui.line(x + s * hintBy, y, x + s * 0.35f * hintBy, y + s * 0.6f, th * 0.5f, Pal.hex("#b9741a"))
+            }
         }
         // the clips, over the rims
         for ((i, l) in puzzle.links.withIndex()) {
@@ -158,7 +198,7 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
         if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over)) restart()
-        ui.text("المس حلقة لتديرها", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
+        ui.text("اسحب الحلقة لتديرها", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 
     private fun color(r: Ring) = COLORS[(r.x + r.y * 3) % COLORS.size]

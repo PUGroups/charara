@@ -140,10 +140,11 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
         drawSlots(ui)
         drawLot(ui)
         for (d in arriving) drawArriving(ui, d)
-        for (d in leaving) if (d.t >= 0f) {
-            val x = slotX(d.slot)
-            val y = slotY - d.t * d.t * 360f
-            bus(ui, x + 14f, y + 6f, slotW() - 28f, SLOT_H - 12f, 0, d.bus.color, d.bus.seats, d.bus.seats, 1f - d.t)
+        for (d in leaving) {
+            // it waits in its place for the last passenger, then drives off
+            val u = maxOf(0f, d.t)
+            val boarding = if (d.t < 0f) hops.count { it.slot == d.slot } else 0
+            bus(ui, slotX(d.slot) + 14f, slotY - u * u * 360f + 6f, slotW() - 28f, SLOT_H - 12f, 0, d.bus.color, d.bus.seats, d.bus.seats - boarding, 1f - u)
         }
         for (h in hops) drawHop(ui, h, queueY)
 

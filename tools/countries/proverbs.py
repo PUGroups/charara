@@ -1,4 +1,4 @@
-"""The sayings of the countries added after the Levant: authentic hadiths and short, well-known verses only.
+"""The sayings of the countries added after the Levant: authentic hadiths and well-known proverbs only, no verses.
 Same shape as PROVERBS in tools/make-puzzles.py: key -> (the saying, its words, icons, indexes of the words that are given, note).
 The letters of the words that are not given must add up to a grid size (see SHAPES in tools/make-countries.py).
 Religious content needs a review by someone qualified before the game is published."""
@@ -14,18 +14,17 @@ PROVERBS_DIN = {
     "ghashana": ("من غشنا فليس منا", ["من", "غشنا", "فليس", "منا"], ["scale", "cross"], [3], "من الحديث الشريف (رواه مسلم)"),
     "sadaqa": ("ما نقصت صدقة من مال", ["ما", "نقصت", "صدقة", "من", "مال"], ["chest", "gem", "sprout"], [], "من الحديث الشريف (رواه مسلم)"),
     "khayrukum": ("خيركم من تعلم القرآن وعلمه", ["خيركم", "من", "تعلم", "القرآن", "وعلمه"], ["book", "sprout", "lamp"], [1], "من الحديث الشريف (رواه البخاري)"),
-    # --- the Quran (short verses)
-    "sabirin": ("إن الله مع الصابرين", ["إن", "الله", "مع", "الصابرين"], ["hourglass", "shield"], [], "من القرآن الكريم (سورة البقرة)"),
-    "zidni": ("وقل رب زدني علما", ["وقل", "رب", "زدني", "علما"], ["book", "lamp", "sprout"], [0], "من القرآن الكريم (سورة طه)"),
-    "iqra": ("اقرأ باسم ربك الذي خلق", ["اقرأ", "باسم", "ربك", "الذي", "خلق"], ["book", "pen", "globe"], [1, 3], "من القرآن الكريم (سورة العلق)"),
-    "walidayn": ("وبالوالدين إحسانا", ["وبالوالدين", "إحسانا"], ["heart", "palm"], [], "من القرآن الكريم (سورة البقرة وغيرها)"),
-    "usr": ("إن مع العسر يسرا", ["إن", "مع", "العسر", "يسرا"], ["mountain", "key", "sun"], [2], "من القرآن الكريم (سورة الشرح)"),
-    "tahzan": ("لا تحزن إن الله معنا", ["لا", "تحزن", "إن", "الله", "معنا"], ["shield", "heart"], [], "من القرآن الكريم (سورة التوبة)"),
-    "dhikrak": ("ورفعنا لك ذكرك", ["ورفعنا", "لك", "ذكرك"], ["trophy", "speech"], [], "من القرآن الكريم (سورة الشرح)"),
-    "istabiqu": ("فاستبقوا الخيرات", ["فاستبقوا", "الخيرات"], ["trophy", "sprout", "heart"], [], "من القرآن الكريم (سورة البقرة)"),
-    "muhsinin": ("والله يحب المحسنين", ["والله", "يحب", "المحسنين"], ["heart", "olive"], [], "من القرآن الكريم (سورة آل عمران)"),
-    "husna": ("وقولوا للناس حسنا", ["وقولوا", "للناس", "حسنا"], ["speech", "heart"], [], "من القرآن الكريم (سورة البقرة)"),
-    "ahsan": ("ادفع بالتي هي أحسن", ["ادفع", "بالتي", "هي", "أحسن"], ["olive", "heart"], [], "من القرآن الكريم (سورة فصلت)"),
-    "fadl": ("ولا تنسوا الفضل بينكم", ["ولا", "تنسوا", "الفضل", "بينكم"], ["heart", "gem"], [0], "من القرآن الكريم (سورة البقرة)"),
-    "jamil": ("فاصبر صبرا جميلا", ["فاصبر", "صبرا", "جميلا"], ["hourglass", "sprout"], [1], "من القرآن الكريم (سورة المعارج)"),
+    # --- ordinary proverbs (they took the place of verses, which are not to be scattered in a puzzle; the keys are the old ones)
+    "sabirin": ("من تأنى نال ما تمنى", ["من", "تأنى", "نال", "ما", "تمنى"], ["hourglass", "trophy"], [], "مثل معروف"),
+    "zidni": ("الصدق منجاة", ["الصدق", "منجاة"], ["shield", "speech"], [], "مثل معروف"),
+    "iqra": ("رب أخ لك لم تلده أمك", ["رب", "أخ", "لك", "لم", "تلده", "أمك"], ["heart", "speech"], [], "مثل معروف"),
+    "walidayn": ("من سار على الدرب وصل", ["من", "سار", "على", "الدرب", "وصل"], ["compass", "map", "trophy"], [], "مثل معروف"),
+    "usr": ("خير الكلام ما قل ودل", ["خير", "الكلام", "ما", "قل", "ودل"], ["speech", "scale"], [], "مثل معروف"),
+    "tahzan": ("لكل مجتهد نصيب", ["لكل", "مجتهد", "نصيب"], ["mountain", "trophy"], [], "مثل معروف"),
+    "dhikrak": ("في الحركة بركة", ["في", "الحركة", "بركة"], ["gear", "sprout"], [], "مثل معروف"),
+    "istabiqu": ("الوقت من ذهب", ["الوقت", "من", "ذهب"], ["hourglass", "gem"], [], "مثل معروف"),
+    "muhsinin": ("العقل السليم في الجسم السليم", ["العقل", "السليم", "في", "الجسم", "السليم"], ["heart", "shield"], [], "مثل معروف"),
+    "husna": ("من طلب العلا سهر الليالي", ["من", "طلب", "العلا", "سهر", "الليالي"], ["mountain", "crescent", "book"], [], "مثل معروف"),
+    "ahsan": ("أول الغيث قطرة", ["أول", "الغيث", "قطرة"], ["drop", "sprout"], [], "مثل معروف"),
+    "fadl": ("من جالس جانس", ["من", "جالس", "جانس"], ["speech", "compass"], [], "مثل معروف"),
 }

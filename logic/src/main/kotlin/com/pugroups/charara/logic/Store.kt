@@ -205,7 +205,8 @@ class Store {
     }
 
     // ---------- the daily puzzle and the heart-challenge timer ----------
-    fun puzzleSolved(day: Int): Boolean = puzzleDay >= day
+    /** A day far ahead means that the phone's date was wrong and was put right: it does not lock the puzzle. */
+    fun puzzleSolved(day: Int): Boolean = puzzleDay == day || puzzleDay == day + 1
 
     /** Pays for today's puzzle once; 0 when it was already paid. */
     fun solvePuzzle(day: Int): Int {
@@ -305,11 +306,25 @@ class Campaign(private val levels: List<Level>) {
     fun unlocked(store: Store, i: Int): Boolean =
         i == 0 || (i > 0 && i < levels.size && (store.openAll || store.done(levels[i - 1].id) ||
             // a level added later in front of a finished one does not lock it again
-            ((levels[i - 1].type == LevelType.PLANKS || levels[i - 1].type == LevelType.PATH || levels[i - 1].type == LevelType.ROPES) && store.done(levels[i].id))))
+            (added(i - 1) && store.done(levels[i].id))))
+
+    /** The kinds that were put between levels that players had already finished. */
+    private fun added(i: Int) = levels[i].type == LevelType.PLANKS || levels[i].type == LevelType.PATH || levels[i].type == LevelType.ROPES
+
+    /** An added level the player had already gone past before it came. */
+    private fun passed(store: Store, i: Int): Boolean {
+        var j = i
+        while (j < levels.size && added(j)) j++
+        return j > i && j < levels.size && store.done(levels[j].id)
+    }
     fun indexOf(id: String): Int = levels.indexOfFirst { it.id == id }
 
-    /** The level to play next: the first one not yet finished, -1 when everything is done. */
+    /**
+     * The level to play next: the first one not yet finished, -1 when everything is done. Levels added behind the player do
+     * not call him back until he has finished the rest.
+     */
     fun current(store: Store): Int {
+        for (i in levels.indices) if (!store.done(levels[i].id) && !passed(store, i)) return i
         for (i in levels.indices) if (!store.done(levels[i].id)) return i
         return -1
     }
