@@ -162,15 +162,17 @@ class MapScreen(private val app: CharaApp) : Screen {
 
         // where the buttons are; a tap on one is looked at first, so that a button over the map does not also touch a level under it
         val gearBox = floatArrayOf(14f, 14f, 78f, 78f)
-        val locBox = floatArrayOf(Ui.DW - 14f - 82f, ui.h - 98f, 82f, 82f)
-        val pill = floatArrayOf(226f, ui.h - 92f, 394f, 64f)
-        val prevBox = floatArrayOf(pill[0], pill[1] - 6f, 78f, 76f)
-        val nextBox = floatArrayOf(pill[0] + pill[2] - 78f, pill[1] - 6f, 78f, 76f)
+        // the bar runs from edge to edge (on a tablet it stops growing at some point); the button that goes to the level to play is over it
+        val barW = min(ui.w - 28f, 960f)
+        val pill = floatArrayOf((Ui.DW - barW) / 2f, ui.h - BAR_H - 16f, barW, BAR_H)
+        val locBox = floatArrayOf(Ui.DW - 14f - 82f, pill[1] - 14f - 82f, 82f, 82f)
+        val prevBox = floatArrayOf(pill[0], pill[1] - 6f, 110f, BAR_H + 12f)
+        val nextBox = floatArrayOf(pill[0] + pill[2] - 110f, pill[1] - 6f, 110f, BAR_H + 12f)
         val curG = app.campaign.current(store)
         val curC = if (curG >= 0) app.data.levels[curG].ch else -1
         val curLocal = if (curC == v.idx) curG - v.first else -1
         val curY = if (curLocal >= 0) v.L.nodes[curLocal][1] - v.sc.offset else -1000f
-        val curOff = curLocal >= 0 && (curY < 120f || curY > ui.h - 120f)
+        val curOff = curLocal >= 0 && (curY < 120f || curY > pill[1] - 30f)
         val showLoc = steady && curG >= 0 && (curC != v.idx || curOff)
         val tapGear = steady && ui.tapped(gearBox[0], gearBox[1], gearBox[2], gearBox[3])
         val tapLoc = showLoc && ui.tapped(locBox[0], locBox[1], locBox[2], locBox[3])
@@ -452,6 +454,7 @@ class MapScreen(private val app: CharaApp) : Screen {
         }
     }
 
+    private val BAR_H = 92f
     private val HEART_X = 104f
     private val HEART_Y = 30f
     private val WHEEL_CX = Ui.DW - 16f - 42f
@@ -465,21 +468,23 @@ class MapScreen(private val app: CharaApp) : Screen {
     /** The bar at the bottom: arrows to the next and the previous country, the name of this one and a dot for each. */
     private fun pager(ui: Ui, v: CView, pill: FloatArray, prev: FloatArray, next: FloatArray, nC: Int) {
         val x = pill[0]; val y = pill[1]; val w = pill[2]; val h = pill[3]
-        ui.rrect(x, y + 3f, w, h, 32f, Pal.hex("#07384d"), 0.55f)
-        ui.rrect(x, y, w, h, 32f, Pal.hex("#0d6b8c"))
-        ui.rrect(x + 3f, y + 3f, w - 6f, h - 6f, 29f, Pal.hex("#0a5675"))
+        val round = h / 2f
+        ui.rrect(x, y + 4f, w, h, round, Pal.hex("#07384d"), 0.55f)
+        ui.rrect(x, y, w, h, round, Pal.hex("#0d6b8c"))
+        ui.rrect(x + 4f, y + 4f, w - 8f, h - 8f, round - 4f, Pal.hex("#0a5675"))
         val locked = !app.campaign.unlocked(app.store, v.first)
         val mid = x + w / 2f
         val name = v.country.name
-        val tw = ui.textW(name, 28f)
-        val lockW = if (locked) 34f else 0f
-        ui.text(name, mid + lockW / 2f, y + 25f, 28f, Pal.WHITE, Al.C)
-        if (locked) ui.icon("lock", mid + lockW / 2f - tw / 2f - 20f, y + 25f, 30f, Pal.hex("#ffd34e"))
-        val gap = 22f
+        val tw = ui.textW(name, 38f)
+        val lockW = if (locked) 42f else 0f
+        val ty = y + h * 0.38f
+        ui.text(name, mid + lockW / 2f, ty, 38f, Pal.WHITE, Al.C)
+        if (locked) ui.icon("lock", mid + lockW / 2f - tw / 2f - 26f, ty, 38f, Pal.hex("#ffd34e"))
+        val gap = min(38f, (w - 240f) / max(1, nC - 1))
         val x0 = mid - (nC - 1) * gap / 2f
         for (k in 0 until nC) {
             val cur = k == v.idx
-            ui.circle(x0 + k * gap, y + 49f, if (cur) 6.5f else 4.5f, if (cur) Pal.hex("#ffd34e") else Pal.WHITE, if (cur) 1f else 0.45f)
+            ui.circle(x0 + k * gap, y + h * 0.76f, if (cur) 9f else 6f, if (cur) Pal.hex("#ffd34e") else Pal.WHITE, if (cur) 1f else 0.45f)
         }
         arrow(ui, prev, -1f, v.idx > 0)
         arrow(ui, next, 1f, v.idx < nC - 1)
@@ -488,17 +493,17 @@ class MapScreen(private val app: CharaApp) : Screen {
     /** A round gold arrow button; `d` is -1 for the one that points left (west). */
     private fun arrow(ui: Ui, b: FloatArray, d: Float, on: Boolean) {
         val cx = b[0] + b[2] / 2f
-        val cy = b[1] + 6f + 32f
+        val cy = b[1] + b[3] / 2f
         val down = on && ui.held(b[0], b[1], b[2], b[3])
         val y = cy + (if (down) 2f else 0f)
         val a = if (on) 1f else 0.3f
-        ui.circle(cx, y + 3f, 26f, Pal.BLACK, 0.25f * a)
-        ui.circle(cx, y, 26f, Pal.hex("#b9741a"), a)
-        ui.circle(cx, y, 23f, Pal.hex("#ffcf3f"), a)
-        ui.ellipse(cx, y - 9f, 15f, 7f, Pal.hex("#fff1a6"), 0.5f * a)
+        ui.circle(cx, y + 4f, 36f, Pal.BLACK, 0.25f * a)
+        ui.circle(cx, y, 36f, Pal.hex("#b9741a"), a)
+        ui.circle(cx, y, 32f, Pal.hex("#ffcf3f"), a)
+        ui.ellipse(cx, y - 13f, 21f, 10f, Pal.hex("#fff1a6"), 0.5f * a)
         val brown = Pal.hex("#6b3f12")
-        ui.line(cx - 5f * d, y - 11f, cx + 6f * d, y, 6f, brown, a)
-        ui.line(cx + 6f * d, y, cx - 5f * d, y + 11f, 6f, brown, a)
+        ui.line(cx - 7f * d, y - 15f, cx + 8f * d, y, 8f, brown, a)
+        ui.line(cx + 8f * d, y, cx - 7f * d, y + 15f, 8f, brown, a)
     }
 
     private fun gear(ui: Ui, cx: Float, cy: Float, r: Float, down: Boolean) {
