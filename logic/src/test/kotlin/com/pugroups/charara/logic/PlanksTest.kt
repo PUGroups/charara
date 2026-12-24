@@ -10,7 +10,7 @@ class PlanksTest {
             val p = PlankGen.make(PlankCfg.of(ref))
             println("planks $ref: ${System.currentTimeMillis() - started} ms, ${p.joints.size} screws")
             val g = PlankGame(p)
-            for (j in p.solution) assertTrue(g.tap(j), "level $ref: screw $j cannot move")
+            for ((j, h) in p.solution) assertTrue(g.tap(j, h), "level $ref: screw $j cannot move")
             assertTrue(g.won, "level $ref is not cleared")
         }
     }

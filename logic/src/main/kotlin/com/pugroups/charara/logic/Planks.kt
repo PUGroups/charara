@@ -1,6 +1,7 @@
 package com.pugroups.charara.logic
 
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /** A board screwed at its two end points; `layer` is its height in the pile (higher lies on top). */
 class Plank(val a: Int, val b: Int, val layer: Int)
@@ -18,7 +19,7 @@ class PlankCfg(val planks: Int, val spare: Int, val seed: Int) {
     }
 }
 
-class PlankPuzzle(val cfg: PlankCfg, val planks: List<Plank>, val solution: List<Int>) {
+class PlankPuzzle(val cfg: PlankCfg, val planks: List<Plank>, val solution: List<Pair<Int, Int>>) {
     /** The grid points that have a screw at the start (point = y * w + x). */
     val joints: List<Int> = planks.flatMap { listOf(it.a, it.b) }.distinct().sorted()
     /** Does plank p lie over grid point j (its ends included)? */
@@ -29,68 +30,108 @@ class PlankPuzzle(val cfg: PlankCfg, val planks: List<Plank>, val solution: List
         val x = j % cfg.w; val y = j / cfg.w
         return (bx - ax) * (y - ay) == (by - ay) * (x - ax) && x in minOf(ax, bx)..maxOf(ax, bx) && y in minOf(ay, by)..maxOf(ay, by)
     }
+    /** How long plank p is, in grid steps. */
+    fun length(p: Int): Double {
+        val pl = planks[p]
+        return hypot((pl.a % cfg.w - pl.b % cfg.w).toDouble(), (pl.a / cfg.w - pl.b / cfg.w).toDouble())
+    }
 }
 
 /**
- * Tapping a screw moves it to a free hole. A screw under a higher board cannot be reached; a board with no screw left
- * falls; an emptied hole can take a screw again only when no board lies over it.
+ * Tapping a screw lifts it, and it goes into a free hole. A screw under a higher board cannot be reached. A board left on one
+ * screw swings down and hangs from it (and may then cover other holes); a board with no screw left falls. A hole takes a
+ * screw only when it is empty and no board lies over it.
  */
 class PlankGame(val puzzle: PlankPuzzle) {
-    /** The joints whose screws have been taken out, in order. */
-    val pulled = LinkedHashSet<Int>()
+    /** Screws taken out, in order: the grid point each came from -> the hole it went to (-1, -2, ... are the spare holes). */
+    val moved = LinkedHashMap<Int, Int>()
 
-    fun present(p: Int) = puzzle.planks[p].a !in pulled || puzzle.planks[p].b !in pulled
+    fun screwed(j: Int) = j !in moved
+    fun present(p: Int) = screwed(puzzle.planks[p].a) || screwed(puzzle.planks[p].b)
     val left get() = puzzle.planks.indices.count { present(it) }
     val won get() = left == 0
-    fun covered(j: Int) = puzzle.planks.indices.any { present(it) && puzzle.lies(it, j) }
-    val free get() = puzzle.cfg.spare - pulled.count { covered(it) }
+
+    /** The one point a swinging board hangs from, or -1 when it is screwed at both ends (or has fallen). */
+    fun pivot(p: Int): Int {
+        val pl = puzzle.planks[p]
+        return when {
+            screwed(pl.a) == screwed(pl.b) -> -1
+            screwed(pl.a) -> pl.a
+            else -> pl.b
+        }
+    }
+
+    /** Does board p, where it is now, lie over grid point j? */
+    fun over(p: Int, j: Int): Boolean {
+        if (!present(p)) return false
+        val o = pivot(p)
+        if (o < 0) return puzzle.lies(p, j)
+        val w = puzzle.cfg.w
+        val below = j / w - o / w
+        return j % w == o % w && below >= 0 && below <= puzzle.length(p) + 0.2
+    }
+
+    fun covered(j: Int) = puzzle.planks.indices.any { over(it, j) }
+
+    /** The holes a lifted screw may go to now. */
+    fun freeHoles(): List<Int> {
+        val taken = moved.values.toHashSet()
+        return (1..puzzle.cfg.spare).map { -it }.filter { it !in taken } +
+            puzzle.joints.filter { !screwed(it) && it !in taken && !covered(it) }
+    }
+    val free get() = freeHoles().size
 
     /** Does the screw at this joint still hold a board? */
-    fun holds(j: Int) = j !in pulled && puzzle.planks.indices.any { present(it) && (puzzle.planks[it].a == j || puzzle.planks[it].b == j) }
+    fun holds(j: Int) = screwed(j) && puzzle.planks.indices.any { present(it) && (puzzle.planks[it].a == j || puzzle.planks[it].b == j) }
 
     fun reachable(j: Int): Boolean {
         if (!holds(j)) return false
         var top = -1
-        for (i in puzzle.planks.indices) {
-            val p = puzzle.planks[i]
-            if (p.a == j || p.b == j) top = maxOf(top, p.layer)
-        }
+        for (p in puzzle.planks) if (p.a == j || p.b == j) top = maxOf(top, p.layer)
         return puzzle.planks.indices.none {
             val p = puzzle.planks[it]
-            p.a != j && p.b != j && p.layer > top && present(it) && puzzle.lies(it, j)
+            p.a != j && p.b != j && p.layer > top && over(it, j)
         }
     }
 
-    fun tap(j: Int): Boolean {
-        if (free <= 0 || !reachable(j)) return false
-        pulled.add(j)
+    fun tap(j: Int, hole: Int): Boolean {
+        if (!reachable(j) || hole !in freeHoles()) return false
+        moved[j] = hole
         return true
     }
 
     val lost get() = !won && (free <= 0 || puzzle.joints.none { reachable(it) })
 
-    /** Screws to take, in order, that bring every board down from here; null when there is no way. */
-    fun solve(limit: Int = 20000): List<Int>? {
-        val dead = HashSet<Long>()
+    /** Moves (screw, hole) that bring every board down from here; null when there is no way. */
+    fun solve(limit: Int = 20000): List<Pair<Int, Int>>? {
+        val dead = HashSet<String>()
         val g = PlankGame(puzzle)
-        g.pulled.addAll(pulled)
-        val path = ArrayList<Int>()
-        fun go(mask: Long): Boolean {
+        g.moved.putAll(moved)
+        val path = ArrayList<Pair<Int, Int>>()
+        fun go(): Boolean {
             if (g.won) return true
-            if (dead.size > limit || mask in dead) return false
+            var from = 0L
+            var to = 0L
+            for ((j, h) in g.moved) { from = from or (1L shl j); to = to or (1L shl (if (h < 0) 40 - h else h)) }
+            val key = "$from:$to"
+            if (dead.size > limit || key in dead) return false
             for (j in puzzle.joints) {
-                if (!g.tap(j)) continue
-                path.add(j)
-                if (go(mask or (1L shl j))) return true
-                path.removeAt(path.lastIndex)
-                g.pulled.remove(j)
+                if (!g.reachable(j)) continue
+                val holes = g.freeHoles()
+                // the spare holes are all alike: one of them is enough to try
+                val choices = holes.filter { it >= 0 } + listOfNotNull(holes.firstOrNull { it < 0 })
+                for (h in choices) {
+                    g.moved[j] = h
+                    path.add(j to h)
+                    if (go()) return true
+                    path.removeAt(path.lastIndex)
+                    g.moved.remove(j)
+                }
             }
-            dead.add(mask)
+            dead.add(key)
             return false
         }
-        var start = 0L
-        for (j in pulled) start = start or (1L shl j)
-        return if (go(start)) path else null
+        return if (go()) path else null
     }
 }
 
