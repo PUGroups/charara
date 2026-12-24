@@ -40,6 +40,7 @@ internal object MapNodes {
         LevelType.TRIVIA -> K.TRIVIA
         LevelType.BUS -> K.BUS
         LevelType.RINGS -> K.RINGS
+        LevelType.PLANKS -> K.PLANKS
     }
 
     fun cup(p: Painter, cx: Float, cy: Float, s: Float, body: Color, rim: Color, a: Float) {

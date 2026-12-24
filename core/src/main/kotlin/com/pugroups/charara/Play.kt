@@ -5,6 +5,7 @@ import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.GameData
 import com.pugroups.charara.logic.Level
 import com.pugroups.charara.logic.LevelType
+import com.pugroups.charara.logic.PlankCfg
 import com.pugroups.charara.logic.RingCfg
 
 /** A number of coins as it is said: "عملة واحدة", "عملتان", "10 عملات", "12 عملة". */
@@ -98,6 +99,7 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.TRIVIA -> TriviaView(api, d.trivia[level.ref])
     LevelType.BUS -> BusView(api, BusCfg.of(level.ref))
     LevelType.RINGS -> RingsView(api, RingCfg.of(level.ref))
+    LevelType.PLANKS -> PlanksView(api, PlankCfg.of(level.ref))
     else -> null
 }
 

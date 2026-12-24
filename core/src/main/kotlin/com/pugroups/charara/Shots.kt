@@ -84,13 +84,13 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         // the puzzle kinds that came later: the level opens, a hint is shown, then one scripted move
         val kinds = listOf(
             "water" to LevelType.WATER, "nuts" to LevelType.NUTS, "rects" to LevelType.RECTS, "arrows" to LevelType.ARROWS,
-            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB, "trivia" to LevelType.TRIVIA, "bus" to LevelType.BUS, "rings" to LevelType.RINGS
+            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB, "trivia" to LevelType.TRIVIA, "bus" to LevelType.BUS, "rings" to LevelType.RINGS, "planks" to LevelType.PLANKS
         )
         for ((name, type) in kinds) {
             step(name, 20) { app.closeModal(); val i = firstOf(type); unlockTo(i); app.startLevel(i) }
             step(name + "_hint", 45) { demo(0) }
             step(name + "_move", if (type == LevelType.ARROWS) 7 else 36) { demo(1) }
-            if (type == LevelType.ARROWS || type == LevelType.BLOCKS || type == LevelType.BUS || type == LevelType.RINGS) step(name + "_after", 40) { }
+            if (type == LevelType.ARROWS || type == LevelType.BLOCKS || type == LevelType.BUS || type == LevelType.RINGS || type == LevelType.PLANKS) step(name + "_after", 40) { }
             if (type == LevelType.TRIVIA) {
                 // the next question, then a hint that crosses two wrong answers out
                 step("trivia_next", 45) { demo(2) }
@@ -117,6 +117,8 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("no_hearts", 30) { app.closeModal(); for (k in 0 until 5) app.store.loseHeart(now()); app.startLevel(firstOf(LevelType.MATCH3)) }
         step("hearts_back", 30) { app.closeModal(); app.store.gainHearts(5, now()); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
         // tubes and bolts that take ten pieces (the newer countries)
+        step("rings_late", 40) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.RINGS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
+        step("planks_late", 40) { val i = d.levels.indexOfFirst { it.type == LevelType.PLANKS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_bolts", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && app.data.puzzles.nuts.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("challenge_busy", 25) { app.store.chalTs[0] = now() + HeartRules.CHALLENGE_REGEN_MS; app.store.chalTs[1] = now() + HeartRules.CHALLENGE_REGEN_MS; app.openModal(HeartsModal("قلوبك")) }
