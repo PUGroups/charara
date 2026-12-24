@@ -165,6 +165,8 @@ object RopeGen {
         var tries = 0
         while (found < 5 && tries++ < 20000) {
             val pegs = rng.shuffle(MutableList(cfg.w * cfg.h) { it }).take(cfg.ropes * 2)
+            // no peg stands on another rope: it would be hard to see what is wound round what
+            if (pegs.indices.any { p -> (0 until cfg.ropes).any { it != p / 2 && RopeGame.crosses(pegs[p], pegs[p], pegs[2 * it], pegs[2 * it + 1], cfg.w) } }) continue
             val height = rng.shuffle(MutableList(cfg.ropes) { it })
             val twists = ArrayList<Twist>()
             var hooks = 0

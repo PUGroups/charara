@@ -117,9 +117,8 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("no_hearts", 30) { app.closeModal(); for (k in 0 until 5) app.store.loseHeart(now()); app.startLevel(firstOf(LevelType.MATCH3)) }
         step("hearts_back", 30) { app.closeModal(); app.store.gainHearts(5, now()); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
         // tubes and bolts that take ten pieces (the newer countries)
-        step("rings_late", 40) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.RINGS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
-        step("ropes_late", 40) { val i = d.levels.indexOfFirst { it.type == LevelType.ROPES && it.ref == 12 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
-        step("rings_late", 40) { val i = d.levels.indexOfFirst { it.type == LevelType.RINGS && it.ref == 19 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
+        step("rings_late", 75) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.RINGS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
+        step("ropes_late", 75) { val i = d.levels.indexOfFirst { it.type == LevelType.ROPES && it.ref == 12 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("planks_late", 40) { val i = d.levels.indexOfFirst { it.type == LevelType.PLANKS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_bolts", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && app.data.puzzles.nuts.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }

@@ -18,6 +18,10 @@ import kotlin.math.sin
 class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView() {
     private val puzzle = RingGen.make(cfg)
     private var game = RingGame(puzzle)
+    private val x0r = puzzle.rings.minOf { it.x }
+    private val x1 = puzzle.rings.maxOf { it.x }
+    private val y0r = puzzle.rings.minOf { it.y }
+    private val y1 = puzzle.rings.maxOf { it.y }
     private var t = 0f
     private var taps = 0
     private var hints = 0
@@ -94,9 +98,10 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         val areaTop = top + 20f
         val areaH = ui.h - barH - 40f - areaTop
         ui.rrect(14f, areaTop, 692f, areaH + 20f, 30f, Pal.hex("#f6ead2"))
-        val cs = minOf(660f / cfg.w, areaH / cfg.h)
-        val x0 = (Ui.DW - cs * cfg.w) / 2f + cs / 2f
-        val y0 = areaTop + 10f + (areaH - cs * cfg.h) / 2f + cs / 2f
+        // the patch of rings fills the board, with room at the sides for loose rods
+        val cs = minOf(680f / (x1 - x0r + 1.4f), (areaH - 10f) / (y1 - y0r + 1.4f), 210f)
+        val x0 = Ui.DW / 2f - cs * (x0r + x1) / 2f
+        val y0 = areaTop + 10f + areaH / 2f - cs * (y0r + y1) / 2f
         fun cx(r: Ring) = x0 + r.x * cs
         fun cy(r: Ring) = y0 + r.y * cs
         val rad = cs * 0.34f
