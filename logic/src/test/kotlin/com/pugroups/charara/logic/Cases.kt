@@ -452,7 +452,7 @@ object Cases {
     fun dataFiles(): List<String> {
         val d = Diffs()
         val g = data
-        d.eq("levels count", g.levels.size, 352)
+        d.eq("levels count", g.levels.size, 374)
         d.eq("chapters", g.chapters, 11)
         d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "iraq", "yemen", "morocco", "tunisia", "palestine", "saudi"))
         // the last summits of the game, whatever is added later: al-Aqsa (Palestine), then the Kaaba (Saudi Arabia)
@@ -486,6 +486,7 @@ object Cases {
                 LevelType.TRIVIA -> l.ref in g.trivia.indices
                 LevelType.BUS -> l.ref in 0 until BusCfg.COUNT
                 LevelType.RINGS -> l.ref in 0 until RingCfg.COUNT
+                LevelType.PLANKS -> l.ref in 0 until PlankCfg.COUNT
             }
             if (!ok) d.note("level $i (${l.id}) points at missing data ${l.type.key}[${l.ref}]")
         }

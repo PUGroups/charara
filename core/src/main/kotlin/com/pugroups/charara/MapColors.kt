@@ -133,6 +133,7 @@ internal object K {
     val ARROWS = c("#9ad66b")
     val BUS = c("#ffb04a")
     val RINGS = c("#5fd0e0")
+    val PLANKS = c("#d9984e")
     val BLOCKS = c("#ff8a3d")
     val PROVERB = c("#e6c35c")
     val TRIVIA = c("#2fd0a0")
