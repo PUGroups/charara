@@ -135,6 +135,7 @@ internal object K {
     val RINGS = c("#5fd0e0")
     val PLANKS = c("#d9984e")
     val DRAW_T = c("#ff7b86")
+    val ROPES_T = c("#e58be0")
     val BLOCKS = c("#ff8a3d")
     val PROVERB = c("#e6c35c")
     val TRIVIA = c("#2fd0a0")
