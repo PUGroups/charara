@@ -484,6 +484,7 @@ object Cases {
                 LevelType.PICS -> l.ref in g.puzzles.pics.indices
                 LevelType.PROVERB -> l.ref in g.puzzles.proverbs.indices
                 LevelType.TRIVIA -> l.ref in g.trivia.indices
+                LevelType.BUS -> l.ref in 0 until BusCfg.COUNT
             }
             if (!ok) d.note("level $i (${l.id}) points at missing data ${l.type.key}[${l.ref}]")
         }

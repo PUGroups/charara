@@ -1,5 +1,6 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.BusCfg
 import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.GameData
 import com.pugroups.charara.logic.Level
@@ -94,6 +95,7 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.PICS -> PicsView(api, d.puzzles.pics[level.ref])
     LevelType.PROVERB -> ProverbView(api, d.puzzles.proverbs[level.ref])
     LevelType.TRIVIA -> TriviaView(api, d.trivia[level.ref])
+    LevelType.BUS -> BusView(api, BusCfg.of(level.ref))
     else -> null
 }
 
