@@ -134,6 +134,17 @@ internal class CountryLayout(val th: Theme, val n: Int) {
     /** The theme's landmarks; on a long road each one that is not on the coast is seen a second time further along, smaller, on the other side. */
     private fun specsFor(): List<LmSpec> {
         if (n < LONG_ROAD) return th.landmarks
+        if (n >= VERY_LONG_ROAD) {
+            // places along the way, the landmarks in turn; the first of each is the biggest, the wide ones are drawn smaller to leave the road free
+            val mids = th.landmarks.filter { !it.coast }
+            val places = if (mids.size == 1) 4 else 7
+            return th.landmarks.filter { it.coast } + (0 until places).map { i ->
+                val kind = mids[i % mids.size].kind
+                val wide = LandmarkBounds.of(kind).let { it[1] - it[0] }
+                val s = if (i < mids.size) min(1f, 350f / wide) else min(0.84f, 300f / wide)
+                LmSpec(kind, 0.08f + 0.77f * i / (places - 1), if (i % 2 == 0) mids[0].side else -mids[0].side, false, s)
+            }
+        }
         val more = th.landmarks.filter { !it.coast }.map {
             val t2 = if (it.t < 0.5f) it.t + 0.27f else it.t - 0.21f
             LmSpec(it.kind, t2.coerceIn(0.08f, 0.88f), -it.side, false, 0.86f)
@@ -208,7 +219,7 @@ internal class CountryLayout(val th: Theme, val n: Int) {
         val rv = th.river
         val lands = landmarks + topLandmark
         var tries = 0
-        val cap = min(300, 120 * n / REF_LEVELS)
+        val cap = min(520, 120 * n / REF_LEVELS)
         while (props.size < cap && tries < cap * 15) {
             tries++
             val x = 22f + rng.next().toFloat() * (W - 44f)
@@ -284,6 +295,7 @@ internal class CountryLayout(val th: Theme, val n: Int) {
         /** The number of levels the themes were drawn for (the river's place, how many trees and clouds), and from where a road counts as long. */
         const val REF_LEVELS = 14
         const val LONG_ROAD = 20
+        const val VERY_LONG_ROAD = 60
         const val STEP = 156f
         const val TOP = 420f
         const val BOTTOM = 470f

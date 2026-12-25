@@ -93,7 +93,7 @@ class ResultModal(
         val card = CardLayout(600f)
         val head = if (stars >= 3) "ممتاز!" else if (stars == 2) "أحسنت!" else "نجحتَ!"
         card.space(30f)
-        card.custom(40f) { u, x, y, w -> u.text("أنهيتَ المرحلة " + (level + 1), x + w / 2f, y + 22f, 32f, Pal.GOLD, Al.C) }
+        card.custom(40f) { u, x, y, w -> u.text("أنهيتَ المرحلة " + app.data.levels[level].let { l -> (level - app.data.levelsOf(l.ch).first + 1).toString() + " من " + app.data.levelsOf(l.ch).count() + " في " + app.data.countries[l.ch].name }, x + w / 2f, y + 22f, 32f, Pal.GOLD, Al.C) }
         if (note.isNotEmpty()) card.para(ui, note, 25f, Pal.MUTED)
         card.custom(96f) { u, x, y, w ->
             for (k in 0 until 3) {

@@ -19,13 +19,18 @@ class Ring(val id: Int, val x: Double, val y: Double, val gap: Int, val rods: Li
 /** `count` rings stand on a honeycomb of w x h places. `pick` is the layout RingGen.search chose (-1: not chosen yet). */
 class RingCfg(val w: Int, val h: Int, val count: Int, val stubs: Int, val seed: Int, val pick: Int = -1) {
     companion object {
-        const val COUNT = 22
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.RINGS.size / 3
         /** Found with RingGen.search, which is too slow to run on a phone; search again when the rules change (RingsTest fails then). */
         private val PICKS = intArrayOf(0, 0, 0, 0, 0, 0, 1, 10, 1, 0, 2, 0, 13, 8, 0, 1, 12, 5, 1, 0, 4, 8)
         fun of(ref: Int): RingCfg {
-            val k = ref.coerceIn(0, COUNT - 1)
-            return RingCfg(if (k < 8) 3 else 4, if (k < 4) 3 else if (k < 12) 4 else 5, 4 + k * 8 / (COUNT - 1), if (k < 3) 0 else minOf(4, 1 + k / 6),
-                9100 + k * 53, PICKS.getOrElse(k) { -1 })
+            val r = ref.coerceIn(0, COUNT - 1)
+            val m = (r - FIRST) * 3
+            return if (r < FIRST) plan(r, 9100 + r * 53, PICKS.getOrElse(r) { -1 }) else plan(MoreBoards.RINGS[m], MoreBoards.RINGS[m + 1], MoreBoards.RINGS[m + 2])
+        }
+        fun plan(k: Int, seed: Int, pick: Int): RingCfg {
+            return RingCfg(if (k < 8) 3 else 4, if (k < 4) 3 else if (k < 12) 4 else 5, 4 + k * 8 / (FIRST - 1), if (k < 3) 0 else minOf(4, 1 + k / 6),
+                seed, pick)
         }
     }
 }

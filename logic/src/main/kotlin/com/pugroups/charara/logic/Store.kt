@@ -304,7 +304,7 @@ class Store {
  */
 class Campaign(private val levels: List<Level>) {
     companion object {
-        /** The kinds of level that came later, between levels that players had already finished. */
+        /** The kinds of level that came later, between levels that players had already finished; the ids of the levels of tools/world start with X. */
         val LATER = setOf(LevelType.PLANKS, LevelType.PATH, LevelType.ROPES, LevelType.BANDS, LevelType.CUBES, LevelType.WOOL, LevelType.TILES)
     }
 
@@ -313,7 +313,7 @@ class Campaign(private val levels: List<Level>) {
             // a level added later in front of a finished one does not lock it again
             (added(i - 1) && store.done(levels[i].id))))
 
-    private fun added(i: Int) = levels[i].type in LATER
+    private fun added(i: Int) = levels[i].type in LATER || levels[i].id.startsWith("X")
 
     /** An added level the player had already gone past before it came. */
     private fun passed(store: Store, i: Int): Boolean {
@@ -343,7 +343,8 @@ class Campaign(private val levels: List<Level>) {
     /** The palace of a country (a chapter) is reached when the first level of the chapter is unlocked. */
     fun roomOpen(store: Store, room: Int): Boolean {
         val i = chapterStart(room)
-        return i >= 0 && unlocked(store, i)
+        // a country that was begun before others were put in front of it stays open
+        return i >= 0 && (unlocked(store, i) || (i > 0 && added(i - 1) && chapterDone(store, room) > 0))
     }
 
     /** How many levels of the chapter have a star. */

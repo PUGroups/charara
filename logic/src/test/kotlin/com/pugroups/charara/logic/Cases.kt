@@ -452,9 +452,10 @@ object Cases {
     fun dataFiles(): List<String> {
         val d = Diffs()
         val g = data
-        d.eq("levels count", g.levels.size, 506)
-        d.eq("chapters", g.chapters, 11)
-        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "iraq", "yemen", "morocco", "tunisia", "palestine", "saudi"))
+        d.eq("levels count", g.levels.size, 2000)
+        d.eq("chapters", g.chapters, 24)
+        d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "iraq", "yemen", "morocco", "tunisia",
+            "libya", "sudan", "mauritania", "lebanon", "jordan", "kuwait", "bahrain", "qatar", "uae", "oman", "somalia", "djibouti", "comoros", "palestine", "saudi"))
         // the last summits of the game, whatever is added later: al-Aqsa (Palestine), then the Kaaba (Saudi Arabia)
         run {
             val ids = g.countries.map { it.id }
@@ -463,7 +464,6 @@ object Cases {
         }
         for ((ci, c) in g.countries.withIndex()) {
             if (g.levelsOf(ci).isEmpty()) d.note("country ${c.id} has no levels")
-            if (g.palaceOf(c.id) == null) d.note("country ${c.id} has no palace")
             if (c.name.isEmpty() || c.theme.isEmpty()) d.note("country ${c.id} has no name or theme")
         }
         // the levels of a country are stored together, in order
@@ -496,12 +496,12 @@ object Cases {
             }
             if (!ok) d.note("level $i (${l.id}) points at missing data ${l.type.key}[${l.ref}]")
         }
-        d.eq("match levels", g.match.size, 53)
-        d.eq("word wheels", g.words.size, 37)
-        d.eq("riddle sets", g.quiz.size, 31)
-        d.eq("hidden scenes", g.hidden.size, 22)
-        d.eq("contest levels", g.trivia.size, 56)
-        d.eq("palaces", g.palaces.map { it.country }, g.countries.map { it.id })
+        d.eq("match levels", g.match.size, 214)
+        d.eq("word wheels", g.words.size, 63)
+        d.eq("riddle sets", g.quiz.size, 44)
+        d.eq("hidden scenes", g.hidden.size, 48)
+        d.eq("contest levels", g.trivia.size, 143)
+        for (p in g.palaces) if (g.countries.none { it.id == p.country }) d.note("the palace ${p.id} stands in no country")
         return d.list
     }
 

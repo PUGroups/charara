@@ -134,14 +134,15 @@ class TrayGame(val puzzle: TrayPuzzle) {
 /** `count` bands on w x h pegs. */
 class BandCfg(val w: Int, val h: Int, val count: Int, val colors: Int, val loose: Int, val seed: Int) {
     companion object {
-        const val COUNT = 22
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.BANDS.size / 2
         const val ROOM = 5
         /** Bands, colours and loose colours of each level. */
         private val PLAN = arrayOf(6 to 2, 9 to 3, 9 to 3, 12 to 3, 12 to 4, 15 to 4, 12 to 4, 15 to 4, 18 to 4, 18 to 5, 15 to 5,
             18 to 5, 21 to 5, 21 to 5, 18 to 5, 24 to 5, 24 to 6, 21 to 6, 27 to 6, 27 to 6, 24 to 6, 30 to 6)
         /** Chosen by playing many deals of each level (see `bot` in NewGamesTest): the levels grow harder step by step. */
         private val SEEDS = intArrayOf(131, 148, 558, 4505, 985, 7290, 2853, 4049, 4983, 3952, 7506, 973, 4789, 5330, 7574, 1696, 7346, 5791, 3450, 1633, 5056, 1274)
-        fun of(ref: Int): BandCfg { val k = ref.coerceIn(0, COUNT - 1); return plan(k, SEEDS[k]) }
+        fun of(ref: Int): BandCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, SEEDS[r]) else plan(MoreBoards.BANDS[(r - FIRST) * 2], MoreBoards.BANDS[(r - FIRST) * 2 + 1]) }
         fun plan(k: Int, seed: Int): BandCfg {
             val (count, colors) = PLAN[k]
             return BandCfg(if (count < 12) 3 else if (count < 27) 4 else 5, if (count < 12) 3 else if (count < 18) 4 else 5, count, colors, if (k < 4) 1 else 2, seed)
@@ -247,16 +248,17 @@ object BandGen {
 
 class TileCfg(val w: Int, val h: Int, val layers: Int, val count: Int, val kinds: Int, val loose: Int, val shape: Int, val seed: Int) {
     companion object {
-        const val COUNT = 22
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.TILES.size / 2
         const val ROOM = 7
         private val COUNTS = intArrayOf(9, 15, 21, 24, 27, 33, 30, 36, 39, 45, 42, 48, 51, 57, 51, 60, 63, 69, 60, 72, 75, 81)
         /** Chosen by playing many deals of each level (see `bot` in NewGamesTest): the levels grow harder step by step. */
         private val SEEDS = intArrayOf(131, 148, 689, 182, 5308, 4015, 6914, 3263, 267, 3690, 5541, 3593, 7540, 5199, 6002, 5888, 5381, 1599, 1223, 3074, 471, 1798)
-        fun of(ref: Int): TileCfg { val k = ref.coerceIn(0, COUNT - 1); return plan(k, SEEDS[k]) }
-        fun plan(k: Int, seed: Int): TileCfg {
+        fun of(ref: Int): TileCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, SEEDS[r]) else plan(MoreBoards.TILES[(r - FIRST) * 2], MoreBoards.TILES[(r - FIRST) * 2 + 1], true) }
+        fun plan(k: Int, seed: Int, more: Boolean = false): TileCfg {
             val n = COUNTS[k]
             return TileCfg(if (k == 0) 4 else if (k < 4) 5 else 6, if (k == 0) 3 else if (k < 4) 5 else if (k < 9) 6 else 7,
-                if (n < 24) 2 else if (n < 45) 3 else 4, n, if (k == 0) 3 else minOf(5 + k / 2, 14), if (k < 4) 2 else 3, k % TileGen.SHAPES, seed)
+                if (n < 24) 2 else if (n < 45) 3 else 4, n, if (k == 0) 3 else minOf(5 + k / 2, 14), if (k < 4) 2 else 3, (if (more) seed else k) % TileGen.SHAPES, seed)
         }
     }
 }

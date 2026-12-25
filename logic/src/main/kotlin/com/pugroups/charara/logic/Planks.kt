@@ -16,12 +16,17 @@ class PlankCfg(val planks: Int, val spare: Int, val seed: Int, val pick: Int = -
     val h = 5
 
     companion object {
-        const val COUNT = 22
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.PLANKS.size / 3
         /** Found with PlankGen.search, which is too slow to run on a phone; search again when the rules change (PlanksTest fails then). */
         private val PICKS = intArrayOf(0, 2, 2, 0, 3, 2, 2, 6, 1, 0, 3, 7, 7, 0, 1, 1, 14, 8, 4, 3, 13, 21)
         fun of(ref: Int): PlankCfg {
-            val k = ref.coerceIn(0, COUNT - 1)
-            return PlankCfg(4 + k * 6 / (COUNT - 1), if (k < 15) 2 else 1, 7300 + k * 61, PICKS.getOrElse(k) { -1 })
+            val r = ref.coerceIn(0, COUNT - 1)
+            val m = (r - FIRST) * 3
+            return if (r < FIRST) plan(r, 7300 + r * 61, PICKS.getOrElse(r) { -1 }) else plan(MoreBoards.PLANKS[m], MoreBoards.PLANKS[m + 1], MoreBoards.PLANKS[m + 2])
+        }
+        fun plan(k: Int, seed: Int, pick: Int): PlankCfg {
+            return PlankCfg(4 + k * 6 / (FIRST - 1), if (k < 15) 2 else 1, seed, pick)
         }
     }
 }

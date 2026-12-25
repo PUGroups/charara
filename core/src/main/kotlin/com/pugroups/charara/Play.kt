@@ -134,6 +134,9 @@ abstract class GameView {
 class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Challenge? = null) : Screen, GameHost {
     override val level = challenge?.level ?: app.data.levels[index]
     var title = level.name
+    /** The number of this level in its country, and where that is ("المغرب · 12 من 83"). */
+    private val number = if (challenge == null) index - app.data.levelsOf(level.ch).first + 1 else 0
+    private val place = if (challenge == null) app.data.countries[level.ch].name + " · " + number + " من " + app.data.levelsOf(level.ch).count() else ""
     var pill = ""
     var hintOn = false
     override var alive = true
@@ -217,7 +220,7 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         ui.circle(bx, y, 45f, Pal.hex("#fff6d6"), a)
         ui.circle(bx, y, 38f, Pal.hex("#f4b520"), a)
         if (challenge != null) Kit.heart(UiPainter(ui), bx, y - 2f, 44f, Pal.WHITE, a)
-        else ui.text((index + 1).toString(), bx, y, 44f, Pal.WHITE, Al.C, Fonts.BOLD, a)
+        else ui.text(number.toString(), bx, y, 44f, Pal.WHITE, Al.C, Fonts.BOLD, a)
         ui.text(app.typeLabel(level.type), bx, y + 84f, 46f, Pal.hex("#4a2c0f"), Al.C, Fonts.BOLD, a)
     }
 
@@ -227,7 +230,11 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         var x = Ui.DW - 14f - 64f
         if (ui.iconButton("back", x, 16f)) back()
         x -= 18f
-        ui.text(title, x, HEADER_H / 2f, 38f, Pal.GOLD, Al.R)
+        if (place.isEmpty()) ui.text(title, x, HEADER_H / 2f, 38f, Pal.GOLD, Al.R)
+        else {
+            ui.text(title, x, HEADER_H * 0.36f, 34f, Pal.GOLD, Al.R)
+            ui.text(place, x, HEADER_H * 0.74f, 22f, Pal.MUTED, Al.R, Fonts.MED)
+        }
         // left side: sound, hint
         var lx = 14f
         val muted = app.sfx.muted
@@ -249,7 +256,7 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         }
         if (pill.isNotEmpty()) {
             val tw = ui.textW(pill, 24f, Fonts.MED) + 30f
-            val px = maxOf(lx, x - ui.textW(title, 38f) - 20f - tw)
+            val px = maxOf(lx, x - maxOf(ui.textW(title, if (place.isEmpty()) 38f else 34f), ui.textW(place, 22f, Fonts.MED)) - 20f - tw)
             ui.rrect(px, 26f, tw, 44f, 22f, Pal.hex("#3a2a1c"))
             ui.text(pill, px + tw / 2f, 48f, 24f, Pal.INK, Al.C, Fonts.MED)
         }

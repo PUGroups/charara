@@ -50,7 +50,8 @@ class ExtraLevelsTest {
     }
 
     @Test fun aGreedyPlayerCanWinEveryMatchBoardSometimes() {
-        for ((i, cfg) in data.match.withIndex()) {
+        // two hundred boards: on all cores
+        data.match.withIndex().toList().parallelStream().forEach { (i, cfg) ->
             var wins = 0
             val runs = 12
             for (n in 0 until runs) {

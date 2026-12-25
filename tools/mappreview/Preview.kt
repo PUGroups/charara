@@ -163,14 +163,14 @@ private fun bounds(args: Array<String>) {
 private fun sheetMain(args: Array<String>) {
     val out = File(args.getOrElse(1) { "/tmp/mapprev" }); out.mkdirs()
     val prefix = args.getOrElse(2) { "" }
-    val names = com.pugroups.charara.LandmarksAll.names().filter { it.startsWith(prefix) }
-    val cw = 400; val ch = 380
-    val rows = (names.size + 2) / 3
-    val img = BufferedImage(cw * 3, ch * rows, BufferedImage.TYPE_INT_ARGB)
+    val names = com.pugroups.charara.LandmarksAll.names().filter { n -> prefix.split(",").any { n.startsWith(it) } }
+    val cw = 520; val ch = 500
+    val per = if (names.size > 12) 5 else 3; val rows = (names.size + per - 1) / per
+    val img = BufferedImage(cw * per, ch * rows, BufferedImage.TYPE_INT_ARGB)
     val g = graphics(img)
     val painter = AwtPainter(g, ch.toFloat(), 3.7f)
     for ((i, n) in names.withIndex()) {
-        val x0 = (i % 3) * cw; val y0 = (i / 3) * ch
+        val x0 = (i % per) * cw; val y0 = (i / per) * ch
         g.setClip(x0, y0, cw, ch)
         g.paint = java.awt.GradientPaint(0f, y0.toFloat(), java.awt.Color(0x9fd8f0), 0f, y0 + ch * 0.6f, java.awt.Color(0xe6f5fb)); g.fillRect(x0, y0, cw, ch)
         g.color = java.awt.Color(0x8cbf5a); g.fillRect(x0, y0 + (ch * 0.78f).toInt(), cw, ch)
@@ -258,7 +258,7 @@ private fun boardsMain(args: Array<String>) {
     val only = args.getOrNull(2)
     for (name in com.pugroups.charara.BoardsPreviewApi.names()) {
         if (only != null && only != name) continue
-        val n = if (name == "icons") 1 else 4
+        val n = 4
         val sheet = BufferedImage(360 * n, 640, BufferedImage.TYPE_INT_ARGB)
         val sg = sheet.createGraphics()
         for (v in 0 until n) {

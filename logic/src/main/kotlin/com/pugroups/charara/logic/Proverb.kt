@@ -86,10 +86,36 @@ class ProverbBoard(val cfg: ProverbCfg) {
         return false
     }
 
+    /** Whether every patch of free cells is as large as some of the words that are still to be laid. */
+    private fun fillable(order: List<Int>, k: Int, used: BooleanArray): Boolean {
+        var sums = 1L
+        for (i in k until order.size) sums = sums or (sums shl letterList(order[i]).size)
+        val seen = used.copyOf()
+        val stack = IntArray(used.size)
+        for (s in used.indices) {
+            if (seen[s]) continue
+            var n = 0
+            var top = 0
+            stack[top++] = s
+            seen[s] = true
+            while (top > 0) {
+                val c = stack[--top]
+                n++
+                for (d in 0 until 4) {
+                    val r = c / w + Dirs.DR[d]
+                    val q = c % w + Dirs.DC[d]
+                    if (r in 0 until h && q in 0 until w && !seen[r * w + q]) { seen[r * w + q] = true; stack[top++] = r * w + q }
+                }
+            }
+            if (sums shr n and 1L == 0L) return false
+        }
+        return true
+    }
+
     private fun walk(path: IntArray, n: Int, used: BooleanArray, order: List<Int>, k: Int, out: Array<IntArray?>, rng: Rng): Boolean {
         if (n == path.size) {
             out[order[k]] = path.copyOf()
-            if (partition(order, k + 1, used, out, rng)) return true
+            if (fillable(order, k + 1, used) && partition(order, k + 1, used, out, rng)) return true
             out[order[k]] = null
             return false
         }

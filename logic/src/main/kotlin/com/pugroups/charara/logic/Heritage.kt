@@ -2,7 +2,7 @@ package com.pugroups.charara.logic
 
 /**
  * What stars buy on the map. A building is restored in stages and tells its story when it is whole. A mosque is never shown
- * damaged: it has story cards instead. Each card shows a teaser before it is bought.
+ * damaged: it has story cards instead (and so have the works of nature). Each card shows a teaser before it is bought.
  */
 object Heritage {
     class Card(val title: String, val teaser: String, val body: String)
@@ -20,7 +20,7 @@ object Heritage {
 
     const val STAGES = 3
 
-    val sites = listOf(
+    private val andalus = listOf(
         Site("andalus.torre", "برج الذهب", false, 4, listOf(Card(
             "حارس النهر",
             "برجٌ على نهر إشبيلية… لماذا سُمّي «الذهب»؟ وما قصة السلسلة التي يُروى أنها كانت تُغلق النهر؟",
@@ -54,6 +54,7 @@ object Heritage {
                 "اكتملت المئذنة سنة 1198م وتُوّجت بكرات نحاسية مذهّبة متدرّجة تلمع من بعيد. ثم أسقطها زلزال في القرن الرابع عشر، وأضيف في القرن السادس عشر برجُ أجراس فوقها.")
         ))
     )
+    val sites = andalus + HeritageWorld.sites
 
     fun site(id: String): Site? = sites.firstOrNull { it.id == id }
 
