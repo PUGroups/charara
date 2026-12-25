@@ -154,7 +154,8 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
             step("wrong1_$n", 40) { (app.screen as PlayScreen).demo(2) }
             step("lost_$n", 100) { (app.screen as PlayScreen).demo(3) }
         }
-        step("dead_water", 150) { app.store.coins = 65; val i = d.levels.indexOfFirst { it.type == LevelType.WATER && it.id.startsWith("XQA") }; unlockTo(i); app.startLevel(i); (app.screen as PlayScreen).demo(2) }
+        step("dead_water", 150) { app.store.coins = 65; app.store.hearts = 5; val i = d.levels.indexOfFirst { it.type == LevelType.WATER && it.id.startsWith("XQA") }; unlockTo(i); app.startLevel(i); (app.screen as PlayScreen).demo(2) }
+        step("dead_water_bought", 40) { (app.modal as? OfferModal)?.demoBuy(app) }
         step("dead_nuts", 150) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i); (app.screen as PlayScreen).demo(2) }
         step("trivia_lost", 100) { val i = d.levels.indexOfFirst { it.type == LevelType.TRIVIA && it.id.startsWith("XQA") }; unlockTo(i); app.startLevel(i); repeat(2) { (app.screen as PlayScreen).demo(0) } }
         step("trivia_new", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.TRIVIA && it.id.startsWith("XOM") }; unlockTo(i); app.startLevel(i) }
