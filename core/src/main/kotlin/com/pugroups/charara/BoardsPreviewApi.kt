@@ -12,7 +12,7 @@ import com.pugroups.charara.logic.StackGen
 
 /** What the desktop tool tools/mappreview needs from the puzzle boards, to look at them without building the game. */
 object BoardsPreviewApi {
-    fun names(): List<String> = listOf("water", "nuts", "rects", "arrows", "blocks", "pics", "icons", "proverb")
+    fun names(): List<String> = listOf("water", "nuts", "rects", "arrows", "blocks", "pics", "icons", "proverb", "wheel")
 
     /** Draws one sample screen (720 x 1280 design units) of a board. `variant` picks another puzzle or another moment. */
     fun render(p: Painter, name: String, variant: Int) {
@@ -28,6 +28,7 @@ object BoardsPreviewApi {
             "pics" -> pics(p, variant)
             "icons" -> icons(p, variant)
             "proverb" -> proverb(p, variant)
+            "wheel" -> { WheelArt.draw(p, 360f, 460f, 270f, WheelArt.restAt(2, 0f, 0), 2, 0.4f); WheelArt.draw(p, 360f, 1000f, 150f, 0.9f, -1, 0.4f) }
         }
     }
 
