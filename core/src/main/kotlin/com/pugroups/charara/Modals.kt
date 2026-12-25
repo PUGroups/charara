@@ -9,6 +9,62 @@ abstract class Modal {
     open fun back(app: CharaApp) { app.closeModal() }
 }
 
+/** One entry of the main menu. */
+class MenuItem(val label: String, val icon: String, val color: String, val onTap: () -> Unit) {
+    /** `tall`: the sign stands over the label, else beside it. True when tapped. */
+    fun draw(ui: Ui, x: Float, y: Float, w: Float, h: Float, tall: Boolean): Boolean {
+        val dy = if (ui.held(x, y, w, h)) 5f else 0f
+        val c = Pal.hex(color)
+        ui.rrect(x, y + 6f, w, h - 6f, 22f, Pal.hex("#2a1a0e"))
+        ui.rrectV(x, y + dy, w, h - 6f, 22f, Pal.hex("#5e4129"), Pal.hex("#46301d"))
+        ui.rrect(x + 16f, y + dy + 3f, w - 32f, 3f, 1.5f, Pal.WHITE, 0.2f)
+        val r = if (tall) 32f else 28f
+        val tw = ui.textW(label, 25f)
+        val ix = if (tall) x + w / 2f else x + (w + tw + 2f * r + 14f) / 2f - r
+        val iy = y + dy + (if (tall) 43f else (h - 6f) / 2f)
+        ui.circle(ix, iy + 3f, r, mix(c, Pal.BLACK, 0.45f))
+        ui.circle(ix, iy, r, c)
+        ui.circle(ix, iy - r * 0.12f, r * 0.84f, mix(c, Pal.WHITE, 0.14f))
+        BtnIcons.draw(ui, icon, ix, iy, r * 1.16f, Pal.WHITE, mix(c, Pal.WHITE, 0.14f))
+        if (tall) ui.text(label, ix, y + dy + h - 30f, 25f, Pal.hex("#fff0d2"), Al.C) else ui.text(label, ix - r - 14f, iy, 25f, Pal.hex("#fff0d2"), Al.R)
+        return ui.tapped(x, y, w, h)
+    }
+}
+
+/**
+ * Offers more places for coins: either because the player tapped a closed place, or because the places have run out (then the level
+ * goes on when they are bought and is lost when they are not).
+ */
+class OfferModal(private val title: String, private val text: String, private val buyLabel: String, private val icon: String, private val price: Int,
+                 private val noLabel: String, private val onBuy: () -> Unit, private val onNo: () -> Unit) : Modal() {
+    private var t = 0f
+    /** Screenshot runs only: the green button. */
+    fun demoBuy(app: CharaApp) { app.closeModal(); onBuy() }
+    override fun back(app: CharaApp) { app.closeModal(); onNo() }
+    override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        t += dt
+        val card = CardLayout(600f)
+        card.space(4f)
+        card.custom(112f) { u, x, y, w ->
+            val cx = x + w / 2f; val k = 1f + 0.04f * kotlin.math.sin(t * 4f)
+            u.glow(cx, y + 54f, 96f, Pal.GOLD, 0.35f)
+            u.circle(cx, y + 57f, 50f * k, Pal.hex("#1d5c3c")); u.circle(cx, y + 53f, 50f * k, Pal.hex("#3fae70"))
+            BtnIcons.draw(u, icon, cx, y + 53f, 60f * k, Pal.WHITE, Pal.hex("#3fae70"))
+        }
+        card.title(ui, title, 42f)
+        card.para(ui, text, 26f, Pal.INK)
+        card.custom(40f) { u, x, y, w ->
+            val s = "معك " + coinsAr(app.store.coins)
+            val tw = u.textW(s, 24f, Fonts.MED)
+            u.text(s, x + w / 2f - 16f, y + 20f, 24f, Pal.MUTED, Al.C, Fonts.MED)
+            Kit.coin(UiPainter(u), x + w / 2f - 16f + tw / 2f + 22f, y + 20f, 28f)
+        }
+        card.button(buyLabel, icon = icon, price = price, enabled = app.store.coins >= price && t > 0.3f) { app.closeModal(); onBuy() }
+        card.button(noLabel, icon = "close", enabled = t > 0.3f) { app.closeModal(); onNo() }
+        card.draw(ui)
+    }
+}
+
 /** Lays out rows (title, text, stars, buttons) in a centred card and draws them. */
 class CardLayout(private val width: Float = 600f) {
     private class Row(val h: Float, val draw: (Ui, Float, Float, Float) -> Unit)
@@ -32,15 +88,26 @@ class CardLayout(private val width: Float = 600f) {
 
     fun custom(h: Float, draw: (Ui, Float, Float, Float) -> Unit) { rows.add(Row(h, draw)) }
 
-    fun button(label: String, main: Boolean = false, enabled: Boolean = true, onTap: () -> Unit) {
-        rows.add(Row(72f) { u, x, y, w -> if (u.button(x, y, w, 72f, label, main, enabled)) onTap() })
+    fun button(label: String, main: Boolean = false, enabled: Boolean = true, icon: String = "", price: Int = 0, grave: Boolean = false, onTap: () -> Unit) {
+        rows.add(Row(78f) { u, x, y, w -> if (u.button(x, y, w, 78f, label, main, enabled, 28f, icon, price, grave)) onTap() })
     }
 
-    fun buttons2(l1: String, a1: () -> Unit, l2: String, a2: () -> Unit) {
+    /** Square buttons two by two, each with its sign on a coloured disc; an odd last one gets the whole width. */
+    fun tiles(items: List<MenuItem>) {
+        for (pair in items.chunked(2)) rows.add(Row(if (pair.size == 2) 128f else 84f) { u, x, y, w ->
+            if (pair.size == 1) { if (pair[0].draw(u, x, y, w, 84f, false)) pair[0].onTap() }
+            else for ((i, it) in pair.withIndex()) {
+                val bw = (w - 14f) / 2f
+                if (it.draw(u, x + (1 - i) * (bw + 14f), y, bw, 128f, true)) it.onTap()
+            }
+        })
+    }
+
+    fun buttons2(l1: String, a1: () -> Unit, l2: String, a2: () -> Unit, i1: String = "", i2: String = "") {
         rows.add(Row(72f) { u, x, y, w ->
             val bw = (w - 14f) / 2f
-            if (u.button(x + bw + 14f, y, bw, 72f, l1)) a1()
-            if (u.button(x, y, bw, 72f, l2)) a2()
+            if (u.button(x + bw + 14f, y, bw, 72f, l1, icon = i1)) a1()
+            if (u.button(x, y, bw, 72f, l2, icon = i2)) a2()
         })
     }
 
@@ -117,9 +184,9 @@ class ResultModal(
         }
         if (extra.isNotEmpty()) card.para(ui, extra, 24f, Pal.INK)
         card.space(4f)
-        if (next >= 0) card.button("المرحلة التالية", true) { app.startLevel(next) }
-        if (stars < 3) card.button("أعد المحاولة لنجوم أكثر") { app.startLevel(level) }
-        card.button("الخارطة") { app.goMap() }
+        if (next >= 0) card.button("المرحلة التالية", true, icon = "play") { app.startLevel(next) }
+        if (stars < 3) card.button("أعد المحاولة لنجوم أكثر", icon = "star") { app.startLevel(level) }
+        card.button("الخارطة", icon = "map") { app.goMap() }
         card.draw(ui)
         val pop = Ease.outBack((t / 0.35f).coerceIn(0f, 1f))
         Ribbon.draw(ui, head, Ui.DW / 2f, card.top + 2f, 440f * (0.55f + 0.45f * pop), Pal.hex("#5db4ff"), Pal.hex("#2a78d6"), Pal.hex("#1b4f9c"))
@@ -136,9 +203,9 @@ class FailModal(private val level: Int, private val note: String) : Modal() {
         card.custom(66f) { u, x, y, w -> RewardsHud.heartsRow(u, x + w / 2f, y + 33f, hearts, 50f) }
         card.para(ui, if (hearts == 0) "نفدت قلوبك." else "خسرتَ قلبًا. بقي لك " + hearts + ".", 24f, Pal.INK)
         card.space(2f)
-        if (hearts > 0) card.button("حاول مرة أخرى", true) { app.startLevel(level) }
-        else card.button("اكسب قلبًا", true) { app.openModal(HeartsModal("نفدت قلوبك", level)) }
-        card.button("الخارطة") { app.goMap() }
+        if (hearts > 0) card.button("حاول مرة أخرى", true, icon = "restart") { app.startLevel(level) }
+        else card.button("اكسب قلبًا", true, icon = "heart") { app.openModal(HeartsModal("نفدت قلوبك", level)) }
+        card.button("الخارطة", icon = "map") { app.goMap() }
         card.draw(ui)
         Ribbon.draw(ui, "لم تنجح هذه المرة", Ui.DW / 2f, card.top + 2f, 500f, Pal.hex("#ff8a75"), Pal.hex("#d94a3a"), Pal.hex("#8f2a22"))
     }
@@ -149,7 +216,7 @@ class MenuModal(
     private val exitLabel: String?, private val onExit: (() -> Unit)?,
     private val newLabel: String, private val onNew: () -> Unit,
     private val confirmNew: Boolean = true,
-    private val extras: List<Pair<String, () -> Unit>> = emptyList(),
+    private val extras: List<MenuItem> = emptyList(),
     /** A warning under the first line (leaving costs a heart), and whether leaving then asks twice. */
     private val warn: String? = null,
     private val confirmExit: Boolean = false
@@ -162,12 +229,12 @@ class MenuModal(
         card.para(ui, "يُحفظ تقدّمك تلقائيًا على هذا الجهاز.", 24f, Pal.MUTED)
         if (warn != null) card.para(ui, warn, 24f, Pal.hex("#ff9a8a"))
         card.space(6f)
-        card.button("متابعة اللعب", true) { app.closeModal() }
-        for (e in extras) card.button(e.first) { e.second.invoke() }
+        card.button("متابعة اللعب", true, icon = "play") { app.closeModal() }
+        if (extras.isNotEmpty()) card.tiles(extras)
         if (exitLabel != null && onExit != null) {
-            card.button(if (confirmExit && sureExit) "اضغط مرة أخرى للتأكيد" else exitLabel) { if (confirmExit && !sureExit) sureExit = true else onExit.invoke() }
+            card.button(if (confirmExit && sureExit) "اضغط مرة أخرى للتأكيد" else exitLabel, icon = "map", grave = confirmExit && sureExit) { if (confirmExit && !sureExit) sureExit = true else onExit.invoke() }
         }
-        card.button(if (sure) "اضغط مرة أخرى للتأكيد" else newLabel) { if (confirmNew && !sure) sure = true else onNew() }
+        card.button(if (sure) "اضغط مرة أخرى للتأكيد" else newLabel, icon = if (confirmNew && exitLabel == null) "trash" else "restart", grave = exitLabel == null || sure) { if (confirmNew && !sure) sure = true else onNew() }
         card.draw(ui)
     }
 }
@@ -205,8 +272,8 @@ class WelcomeModal : Modal() {
             }
         }
         card.space(4f)
-        card.button("هيا نبدأ", true) { app.closeModal(); app.playCurrent() }
-        card.button("ألقِ نظرة على الخارطة") { app.closeModal() }
+        card.button("هيا نبدأ", true, icon = "play") { app.closeModal(); app.playCurrent() }
+        card.button("ألقِ نظرة على الخارطة", icon = "map") { app.closeModal() }
         card.draw(ui)
     }
 }

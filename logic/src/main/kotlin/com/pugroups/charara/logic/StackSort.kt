@@ -14,7 +14,7 @@ class StackSort(val cap: Int, val single: Boolean, start: List<List<Int>>) {
     private val tubes = ArrayList<ArrayList<Int>>()
     private val history = ArrayList<Move>()
 
-    /** How many tubes were added with [addTube] (an extra tube costs a star). */
+    /** How many tubes were added with [addTube] (they are bought, [MORE] at most). */
     var added = 0
         private set
 
@@ -71,6 +71,11 @@ class StackSort(val cap: Int, val single: Boolean, start: List<List<Int>>) {
 
     /** True when every tube is empty or full of one colour. */
     val solved: Boolean get() = tubes.indices.all { tubes[it].isEmpty() || isDone(it) }
+
+    companion object {
+        /** How many tubes can be bought. */
+        const val MORE = 2
+    }
 
     fun copy(): StackSort {
         val s = StackSort(cap, single, tubes)

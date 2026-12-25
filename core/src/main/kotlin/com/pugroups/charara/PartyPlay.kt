@@ -230,11 +230,11 @@ private fun PartyScreen.drawScramble(ui: Ui, y0: Float, r: CRound, spectating: B
     y += 6f
 
     val full = picked.size == len
-    if (ui.button(RIGHT - 440f, y, 440f, 76f, "تحقّق", true, full && canEdit, 30f)) {
+    if (ui.button(RIGHT - 440f, y, 440f, 76f, "تحقّق", true, full && canEdit, 30f, icon = "check")) {
         c.answerWord(picked.joinToString("") { r.opts[it] })
         app.sfx.tick()
     }
-    if (ui.button(LEFT, y, 220f, 76f, "مسح", false, picked.isNotEmpty() && canEdit, 26f)) { picked.clear(); app.sfx.tick() }
+    if (ui.button(LEFT, y, 220f, 76f, "مسح", false, picked.isNotEmpty() && canEdit, 26f, icon = "eraser")) { picked.clear(); app.sfx.tick() }
     return y + 76f + 16f
 }
 
@@ -456,7 +456,7 @@ internal fun PartyScreen.drawReveal(ui: Ui) {
     sayings(ui, top - 70f)
     reactionsRow(ui, top + 12f)
     if (session.isHost) {
-        if (ui.button(LEFT, top + 12f + 104f, WIDE, 64f, "تخطَّ الانتظار", false, true, 24f)) { app.sfx.tick(); session.room?.skip() }
+        if (ui.button(LEFT, top + 12f + 104f, WIDE, 64f, "تخطَّ الانتظار", false, true, 24f, icon = "play")) { app.sfx.tick(); session.room?.skip() }
     }
 }
 
@@ -554,9 +554,9 @@ internal fun PartyScreen.drawEnd(ui: Ui) {
     val by = barTop + 12f + 106f
     if (session.isHost) {
         val exit = if (session.mode == PartySession.Mode.HOST) "أغلق الغرفة" else "إنهاء"
-        if (ui.button(RIGHT - 400f, by, 400f, 66f, "جولة جديدة", true, true, 28f)) { app.sfx.tick(); session.room?.rematch(now) }
-        if (ui.button(LEFT, by, 260f, 66f, exit, false, true, 24f)) { app.sfx.tick(); leave() }
+        if (ui.button(RIGHT - 400f, by, 400f, 66f, "جولة جديدة", true, true, 28f, icon = "restart")) { app.sfx.tick(); session.room?.rematch(now) }
+        if (ui.button(LEFT, by, 260f, 66f, exit, false, true, 24f, icon = "door")) { app.sfx.tick(); leave() }
     } else {
-        if (ui.button(LEFT, by, WIDE, 66f, "غادر الغرفة", false, true, 26f)) { app.sfx.tick(); leave() }
+        if (ui.button(LEFT, by, WIDE, 66f, "غادر الغرفة", false, true, 26f, icon = "door")) { app.sfx.tick(); leave() }
     }
 }

@@ -133,8 +133,8 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
         val by = ui.h - barH
         ui.rect(-ui.ox, by - 8f, ui.w, barH + 8f, Pal.PANEL)
         ui.rect(-ui.ox, by - 8f, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 190f, 80f, "تراجع", false, st.canUndo && !over)) { st.undo(); api.sfx.swap() }
-        if (ui.button(236f, by + 14f, 230f, 80f, "مسح الكل", false, st.boxes.isNotEmpty() && !over)) {
+        if (ui.button(24f, by + 14f, 190f, 80f, "تراجع", false, st.canUndo && !over, icon = "undo")) { st.undo(); api.sfx.swap() }
+        if (ui.button(236f, by + 14f, 230f, 80f, "مسح الكل", false, st.boxes.isNotEmpty() && !over, icon = "eraser")) {
             while (st.canUndo) st.undo()
             api.sfx.swap()
         }

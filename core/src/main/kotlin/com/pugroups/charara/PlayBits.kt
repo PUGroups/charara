@@ -103,3 +103,19 @@ internal fun inQuad(q: FloatArray, x: Float, y: Float): Boolean {
     }
     return !(plus && minus)
 }
+
+/** A closed place in a tray: a lock and what opening it costs. (x, y) is its middle. */
+internal fun closedPlace(ui: Ui, x: Float, y: Float, w: Float, h: Float, round: Float, price: Int, ground: Color) {
+    val dy = if (ui.held(x - w / 2f, y - h / 2f, w, h)) 2f else 0f
+    val l = x - w / 2f; val u = y - h / 2f + dy
+    ui.rrect(l, u, w, h, round, mix(ground, Pal.BLACK, 0.45f))
+    ui.rrect(l + 3f, u + 3f, w - 6f, h - 6f, maxOf(0f, round - 3f), mix(ground, Pal.BLACK, 0.25f))
+    val k = minOf(w, h)
+    BtnIcons.draw(ui, "lock", x, y + dy - k * 0.17f, k * 0.42f, Pal.hex("#fff3d0"))
+    val cost = price.toString()
+    val s = k * 0.27f
+    val cw = ui.textW(cost, s) + s * 1.1f + 14f
+    ui.rrect(x - cw / 2f, y + dy + k * 0.09f, cw, s * 1.35f, s * 0.67f, Pal.hex("#2f9560"))
+    Kit.coin(UiPainter(ui), x + cw / 2f - s * 0.72f, y + dy + k * 0.09f + s * 0.67f, s * 1.05f)
+    ui.text(cost, x - cw / 2f + 7f, y + dy + k * 0.09f + s * 0.69f, s, Pal.WHITE, Al.L)
+}

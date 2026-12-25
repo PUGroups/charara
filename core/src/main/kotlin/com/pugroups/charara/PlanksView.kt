@@ -49,6 +49,9 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         api.sfx.swap()
     }
 
+    /** Holes that can still be bought. */
+    private val closed get() = if (api.placePrice <= 0) 0 else PlankCfg.MORE - (game.spare - cfg.spare)
+
     private fun lift(j: Int) {
         if (over || !(game.holds(j) || game.moved.containsValue(j))) return
         if (lifted == j) { lifted = NONE; api.sfx.swap(); return }
@@ -120,7 +123,7 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
     override fun hint(): Boolean {
         if (over) return false
         val path = game.solve()
-        if (path == null || path.isEmpty()) { api.toast("انسدّ الطريق، ابدأ من جديد."); return false }
+        if (path == null || path.isEmpty()) { api.toast("انسدّ الطريق. افتح ثقبًا أو ابدأ من جديد."); return false }
         hintId = path[0].first; hintHole = path[0].second; hintAt = t; hints++
         api.sfx.chime()
         return true
@@ -140,8 +143,8 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         swing(dt)
         if (finishAt in 0f..t) {
             finishAt = -1f
-            if (lost) api.lose("امتلأت الثقوب ولم تسقط كل الألواح.")
-            else api.win(if (hints == 0) 3 else if (hints == 1) 2 else 1, "سقطت كل الألواح.")
+            if (lost) api.ranOut(game.rescue(closed), "ثقب", "ثقبان", "امتلأت الثقوب ولم تسقط كل الألواح.") { game.spare++; over = false; lost = false }
+            else { val help = hints + game.spare - cfg.spare; api.win(if (help == 0) 3 else if (help == 1) 2 else 1, "سقطت كل الألواح.") }
         }
         api.pill("الألواح " + game.left)
 
@@ -157,12 +160,12 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         val cs = minOf(600f / cfg.w, (boardH - 20f) / cfg.h)
         val x0 = (Ui.DW - cs * cfg.w) / 2f + cs / 2f
         val y0 = boardTop + (boardH - cs * cfg.h) / 2f + cs / 2f
-        fun px(spot: Int) = if (spot < 0) Ui.DW / 2f + ((-spot - 1) - (cfg.spare - 1) / 2f) * 110f else x0 + (spot % cfg.w) * cs
+        fun px(spot: Int) = if (spot < 0) Ui.DW / 2f + ((-spot - 1) - (game.spare + closed - 1) / 2f) * 110f else x0 + (spot % cfg.w) * cs
         fun py(spot: Int) = if (spot < 0) spareY else y0 + (spot / cfg.w) * cs
         val half = cs * 0.2f
         val screwR = cs * 0.165f
 
-        val holes = (1..cfg.spare).map { -it } + puzzle.joints
+        val holes = (1..game.spare).map { -it } + puzzle.joints
         if (ui.ptr.tap && !over && ui.enabled && fly == null) {
             val hit = holes.map { it to hypot(ui.ptr.tapX - px(it), ui.ptr.tapY - py(it)) }
                 .filter { it.second < cs * 0.45f }.minByOrNull { it.second }?.first
@@ -232,7 +235,7 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         val by = ui.h - barH
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over)) restart()
+        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over, icon = "restart")) restart()
         ui.text(if (lifted != NONE) "اختر ثقبًا فارغًا" else "المس برغيًا لترفعه", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 

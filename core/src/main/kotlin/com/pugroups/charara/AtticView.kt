@@ -494,7 +494,7 @@ class AtticView(private val api: GameApi, override val d: AtticData) : GameView(
             y += maxOf(1, lines.size) * 38f + 22f
         }
         y += 24f
-        if (ui.button(x + 60f, y, cw - 120f, 90f, "ابدأ", true, true, 32f)) intro = false
+        if (ui.button(x + 60f, y, cw - 120f, 90f, "ابدأ", true, true, 32f, icon = "play")) intro = false
     }
 
     override fun demo(stage: Int) {

@@ -384,13 +384,13 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             sfx.muted = false
             save()
             goMap()
-        }, true, listOfNotNull<Pair<String, () -> Unit>>(
-            "تحدّي الأصدقاء" to { goParty() },
-            "المكافأة اليومية" to { openModal(DailyModal()) },
-            "عجلة الحظ" to { openModal(WheelModal()) },
-            "النسخ الاحتياطي" to { openModal(BackupModal()) },
-            "القلوب وتحدّي القلب" to { openModal(HeartsModal("قلوبك")) },
-            if (!trial) null else (if (store.openAll) "إيقاف فتح كل المراحل" else "فتح كل المراحل للتجربة") to {
+        }, true, listOfNotNull(
+            MenuItem("تحدّي الأصدقاء", "podium", "#2f86d6") { goParty() },
+            MenuItem("المكافأة اليومية", "gift", "#d6586f") { openModal(DailyModal()) },
+            MenuItem("عجلة الحظ", "wheel", "#c98a1c") { openModal(WheelModal()) },
+            MenuItem("القلوب وتحدّي القلب", "heart", "#d94a5e") { openModal(HeartsModal("قلوبك")) },
+            MenuItem("النسخ الاحتياطي", "save", "#3a9d78") { openModal(BackupModal()) },
+            if (!trial) null else MenuItem(if (store.openAll) "إيقاف فتح كل المراحل" else "فتح كل المراحل للتجربة", "lock", "#7a5bc4") {
                 store.openAll = !store.openAll
                 save()
                 goMap()

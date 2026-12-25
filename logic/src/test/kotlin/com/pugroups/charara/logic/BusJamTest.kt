@@ -34,4 +34,27 @@ class BusJamTest {
         }
         if (g.used == g.slots.size) assertTrue(g.lost)
     }
+
+    @Test fun aWayOutIsFoundFromTheStartAndAfterBuyingAPlace() {
+        var saved = 0
+        for (ref in 0 until BusCfg.COUNT) {
+            val g = BusGame(BusGen.make(BusCfg.of(ref)))
+            assertTrue(g.solve() != null, "no hint at the start of level $ref")
+            // sends whatever the first passenger does not want
+            var guard = 0
+            while (!g.won && !g.lost && guard++ < 60) {
+                if (g.board() != null) continue
+                val open = g.puzzle.buses.filter { g.isOnLot(it.id) && g.clear(it.id) }
+                g.tap((open.firstOrNull { it.color != g.waiting(1)[0] } ?: open.first()).id)
+            }
+            if (!g.lost) continue
+            val n = g.rescue(BusCfg.MORE)
+            if (n == 0) continue
+            repeat(n) { g.addSlot() }
+            for (id in g.solve()!!) { while (g.board() != null) { }; assertTrue(g.tap(id) >= 0) }
+            while (g.board() != null) { }
+            assertTrue(g.won); saved++
+        }
+        assertTrue(saved > 10, "saved $saved")
+    }
 }

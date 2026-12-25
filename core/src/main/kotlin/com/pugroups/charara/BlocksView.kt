@@ -257,7 +257,7 @@ class BlocksView(private val api: GameApi, private val cfg: BlocksCfg) : GameVie
         val by = ui.h - barH
         ui.rect(-ui.ox, by - 8f, ui.w, barH + 8f, Pal.PANEL)
         ui.rect(-ui.ox, by - 8f, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 10f, 200f, 78f, "من جديد", false, !over)) restart()
+        if (ui.button(24f, by + 10f, 200f, 78f, "من جديد", false, !over, icon = "restart")) restart()
         ui.text("قطع " + game.placements + "  ·  3 نجوم حتى " + cfg.par, 696f, by + 49f, 24f, Pal.MUTED, Al.R, Fonts.MED)
     }
 

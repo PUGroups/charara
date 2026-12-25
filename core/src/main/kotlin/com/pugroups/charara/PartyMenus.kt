@@ -35,8 +35,8 @@ class ConfirmModal(private val text: String, private val yes: String, private va
         card.space(8f)
         card.para(ui, text, 28f, Pal.INK, Fonts.BOLD)
         card.space(6f)
-        card.button(yes, true) { app.closeModal(); onYes() }
-        card.button(no) { app.closeModal() }
+        card.button(yes, true, icon = "check") { app.closeModal(); onYes() }
+        card.button(no, icon = "close") { app.closeModal() }
         card.draw(ui)
     }
 }
@@ -67,7 +67,7 @@ class PartyNameModal : Modal() {
                 if (PK.chip(u, cx, cy, cw, 54f, n, n == cur, 26f)) { app.sfx.tick(); app.setPartyName(n) }
             }
         }
-        card.button("اكتب اسمًا آخر") {
+        card.button("اكتب اسمًا آخر", icon = "pencil") {
             try {
                 Gdx.input.getTextInput(object : Input.TextInputListener {
                     override fun input(text: String?) { typed = text }
@@ -75,7 +75,7 @@ class PartyNameModal : Modal() {
                 }, "اسمك في الغرفة", cur, "")
             } catch (e: Exception) { app.toast("اختر اسمًا من القائمة.") }
         }
-        card.button("تم", true) { app.closeModal() }
+        card.button("تم", true, icon = "check") { app.closeModal() }
         card.draw(ui)
     }
 }
@@ -92,7 +92,7 @@ class PartyHowModal : Modal() {
         card.para(ui, "٥) كل ثلاث إجابات متتالية تمنحك بطاقة قوّة: الدرع، الرهان، حذف خيارين، أخذ نقاط من صديق. والأخير يأخذ بطاقة تعويض.", 23f)
         card.para(ui, "٦) إن تعادل لاعبان في النهاية تُلعب جولات فاصلة بينهما.", 23f)
         card.space(4f)
-        card.button("فهمت", true) { app.closeModal() }
+        card.button("فهمت", true, icon = "check") { app.closeModal() }
         card.draw(ui)
     }
 }
@@ -117,13 +117,13 @@ class PartyMenuScreen(private val app: CharaApp) : Screen {
         if (PK.chip(ui, 40f, ny + 16f, 150f, 52f, "غيّر الاسم", false, 22f)) { app.sfx.tick(); app.openModal(PartyNameModal()) }
         // the ways in
         var y = 650f
-        if (ui.button(24f, y, 672f, 92f, "افتح غرفة", true, true, 32f)) { app.sfx.tick(); app.go(PartySetupScreen(app, false)) }
+        if (ui.button(24f, y, 672f, 92f, "افتح غرفة", true, true, 32f, icon = "house")) { app.sfx.tick(); app.go(PartySetupScreen(app, false)) }
         y += 110f
-        if (ui.button(24f, y, 672f, 92f, "انضمّ إلى غرفة", false, true, 32f)) { app.sfx.tick(); app.go(PartyJoinScreen(app)) }
+        if (ui.button(24f, y, 672f, 92f, "انضمّ إلى غرفة", false, true, 32f, icon = "search")) { app.sfx.tick(); app.go(PartyJoinScreen(app)) }
         y += 110f
-        if (ui.button(24f, y, 672f, 80f, "تدرّب مع لاعبين آليين", false, true, 28f)) { app.sfx.tick(); app.go(PartySetupScreen(app, true)) }
+        if (ui.button(24f, y, 672f, 80f, "تدرّب مع لاعبين آليين", false, true, 28f, icon = "gear")) { app.sfx.tick(); app.go(PartySetupScreen(app, true)) }
         y += 98f
-        if (ui.button(24f, y, 672f, 72f, "كيف يُلعب؟", false, true, 26f)) { app.sfx.tick(); app.openModal(PartyHowModal()) }
+        if (ui.button(24f, y, 672f, 72f, "كيف يُلعب؟", false, true, 26f, icon = "help")) { app.sfx.tick(); app.openModal(PartyHowModal()) }
         ui.paragraph(
             "يلزم أن تكون هواتف اللاعبين على شبكة الواي‑فاي نفسها، أو على نقطة اتصال يفتحها أحدكم. لا يلزم الإنترنت.",
             Ui.DW / 2f, y + 120f, 620f, 22f, Pal.MUTED, Al.C, Fonts.MED, 34f
@@ -289,7 +289,7 @@ class PartySetupScreen(private val app: CharaApp, private val solo: Boolean) : S
         if (PK.header(ui, if (solo) "تدريب مع لاعبين آليين" else "قواعد الغرفة")) { app.sfx.tick(); back() }
         ui.rect(-ui.ox, barTop, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, barTop, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, barTop + 12f, 672f, 88f, if (solo) "ابدأ التدريب" else "افتح الغرفة", true, true, 32f)) { app.sfx.tick(); open() }
+        if (ui.button(24f, barTop + 12f, 672f, 88f, if (solo) "ابدأ التدريب" else "افتح الغرفة", true, true, 32f, icon = "play")) { app.sfx.tick(); open() }
     }
 }
 
@@ -351,7 +351,7 @@ class PartyJoinScreen(private val app: CharaApp) : Screen {
             ui.text(r.players.toString() + " من " + r.max + " لاعبين", 696f - 28f, y + 78f, 22f, Pal.MUTED, Al.R, Fonts.MED)
             if (r.locked) {
                 ui.icon("lock", 70f, y + 54f, 44f, Pal.MUTED)
-            } else if (ui.button(40f, y + 22f, 190f, 64f, "انضمّ", true, true, 28f)) {
+            } else if (ui.button(40f, y + 22f, 190f, 64f, "انضمّ", true, true, 28f, icon = "check")) {
                 app.sfx.tick()
                 enter(r.host, r.port, "")
             }
@@ -363,7 +363,7 @@ class PartyJoinScreen(private val app: CharaApp) : Screen {
             "إن لم تظهر الغرفة، اكتب العنوان والرمز الظاهرين على هاتف صاحب الغرفة.",
             Ui.DW / 2f, by, 620f, 22f, Pal.MUTED, Al.C, Fonts.MED, 34f
         )
-        if (ui.button(24f, by + 76f, 672f, 84f, "إدخال عنوان الغرفة يدويًا", false, true, 28f)) { app.sfx.tick(); app.openModal(PartyAddressModal { h, p, c -> enter(h, p, c) }) }
+        if (ui.button(24f, by + 76f, 672f, 84f, "إدخال عنوان الغرفة يدويًا", false, true, 28f, icon = "pencil")) { app.sfx.tick(); app.openModal(PartyAddressModal { h, p, c -> enter(h, p, c) }) }
     }
 }
 
@@ -409,7 +409,7 @@ class PartyAddressModal(private val onGo: (String, Int, String) -> Unit) : Modal
                 app.sfx.tick()
                 if (field == 0) { if (ip.length < 21) ip += "0" } else if (code.length < 4) code += "0"
             }
-            if (u.button(x + w - 3 * kw - 2 * 10f, ky, 2 * kw + 10f, 64f, "مسح الكل", false, true, 24f)) { app.sfx.tick(); if (field == 0) ip = "" else code = "" }
+            if (u.button(x + w - 3 * kw - 2 * 10f, ky, 2 * kw + 10f, 64f, "مسح الكل", false, true, 24f, icon = "eraser")) { app.sfx.tick(); if (field == 0) ip = "" else code = "" }
         }
         card.buttons2("إلغاء", { app.closeModal() }, "اتصل", {
             if (valid()) {

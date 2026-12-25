@@ -101,6 +101,32 @@ class NewGamesTest {
         assertEquals(1, g.filled[0])
     }
 
+    /** What is offered to a player who has run out of places must really save the level. */
+    @Test fun aBoughtPlaceSavesTheLevel() {
+        var saved = 0
+        for (r in 4 until BandCfg.COUNT step 5) {
+            val g = TrayGame(BandGen.make(BandCfg.of(r)).tray)
+            while (!g.won && !g.lost) g.take((0 until g.n).filter { g.free(it) }.minByOrNull { i -> g.tray.count { g.kinds[it] == g.kinds[i] } }!!)
+            val n = g.rescue(BandCfg.MORE)
+            if (n == 0) continue
+            g.room += n
+            for (i in g.solve()!!) assertNotNull(g.take(i))
+            assertTrue(g.won); saved++
+        }
+        assertTrue(saved > 3, "bands saved $saved")
+        saved = 0
+        for (r in 4 until WoolCfg.COUNT step 5) {
+            val g = WoolGame(WoolGen.make(WoolCfg.of(r)))
+            while (!g.won && !g.lost) { val all = g.puzzle.layers.indices.filter { g.color(it) >= 0 }; g.tap(all.firstOrNull { g.boxFor(g.color(it)) < 0 && g.waiting.size < g.pegs } ?: all.first { g.boxFor(g.color(it)) >= 0 }) }
+            val n = g.rescue(WoolCfg.MORE)
+            if (n == 0) continue
+            g.pegs += n
+            for (i in g.solve()!!) assertNotNull(g.tap(i))
+            assertTrue(g.won); saved++
+        }
+        assertTrue(saved > 3, "wool saved $saved")
+    }
+
     /** How often of 100 a player who looks only one step ahead, and errs now and then, fills the tray. */
     @Test fun theLevelsGrowHarder() {
         val bands = (0 until BandCfg.COUNT).map { Bots.tray(BandGen.make(BandCfg.of(it)).tray) }
@@ -143,7 +169,7 @@ object Bots {
         repeat(plays) {
             val g = WoolGame(p)
             while (!g.won && !g.lost) {
-                val open = p.layers.indices.filter { g.color(it) >= 0 && (g.waiting.size < WoolCfg.PEGS || g.boxFor(g.color(it)) >= 0) }
+                val open = p.layers.indices.filter { g.color(it) >= 0 && (g.waiting.size < g.pegs || g.boxFor(g.color(it)) >= 0) }
                 g.tap(if (rng.next() < 0.1) open[rng.int(open.size)] else open.maxByOrNull { (if (g.boxFor(g.color(it)) >= 0) 2.0 else 0.0) + rng.next() }!!)
             }
             if (g.lost) lost++

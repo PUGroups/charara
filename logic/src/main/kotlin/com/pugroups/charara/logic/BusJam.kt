@@ -10,13 +10,15 @@ class Bus(val id: Int, val x: Int, val y: Int, val len: Int, val dir: Int, val c
 /** The size of a bus level. `mix` is how many buses the queue asks for at the same time (never more than the slots). */
 class BusCfg(val w: Int, val h: Int, val buses: Int, val colors: Int, val slots: Int, val mix: Int, val seed: Int) {
     companion object {
+        /** How many more waiting places can be bought. */
+        const val MORE = 2
         private const val FIRST = 22
         val COUNT = FIRST + MoreBoards.BUS.size / 2
 
         /** Level `ref`: the first 22 grow from easy to hard, the ones after them are listed in MoreBoards. */
         fun of(ref: Int): BusCfg {
             val r = ref.coerceIn(0, COUNT - 1)
-            return if (r < FIRST) plan(r, 4100 + r * 37) else plan(MoreBoards.BUS[(r - FIRST) * 2], MoreBoards.BUS[(r - FIRST) * 2 + 1])
+            return if (r < FIRST) plan(r, MoreBoards.BUS_FIRST[r * 2 + 1]) else plan(MoreBoards.BUS[(r - FIRST) * 2], MoreBoards.BUS[(r - FIRST) * 2 + 1])
         }
 
         /** `k` is how hard, 0 to 21. */
@@ -26,8 +28,8 @@ class BusCfg(val w: Int, val h: Int, val buses: Int, val colors: Int, val slots:
                 h = if (k < 4) 6 else if (k < 12) 7 else 8,
                 buses = 7 + k * 11 / (FIRST - 1),
                 colors = 3 + minOf(3, k / 5),
-                slots = if (k < 8) 5 else 4,
-                mix = if (k < 3) 2 else if (k < 12) 3 else 4,
+                slots = if (k < 5) 4 else 3,
+                mix = if (k < 5) 2 else 3,
                 seed = seed
             )
         }
@@ -44,7 +46,8 @@ class Boarding(val bus: Bus, val slot: Int, val seat: Int, val departed: Boolean
 class BusGame(val puzzle: BusPuzzle) {
     val cfg = puzzle.cfg
     private val onLot = BooleanArray(puzzle.buses.size) { true }
-    val slots = arrayOfNulls<Bus>(cfg.slots)
+    var slots = arrayOfNulls<Bus>(cfg.slots)
+        private set
     private val filled = IntArray(puzzle.buses.size)
     private var next = 0
 
@@ -53,6 +56,8 @@ class BusGame(val puzzle: BusPuzzle) {
     fun waiting(n: Int): List<Int> = puzzle.queue.subList(next, minOf(puzzle.queue.size, next + n))
     fun isOnLot(id: Int) = onLot[id]
     fun taken(id: Int) = filled[id]
+    /** One more waiting place. */
+    fun addSlot() { slots = slots.copyOf(slots.size + 1) }
     val used get() = slots.count { it != null }
 
     /** Is the way from the front of the bus to the edge of the lot empty? */
@@ -89,13 +94,43 @@ class BusGame(val puzzle: BusPuzzle) {
     val lost: Boolean
         get() = !won && slots.all { it != null } && slots.none { it!!.color == puzzle.queue[next] }
 
-    /** A bus worth tapping: one that can go now and takes the first passenger, else the next of the winning order. */
-    fun hint(): Int {
-        if (won || used == slots.size) return -1
-        val color = puzzle.queue[next]
-        puzzle.buses.firstOrNull { onLot[it.id] && it.color == color && clear(it.id) }?.let { return it.id }
-        return puzzle.solution.firstOrNull { onLot[it] && clear(it) } ?: -1
+    fun copy(): BusGame {
+        val g = BusGame(puzzle)
+        onLot.copyInto(g.onLot); filled.copyInto(g.filled)
+        g.slots = slots.copyOf(); g.next = next
+        return g
     }
+
+    /** The buses to send from here on, in order, so that everybody gets on; null when no way was found within `limit` steps. */
+    fun solve(limit: Int = 4000): List<Int>? {
+        val seen = HashSet<String>()
+        val path = ArrayList<Int>()
+        fun go(g: BusGame): Boolean {
+            while (g.board() != null) { }
+            if (g.won) return true
+            if (g.used == g.slots.size) return false
+            if (seen.size > limit || !seen.add(String(CharArray(puzzle.buses.size) { if (g.onLot[it]) '1' else '0' }))) return false
+            // when its color is wanted: a bus that nobody near the front wants only takes up a place
+            val wanted = IntArray(16) { 99 }
+            for ((k, c) in g.waiting(24).withIndex()) if (wanted[c] == 99) wanted[c] = k
+            val open = puzzle.buses.filter { g.onLot[it.id] && g.clear(it.id) }
+            for (b in open.sortedBy { b -> wanted[b.color] * 4 - puzzle.buses.count { o -> g.onLot[o.id] && inLane(o, b) } }) {
+                val c = g.copy()
+                c.tap(b.id)
+                path.add(b.id)
+                if (go(c)) return true
+                path.removeAt(path.lastIndex)
+            }
+            return false
+        }
+        return if (go(copy())) path else null
+    }
+
+    /** The fewest more places, up to `most`, with which everybody can still get on; 0 when that was not found. */
+    fun rescue(most: Int): Int = (1..most).firstOrNull { n -> copy().also { g -> repeat(n) { g.addSlot() } }.solve(1500) != null } ?: 0
+
+    /** The bus to send next, or -1 when there is no way out from here. */
+    fun hint(): Int = if (won || used == slots.size) -1 else solve()?.firstOrNull() ?: -1
 
     companion object {
         /** Does `o` stand somewhere in front of `b`? */

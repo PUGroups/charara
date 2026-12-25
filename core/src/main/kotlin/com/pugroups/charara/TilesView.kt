@@ -10,7 +10,7 @@ import kotlin.math.sin
 
 /**
  * A pile of picture tiles. One that nothing lies on can be taken; it goes into the tray beside those with its picture, and three alike
- * shatter. A full tray loses the level. Two steps can be taken back, and the pile can be shuffled twice.
+ * shatter. A full tray loses the level. One step can be taken back; a shuffle and one more place are bought.
  */
 class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView() {
     private val puzzle = TileGen.make(cfg)
@@ -21,8 +21,8 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
     private var hintAt = -10f
     private var over = false
     private var finishAt = -1f
-    private var undos = 2
-    private var shuffles = 2
+    private var undos = 1
+    private var shuffles = 0
     private var shuffledAt = -10f
     private val rng = Rng(cfg.seed + 1)
     private val shelf = ArrayList<Int>()
@@ -45,7 +45,7 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
     private fun restart() {
         game = TrayGame(puzzle.tray)
         shelf.clear(); shelfX.clear(); takenAt.clear(); shookAt.clear(); backAt.clear(); past.clear(); bursts.clear(); bits.clear()
-        over = false; finishAt = -1f; hint = -1; undos = 2; shuffles = 2; startAt = t
+        over = false; finishAt = -1f; hint = -1; undos = 1; shuffles = 0; startAt = t
         api.sfx.swap()
     }
 
@@ -73,10 +73,14 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
         api.sfx.swap()
     }
 
-    private fun shuffle() {
-        if (!game.shuffle(rng)) { api.toast("لا يمكن الخلط الآن."); return }
-        shuffles--; shuffledAt = t; hint = -1
+    /** Places that can still be bought. */
+    private val closed get() = if (api.placePrice <= 0) 0 else TileCfg.MORE - (game.room - TileCfg.ROOM)
+
+    private fun shuffle(): Boolean {
+        if (!game.shuffle(rng)) { api.toast("لا يمكن الخلط الآن."); return false }
+        shuffles++; shuffledAt = t; hint = -1
         api.sfx.swap()
+        return true
     }
 
     override fun hint(): Boolean {
@@ -89,14 +93,17 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
 
     override fun demo(stage: Int) {
         startAt = t - 10f
-        if (stage == 0) hint() else for (i in puzzle.tray.solution.take(puzzle.tray.solution.size / 2)) take(i)
+        // stage 2: fills the tray
+        if (stage == 2) while (!over) take((0 until game.n).filter { game.free(it) }.minByOrNull { i -> game.tray.count { game.kinds[it] == game.kinds[i] } } ?: return)
+        else if (stage == 0) hint() else for (i in puzzle.tray.solution.take(puzzle.tray.solution.size / 2)) take(i)
     }
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
         if (finishAt in 0f..t) {
             finishAt = -1f
-            if (game.won) api.win(if (hints == 0 && shuffles == 2) 3 else if (hints + 2 - shuffles <= 2) 2 else 1, "اختفت كل البلاطات.") else api.lose("امتلأ الشريط بالبلاطات.")
+            if (game.won) { val help = hints + shuffles + game.room - TileCfg.ROOM; api.win(if (help == 0) 3 else if (help <= 2) 2 else 1, "اختفت كل البلاطات.") }
+            else api.ranOut(game.rescue(closed), "مكان", "مكانان", "امتلأ الشريط بالبلاطات.") { game.room++; over = false }
         }
         api.pill("الباقي " + game.left)
 
@@ -120,16 +127,20 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
         }
 
         // the tray
-        val room = TileCfg.ROOM
-        val slot = 95f
+        val room = game.room + closed
+        val slot = 676f / room
+        val small = minOf(84f, slot * 0.9f)
         val trayX = (Ui.DW - room * slot) / 2f
         val trayY = areaTop + 16f
         ui.rrect(trayX - 14f, trayY - 4f, room * slot + 28f, 118f, 20f, Pal.BLACK, 0.18f)
         ui.rrect(trayX - 14f, trayY - 8f, room * slot + 28f, 116f, 20f, Pal.hex("#b9b2a4"))
         ui.rrect(trayX - 8f, trayY - 2f, room * slot + 16f, 104f, 15f, Pal.hex("#4a3d26"))
-        for (k in 0 until room) ui.rrect(trayX + k * slot + 4f, trayY + 6f, slot - 8f, 88f, 13f, Pal.hex("#3a2f1c"))
         val slotY = trayY + 48f
         fun slotX(k: Int) = trayX + slot * (k + 0.5f)
+        for (k in 0 until room) if (k < game.room) ui.rrect(trayX + k * slot + 3f, trayY + 6f, slot - 6f, 88f, 13f, Pal.hex("#3a2f1c")) else {
+            closedPlace(ui, slotX(k), slotY + 2f, slot - 6f, 88f, 13f, api.placePrice, Pal.hex("#8a7446"))
+            if (!over && ui.tapped(slotX(k) - slot / 2f, trayY, slot, 100f)) api.offerPlace("مكان") { game.room++ }
+        }
 
         val boardTop = trayY + 132f
         val boardH = areaEnd - 20f - boardTop
@@ -169,7 +180,7 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
             val x = shelfX[i]?.let { it + (to - it) * minOf(1f, dt * 14f) } ?: to
             shelfX[i] = x
             val since = t - (takenAt[i] ?: 0f)
-            if (since >= FLY) tile(ui, i, x, slotY, 84f * (1f + 0.12f * maxOf(0f, 1f - (since - FLY) / 0.15f)), 1f, 0f, false)
+            if (since >= FLY) tile(ui, i, x, slotY, small * (1f + 0.12f * maxOf(0f, 1f - (since - FLY) / 0.15f)), 1f, 0f, false)
         }
         // a taken tile first grows where it lies, then flies to its place
         for (i in shelf) {
@@ -179,7 +190,7 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
             val x = tx(i) + (shelfX[i]!! - tx(i)) * go
             val y = ty(i) + (slotY - ty(i)) * go
             val big = size * (1f + 0.32f * grow)
-            tile(ui, i, x, y, big + (84f - big) * go, 1f, 0f, false, 0.12f * grow * (1f - go))
+            tile(ui, i, x, y, big + (small - big) * go, 1f, 0f, false, 0.12f * grow * (1f - go))
         }
         val due = bursts.filter { it.first <= t }
         for ((_, three) in due) {
@@ -196,9 +207,11 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
 
         ui.rect(-ui.ox, areaEnd, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, areaEnd, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, areaEnd + 20f, 190f, 84f, "من جديد", false, !over)) restart()
-        if (ui.button(230f, areaEnd + 20f, 225f, 84f, "تراجع ($undos)", false, !over && undos > 0 && past.isNotEmpty())) undo()
-        if (ui.button(471f, areaEnd + 20f, 225f, 84f, "خلط ($shuffles)", false, !over && shuffles > 0 && mixing >= 1f)) shuffle()
+        if (ui.button(24f, areaEnd + 20f, 190f, 84f, "من جديد", false, !over, icon = "restart")) restart()
+        if (ui.button(222f, areaEnd + 20f, 196f, 84f, "تراجع ($undos)", false, !over && undos > 0 && past.isNotEmpty(), icon = "undo")) undo()
+        if (ui.button(430f, areaEnd + 20f, 266f, 84f, "خلط", false, !over && mixing >= 1f, icon = "shuffle", price = api.placePrice)) {
+            if (api.placePrice > 0) api.payFor(api.placePrice, "الخلط") { shuffle() } else shuffle()
+        }
     }
 
     private fun tile(ui: Ui, i: Int, x: Float, y: Float, s: Float, a: Float, glow: Float, under: Boolean, lift: Float = 0f) {

@@ -205,7 +205,7 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
         val by = ui.h - barH
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !game.won)) restart()
+        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !game.won, icon = "restart")) restart()
         ui.text("اسحب لتدوير المكعبات", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 
