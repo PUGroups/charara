@@ -145,6 +145,7 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         // a saying and a picture search with the new drawings, a contest and a board of a new country
         step("saying_new", 25) { val i = d.levels.indexOfLast { it.type == LevelType.PROVERB && it.id.startsWith("XJO") }; unlockTo(i); app.startLevel(i) }
         step("pics_new", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.PICS && it.id.startsWith("XLY") }; unlockTo(i); app.startLevel(i) }
+        step("trivia_lost", 100) { val i = d.levels.indexOfFirst { it.type == LevelType.TRIVIA && it.id.startsWith("XQA") }; unlockTo(i); app.startLevel(i); repeat(2) { (app.screen as PlayScreen).demo(0) } }
         step("trivia_new", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.TRIVIA && it.id.startsWith("XOM") }; unlockTo(i); app.startLevel(i) }
         step("wool_new", 60) { val i = d.levels.indexOfFirst { it.type == LevelType.WOOL && it.id.startsWith("XKW") }; unlockTo(i); app.startLevel(i) }
         step("card_story", 25) { app.goMap(); app.store.bonus += 90; app.openModal(HeritageModal("jordan.petra")) }
