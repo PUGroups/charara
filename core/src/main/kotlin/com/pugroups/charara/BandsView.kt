@@ -49,6 +49,9 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         api.sfx.swap()
     }
 
+    /** Places that can still be bought. */
+    private val closed get() = if (api.placePrice <= 0) 0 else BandCfg.MORE - (game.room - BandCfg.ROOM)
+
     private fun kind(i: Int) = game.kinds[i]
 
     private fun take(i: Int) {
@@ -67,7 +70,7 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
 
     override fun hint(): Boolean {
         if (over) return false
-        val way = game.solve() ?: run { api.toast("لا مخرج من هنا. ابدأ من جديد."); return false }
+        val way = game.solve() ?: run { api.toast("لا مخرج من هنا بهذه الأماكن. افتح مكانًا أو ابدأ من جديد."); return false }
         hint = way[0]; hintAt = t; hints++
         api.sfx.chime()
         return true
@@ -75,14 +78,17 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
 
     override fun demo(stage: Int) {
         startAt = t - 10f
-        if (stage == 0) hint() else for (i in puzzle.tray.solution.take(puzzle.tray.solution.size / 2)) take(i)
+        // stage 2: fills the tray
+        if (stage == 2) while (!over) take((0 until game.n).filter { game.free(it) }.minByOrNull { i -> game.tray.count { kind(it) == kind(i) } } ?: return)
+        else if (stage == 0) hint() else for (i in puzzle.tray.solution.take(puzzle.tray.solution.size / 2)) take(i)
     }
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
         if (finishAt in 0f..t) {
             finishAt = -1f
-            if (game.won) api.win(if (hints == 0) 3 else if (hints <= 2) 2 else 1, "اختفت كل الأربطة.") else api.lose("امتلأ الشريط بالحلقات.")
+            if (game.won) { val help = hints + game.room - BandCfg.ROOM; api.win(if (help == 0) 3 else if (help <= 2) 2 else 1, "اختفت كل الأربطة.") }
+            else api.ranOut(game.rescue(closed), "مكان", "مكانان", "امتلأ الشريط بالحلقات.") { game.room++; over = false }
         }
         api.pill("الباقي " + game.left)
 
@@ -90,7 +96,7 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         val areaTop = top + 14f
         ui.rrect(14f, areaTop, 692f, ui.h - barH - 14f - areaTop, 28f, Pal.hex("#f4eddc"))
         // the tray
-        val room = BandCfg.ROOM
+        val room = game.room + closed
         val slot = 92f
         val trayW = room * slot + 28f
         val trayX = (Ui.DW - trayW) / 2f
@@ -99,7 +105,10 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         ui.rrect(trayX, trayY, trayW, 100f, 50f, Pal.hex("#ece3cf"))
         val slotY = trayY + 50f
         fun slotX(k: Int) = trayX + 14f + slot * (k + 0.5f)
-        for (k in 0 until room) ui.circle(slotX(k), slotY, 34f, Pal.hex("#ddd1b9"))
+        for (k in 0 until room) if (k < game.room) ui.circle(slotX(k), slotY, 34f, Pal.hex("#ddd1b9")) else {
+            closedPlace(ui, slotX(k), slotY, 82f, 82f, 41f, api.placePrice, Pal.hex("#c9b48c"))
+            if (!over && ui.tapped(slotX(k) - 44f, slotY - 46f, 88f, 92f)) api.offerPlace("مكان") { game.room++ }
+        }
 
         val boardTop = trayY + 130f
         val boardH = ui.h - barH - 30f - boardTop
@@ -178,7 +187,7 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         val by = ui.h - barH
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over)) restart()
+        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over, icon = "restart")) restart()
         ui.text("خذ الأربطة العليا أولًا", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 

@@ -19,9 +19,14 @@ class TrayGame(val puzzle: TrayPuzzle) {
     val taken = BooleanArray(n)
     /** The things in the tray, from its first place. */
     val tray = ArrayList<Int>()
+    /** How many places the tray has; more can be bought. */
+    var room = puzzle.room
     val left get() = taken.count { !it }
     val won get() = left == 0
-    val lost get() = !won && tray.size >= puzzle.room
+    val lost get() = !won && tray.size >= room
+
+    /** The fewest more places, up to `most`, with which everything can still be taken; 0 when that was not found. */
+    fun rescue(most: Int): Int = (1..most).firstOrNull { n -> copy().also { it.room += n }.solve(1500) != null } ?: 0
 
     fun free(i: Int) = !taken[i] && puzzle.over[i].all { taken[it] }
 
@@ -62,7 +67,7 @@ class TrayGame(val puzzle: TrayPuzzle) {
         return false
     }
 
-    fun copy(): TrayGame { val g = TrayGame(puzzle); kinds.copyInto(g.kinds); taken.copyInto(g.taken); g.tray.addAll(tray); return g }
+    fun copy(): TrayGame { val g = TrayGame(puzzle); kinds.copyInto(g.kinds); taken.copyInto(g.taken); g.tray.addAll(tray); g.room = room; return g }
 
     /** The things to take from here on so that all vanish, or null when no way was found within `limit` steps. */
     fun solve(limit: Int = 4000): List<Int>? {
@@ -136,16 +141,16 @@ class BandCfg(val w: Int, val h: Int, val count: Int, val colors: Int, val loose
     companion object {
         private const val FIRST = 22
         val COUNT = FIRST + MoreBoards.BANDS.size / 2
-        const val ROOM = 5
+        /** Free places in the tray, and how many more can be bought. */
+        const val ROOM = 4
+        const val MORE = 2
         /** Bands, colours and loose colours of each level. */
         private val PLAN = arrayOf(6 to 2, 9 to 3, 9 to 3, 12 to 3, 12 to 4, 15 to 4, 12 to 4, 15 to 4, 18 to 4, 18 to 5, 15 to 5,
             18 to 5, 21 to 5, 21 to 5, 18 to 5, 24 to 5, 24 to 6, 21 to 6, 27 to 6, 27 to 6, 24 to 6, 30 to 6)
-        /** Chosen by playing many deals of each level (see `bot` in NewGamesTest): the levels grow harder step by step. */
-        private val SEEDS = intArrayOf(131, 148, 558, 4505, 985, 7290, 2853, 4049, 4983, 3952, 7506, 973, 4789, 5330, 7574, 1696, 7346, 5791, 3450, 1633, 5056, 1274)
-        fun of(ref: Int): BandCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, SEEDS[r]) else plan(MoreBoards.BANDS[(r - FIRST) * 2], MoreBoards.BANDS[(r - FIRST) * 2 + 1]) }
+        fun of(ref: Int): BandCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, MoreBoards.BANDS_FIRST[r * 2 + 1]) else plan(MoreBoards.BANDS[(r - FIRST) * 2], MoreBoards.BANDS[(r - FIRST) * 2 + 1]) }
         fun plan(k: Int, seed: Int): BandCfg {
             val (count, colors) = PLAN[k]
-            return BandCfg(if (count < 12) 3 else if (count < 27) 4 else 5, if (count < 12) 3 else if (count < 18) 4 else 5, count, colors, if (k < 4) 1 else 2, seed)
+            return BandCfg(if (count < 12) 3 else if (count < 27) 4 else 5, if (count < 12) 3 else if (count < 18) 4 else 5, count, colors, 1, seed)
         }
     }
 }
@@ -251,6 +256,7 @@ class TileCfg(val w: Int, val h: Int, val layers: Int, val count: Int, val kinds
         private const val FIRST = 22
         val COUNT = FIRST + MoreBoards.TILES.size / 2
         const val ROOM = 7
+        const val MORE = 1
         private val COUNTS = intArrayOf(9, 15, 21, 24, 27, 33, 30, 36, 39, 45, 42, 48, 51, 57, 51, 60, 63, 69, 60, 72, 75, 81)
         /** Chosen by playing many deals of each level (see `bot` in NewGamesTest): the levels grow harder step by step. */
         private val SEEDS = intArrayOf(131, 148, 689, 182, 5308, 4015, 6914, 3263, 267, 3690, 5541, 3593, 7540, 5199, 6002, 5888, 5381, 1599, 1223, 3074, 471, 1798)

@@ -16,6 +16,8 @@ class PlankCfg(val planks: Int, val spare: Int, val seed: Int, val pick: Int = -
     val h = 5
 
     companion object {
+        /** How many more holes can be bought. */
+        const val MORE = 2
         private const val FIRST = 22
         val COUNT = FIRST + MoreBoards.PLANKS.size / 3
         /** Found with PlankGen.search, which is too slow to run on a phone; search again when the rules change (PlanksTest fails then). */
@@ -64,6 +66,9 @@ class PlankGame(val puzzle: PlankPuzzle) {
     /** The direction of each board from the screw it hangs on, in degrees; it only counts for a board on one screw. */
     val angle = IntArray(puzzle.planks.size) { 0 }
     private val loose = BooleanArray(puzzle.planks.size)
+
+    /** How many spare holes there are; more can be bought. */
+    var spare = puzzle.cfg.spare
 
     fun screwed(j: Int) = j !in moved
     fun present(p: Int) = screwed(puzzle.planks[p].a) || screwed(puzzle.planks[p].b)
@@ -152,7 +157,7 @@ class PlankGame(val puzzle: PlankPuzzle) {
     /** The holes a lifted screw may go to now. */
     fun freeHoles(): List<Int> {
         val taken = moved.values.toHashSet()
-        return (1..puzzle.cfg.spare).map { -it }.filter { it !in taken } +
+        return (1..spare).map { -it }.filter { it !in taken } +
             puzzle.joints.filter { !screwed(it) && it !in taken && !covered(it) }
     }
     val free get() = freeHoles().size
@@ -182,8 +187,12 @@ class PlankGame(val puzzle: PlankPuzzle) {
         g.moved.putAll(moved)
         angle.copyInto(g.angle)
         loose.copyInto(g.loose)
+        g.spare = spare
         return g
     }
+
+    /** The fewest more holes, up to `most`, with which every board can still be brought down; 0 when that was not found. */
+    fun rescue(most: Int): Int = (1..most).firstOrNull { n -> copy().also { it.spare += n }.solve(700) != null } ?: 0
 
     /** Moves (screw, hole) that bring every board down from here; null when no way was found. */
     fun solve(limit: Int = 1500): List<Pair<Int, Int>>? {

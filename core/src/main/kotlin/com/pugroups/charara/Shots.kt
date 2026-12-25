@@ -56,6 +56,18 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
             step("map_$id", 25) { mapDemo(d.countries.indexOfFirst { it.id == id }, frac) }
         step("menu_trial", 16) { app.goMap(); app.homeMenu() }
         step("menu_release", 16) { app.goMap(); app.trial = false; app.homeMenu(); app.trial = true }
+        // the places that can be bought: closed at first, offered when they have run out, open afterwards
+        for (type in listOf(LevelType.BUS, LevelType.BANDS, LevelType.WOOL, LevelType.TILES)) {
+            val n = type.name.lowercase()
+            step("closed_$n", 130) { app.store.coins = 65; val i = d.levels.indexOfFirst { it.type == type && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }
+            step("ranout_$n", 170) { (app.screen as PlayScreen).demo(2) }
+            step("bought_$n", 40) { (app.modal as? OfferModal)?.demoBuy(app) }
+        }
+        step("closed_planks", 130) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.PLANKS && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }
+        step("closed_water", 130) { val i = d.levels.indexOfFirst { it.type == LevelType.WATER && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }
+        step("closed_nuts", 130) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }
+        step("closed_match", 130) { val i = d.levels.indexOfFirst { it.type == LevelType.MATCH3 && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }
+        step("offer_place", 40) { app.openModal(OfferModal("مكان إضافي", "يبقى مفتوحًا حتى نهاية هذه المحاولة. يمكنك الفوز بدونه.", "افتح مكانًا", "place", 10, "لا، شكرًا", {}, {})) }
         step("map_sky", 16) { mapDemo(1, 0.5f); mapSky() }
         step("night_sky_top", 30) { app.closeModal(); app.goMap(); mapDemo(0, 0f) }
         step("card_restore", 20) { app.store.bonus += 60; app.openModal(HeritageModal("andalus.alhambra")) }

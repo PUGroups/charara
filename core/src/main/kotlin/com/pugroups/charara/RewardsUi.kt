@@ -110,12 +110,12 @@ class HeartsModal(private val title: String, private val startLevel: Int = -1) :
         val nextPlay = st.nextChallengeMs(now)
         if (nextPlay > 0L) card.para(ui, "محاولة التحدي التالية بعد " + clock(nextPlay), 24f, Pal.INK, Fonts.BOLD)
         card.space(2f)
-        if (startLevel >= 0 && n > 0) card.button("ابدأ المرحلة", true) { app.closeModal(); app.startLevel(startLevel) }
+        if (startLevel >= 0 && n > 0) card.button("ابدأ المرحلة", true, icon = "play") { app.closeModal(); app.startLevel(startLevel) }
         val ch = st.challengesLeft(now)
         val chLabel = "تحدّي القلب (" + ch + " من " + HeartRules.CHALLENGES + ")" + (if (ch == 0) " — بعد " + clock(st.challengeWaitMs(now)) else "")
-        card.button(chLabel, startLevel < 0 || n == 0, n < HeartRules.MAX && ch > 0) { app.closeModal(); app.startChallenge() }
-        card.button("عجلة الحظ" + (if (spins > 0) " (" + spins + ")" else " (بعد " + clock(st.wheelWaitMs(now)) + ")")) { app.openModal(WheelModal(startLevel)) }
-        card.button(if (n == 0) "سأنتظر" else "إغلاق") { app.closeModal() }
+        card.button(chLabel, startLevel < 0 || n == 0, n < HeartRules.MAX && ch > 0, icon = "heart") { app.closeModal(); app.startChallenge() }
+        card.button("عجلة الحظ" + (if (spins > 0) " (" + spins + ")" else " (بعد " + clock(st.wheelWaitMs(now)) + ")"), icon = "wheel") { app.openModal(WheelModal(startLevel)) }
+        card.button(if (n == 0) "سأنتظر" else "إغلاق", icon = "clock") { app.closeModal() }
         card.draw(ui)
     }
 }
@@ -210,8 +210,8 @@ class WheelModal(private val startLevel: Int = -1) : Modal() {
                 u.text(msg, x + w / 2f, y + 30f, 38f * (0.6f + 0.4f * pop), if (p.kind == 'n') Pal.MUTED else Pal.GOLD, Al.C, Fonts.BOLD)
             }
         }
-        card.button("أدِر العجلة", true, !spinning && spins > 0) { spin(app) }
-        card.button(if (startLevel >= 0 && app.store.heartCount(now) > 0) "ابدأ المرحلة" else "إغلاق", false, !spinning) { close(app) }
+        card.button("أدِر العجلة", true, !spinning && spins > 0, icon = "wheel") { spin(app) }
+        card.button(if (startLevel >= 0 && app.store.heartCount(now) > 0) "ابدأ المرحلة" else "إغلاق", false, !spinning, icon = "play") { close(app) }
         card.draw(ui)
     }
 }
@@ -233,10 +233,10 @@ class ChallengeModal(private val won: Boolean, private val note: String) : Modal
         card.space(4f)
         val left = app.store.challengesLeft(RewardsHud.now())
         if (!won || n < HeartRules.MAX) {
-            card.button(if (left > 0) "تحدٍّ آخر" else "التحدي بعد " + clock(app.store.challengeWaitMs(RewardsHud.now())), !won, left > 0) { app.startChallenge() }
-            card.button("الخارطة") { app.goMap() }
+            card.button(if (left > 0) "تحدٍّ آخر" else "التحدي بعد " + clock(app.store.challengeWaitMs(RewardsHud.now())), !won, left > 0, icon = "heart") { app.startChallenge() }
+            card.button("الخارطة", icon = "map") { app.goMap() }
         } else {
-            card.button("الخارطة", true) { app.goMap() }
+            card.button("الخارطة", true, icon = "map") { app.goMap() }
         }
         card.draw(ui)
         val pop = Ease.outBack((t / 0.35f).coerceIn(0f, 1f))
@@ -261,13 +261,13 @@ class DailyModal : Modal() {
         card.para(ui, "اليوم " + streak + " على التوالي", 28f, Pal.INK, Fonts.BOLD)
         card.para(ui, if (ready) "مكافأتك: " + DailyRules.coins(streak) + " من العملات" else "أخذتَ مكافأة اليوم. عُد غدًا.", 26f, Pal.INK)
         card.para(ui, "تزيد المكافأة كل يوم حتى اليوم السابع، وتبدأ من جديد إذا فاتك يوم.", 22f, Pal.MUTED)
-        card.button("خذ المكافأة", true, ready) {
+        card.button("خذ المكافأة", true, ready, icon = "gift") {
             if (st.claimDaily(day) > 0) { app.save(); app.sfx.wheelWin() }
             app.closeModal()
         }
         val solved = st.puzzleSolved(day)
-        card.button(if (solved) "لغز اليوم: تم حله" else "لغز اليوم (" + DailyRules.PUZZLE_COINS + " عملة)", false, !solved) { app.closeModal(); app.startDailyPuzzle() }
-        card.button("إغلاق") { app.closeModal() }
+        card.button(if (solved) "لغز اليوم: تم حله" else "لغز اليوم (" + DailyRules.PUZZLE_COINS + " عملة)", false, !solved, icon = "puzzle") { app.closeModal(); app.startDailyPuzzle() }
+        card.button("إغلاق", icon = "close") { app.closeModal() }
         card.draw(ui)
     }
 }
@@ -281,12 +281,12 @@ class BackupModal : Modal() {
         val card = CardLayout(600f)
         card.title(ui, "النسخ الاحتياطي", 44f)
         card.para(ui, note, 24f, Pal.MUTED)
-        card.button("نسخ التقدّم", true) {
+        card.button("نسخ التقدّم", true, icon = "copy") {
             app.save()
             Gdx.app.clipboard.contents = app.store.toJson()
             note = "نُسخ التقدّم. الصقه في ملاحظة أو رسالة لنفسك."
         }
-        card.button(if (sure) "اضغط مرة أخرى للتأكيد" else "استعادة من النص المنسوخ") {
+        card.button(if (sure) "اضغط مرة أخرى للتأكيد" else "استعادة من النص المنسوخ", icon = "paste", grave = sure) {
             val text = Gdx.app.clipboard.contents?.trim() ?: ""
             when {
                 !Store.isSave(text) -> { sure = false; note = "النص المنسوخ ليس نسخة صالحة." }
@@ -297,7 +297,7 @@ class BackupModal : Modal() {
                 }
             }
         }
-        card.button("إغلاق") { app.closeModal() }
+        card.button("إغلاق", icon = "close") { app.closeModal() }
         card.draw(ui)
     }
 }

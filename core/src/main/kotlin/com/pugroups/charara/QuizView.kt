@@ -178,7 +178,7 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
             val pr = (1f - pu) * 26f
             ui.card((Ui.DW - pw) / 2f, py + pr, pw, ph, 30f, Pal.hex("#1b110b"), Pal.LINE, 2f, pu)
             for ((i, ln) in lines.withIndex()) ui.text(ln, Ui.DW / 2f, py + 36f + 27f + i * 54f + pr, 32f, Pal.TEAL, Al.C, Fonts.MED, pu)
-            if (ui.button((Ui.DW - 380f) / 2f, py + ph - 30f - 90f + pr, 380f, 90f, if (last) "عرض النتيجة" else "اللغز التالي", true, true, 30f)) {
+            if (ui.button((Ui.DW - 380f) / 2f, py + ph - 30f - 90f + pr, 380f, 90f, if (last) "عرض النتيجة" else "اللغز التالي", true, true, 30f, icon = "star")) {
                 if (last) finish() else { Quiz.next(st); buildWheel() }
             }
         }

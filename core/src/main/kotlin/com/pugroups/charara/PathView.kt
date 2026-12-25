@@ -176,7 +176,7 @@ class PathView(private val api: GameApi, private val cfg: PathCfg) : GameView() 
         val barY = ui.h - barH
         ui.rect(-ui.ox, barY, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, barY, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, barY + 14f, 210f, 80f, "امسح الخط", false, !over && rolled < 0f)) { clear(); api.sfx.swap() }
+        if (ui.button(24f, barY + 14f, 210f, 80f, "امسح الخط", false, !over && rolled < 0f, icon = "eraser")) { clear(); api.sfx.swap() }
         ui.text("ارسم طريق الكرة إلى النجمة", 696f, barY + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 

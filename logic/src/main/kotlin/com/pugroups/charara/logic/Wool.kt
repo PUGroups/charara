@@ -8,12 +8,12 @@ class WoolCfg(val shape: Int, val boxes: Int, val colors: Int, val loose: Int, v
         /** Boxes that stand open side by side, balls in a box, and pegs for wool that has no box yet. */
         const val OPEN = 2
         const val BOX = 3
-        const val PEGS = 5
-        /** Chosen by playing many deals of each level (see `bot` in NewGamesTest): the levels grow harder step by step. */
-        private val SEEDS = intArrayOf(131, 148, 165, 182, 199, 5325, 7831, 7062, 1446, 3035, 1611, 4117, 2038, 3758, 5478, 6543, 2106, 6315, 8166, 5170, 7021, 7038)
-        fun of(ref: Int): WoolCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, SEEDS[r]) else plan(MoreBoards.WOOL[(r - FIRST) * 2], MoreBoards.WOOL[(r - FIRST) * 2 + 1], true) }
+        const val PEGS = 3
+        /** How many more pegs can be bought. */
+        const val MORE = 2
+        fun of(ref: Int): WoolCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, MoreBoards.WOOL_FIRST[r * 2 + 1]) else plan(MoreBoards.WOOL[(r - FIRST) * 2], MoreBoards.WOOL[(r - FIRST) * 2 + 1], true) }
         fun plan(k: Int, seed: Int, more: Boolean = false): WoolCfg {
-            return WoolCfg(if (more) seed % WoolShapes.ALL.size else k % 6, 4 + k * 8 / (FIRST - 1), minOf(3 + k / 4, 7), if (k < 2) 0 else if (k < 5) 1 else if (k < 11) 2 else if (k < 17) 3 else 4, seed)
+            return WoolCfg(if (more) seed % WoolShapes.ALL.size else k % 6, 4 + k * 8 / (FIRST - 1), minOf(3 + k / 4, 7), if (k < 2) 0 else if (k < 7) 1 else 2, seed)
         }
     }
 }
@@ -76,6 +76,7 @@ class WoolGame(val puzzle: WoolPuzzle) {
     val filled = IntArray(WoolCfg.OPEN)
     private var next = WoolCfg.OPEN
     val waiting = ArrayList<Int>()
+    var pegs = WoolCfg.PEGS
     val boxesLeft get() = open.count { it >= 0 } + puzzle.queue.size - minOf(next, puzzle.queue.size)
     val won get() = puzzle.layers.indices.all { peeled[it] >= puzzle.layers[it].size } && waiting.isEmpty()
     val total get() = puzzle.layers.sumOf { it.size }
@@ -83,14 +84,14 @@ class WoolGame(val puzzle: WoolPuzzle) {
 
     fun color(part: Int) = puzzle.layers[part].getOrElse(peeled[part]) { -1 }
     fun boxFor(color: Int) = open.indices.firstOrNull { open[it] >= 0 && puzzle.queue[open[it]] == color } ?: -1
-    val lost get() = !won && waiting.size >= WoolCfg.PEGS && puzzle.layers.indices.none { color(it).let { c -> c >= 0 && boxFor(c) >= 0 } }
+    val lost get() = !won && waiting.size >= pegs && puzzle.layers.indices.none { color(it).let { c -> c >= 0 && boxFor(c) >= 0 } }
 
     fun tap(part: Int): WoolMove? {
         val c = color(part)
         if (c < 0) return null
         val b = boxFor(c)
         if (b < 0) {
-            if (waiting.size >= WoolCfg.PEGS) return null
+            if (waiting.size >= pegs) return null
             peeled[part]++
             waiting.add(c)
             return WoolMove(part, c, -1, waiting.size - 1, emptyList())
@@ -122,9 +123,12 @@ class WoolGame(val puzzle: WoolPuzzle) {
 
     fun copy(): WoolGame {
         val g = WoolGame(puzzle)
-        peeled.copyInto(g.peeled); open.copyInto(g.open); filled.copyInto(g.filled); g.next = next; g.waiting.addAll(waiting)
+        peeled.copyInto(g.peeled); open.copyInto(g.open); filled.copyInto(g.filled); g.next = next; g.waiting.addAll(waiting); g.pegs = pegs
         return g
     }
+
+    /** The fewest more pegs, up to `most`, with which the wool can still be sorted; 0 when that was not found. */
+    fun rescue(most: Int): Int = (1..most).firstOrNull { n -> copy().also { it.pegs += n }.solve(1500) != null } ?: 0
 
     fun solve(limit: Int = 4000): List<Int>? {
         val seen = HashSet<String>()

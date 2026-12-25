@@ -173,7 +173,7 @@ class PartyScreen(internal val app: CharaApp, internal val session: PartySession
             "اعرض هذا الرقم على صاحب الغرفة، فيطابقه مع الرقم الظاهر في طلبك قبل أن يقبلك.",
             Ui.DW / 2f, 568f, 580f, 24f, Pal.INK, Al.C, Fonts.MED, 38f
         )
-        if (ui.button(24f, 700f, 672f, 84f, "إلغاء الطلب", false, true, 28f)) { app.sfx.tick(); leave() }
+        if (ui.button(24f, 700f, 672f, 84f, "إلغاء الطلب", false, true, 28f, icon = "close")) { app.sfx.tick(); leave() }
     }
 
     // ---------- the room that has closed ----------
@@ -182,7 +182,7 @@ class PartyScreen(internal val app: CharaApp, internal val session: PartySession
         ui.card(24f, 200f, 672f, 360f, 28f, Pal.PANEL, Pal.hex("#6b4a2a"), 3f)
         ui.text("انتهت الجلسة", Ui.DW / 2f, 270f, 40f, Pal.GOLD, Al.C)
         ui.paragraph(reasonText(client.closedWhy), Ui.DW / 2f, 350f, 580f, 28f, Pal.INK, Al.C, Fonts.MED, 44f)
-        if (ui.button(60f, 468f, 600f, 76f, "العودة", true, true, 30f)) { app.sfx.tick(); leave() }
+        if (ui.button(60f, 468f, 600f, 76f, "العودة", true, true, 30f, icon = "back")) { app.sfx.tick(); leave() }
     }
 
     // ---------- the lobby ----------
@@ -241,11 +241,11 @@ class PartyScreen(internal val app: CharaApp, internal val session: PartySession
                 PK.badge(ui, 696f - 52f, y + 44f, 26f, PK.color(p.id), p.name)
                 ui.text(PK.clip(ui, p.name, 30f, 250f), 696f - 96f, y + 28f, 30f, Pal.INK, Al.R)
                 ui.text("رقم التحقق: " + p.verify, 696f - 96f, y + 64f, 28f, Pal.GOLD, Al.R)
-                if (ui.button(40f, y + 16f, 130f, 56f, "قبول", true, true, 26f)) {
+                if (ui.button(40f, y + 16f, 130f, 56f, "قبول", true, true, 26f, icon = "check")) {
                     app.sfx.tick()
                     if (!room!!.accept(p.id, now)) app.toast("لا يمكن قبوله الآن: الغرفة ممتلئة.")
                 }
-                if (ui.button(180f, y + 16f, 110f, 56f, "رفض", false, true, 24f)) { app.sfx.tick(); room!!.reject(p.id) }
+                if (ui.button(180f, y + 16f, 110f, 56f, "رفض", false, true, 24f, icon = "close")) { app.sfx.tick(); room!!.reject(p.id) }
                 y += 98f
             }
             if (pend.size > 2) { ui.text("وطلبات أخرى بالانتظار: " + (pend.size - 2), Ui.DW / 2f, y + 6f, 22f, Pal.MUTED, Al.C, Fonts.MED); y += 28f }
@@ -283,23 +283,23 @@ class PartyScreen(internal val app: CharaApp, internal val session: PartySession
             val joined = c.players.count { it.online }
             val canStart = joined >= 2
             var by = maxOf(y + 10f, ui.h - 232f)
-            if (ui.button(24f, by, 672f, 88f, if (canStart) "ابدأ اللعب" else "بانتظار لاعب آخر على الأقل", true, canStart, 32f)) {
+            if (ui.button(24f, by, 672f, 88f, if (canStart) "ابدأ اللعب" else "بانتظار لاعب آخر على الأقل", true, canStart, 32f, icon = "play")) {
                 app.sfx.tick()
                 if (!room!!.start(now)) app.toast("لا يمكن البدء الآن.")
             }
             by += 100f
             val full = c.players.size >= c.rules.maxPlayers
             val hw = (672f - 12f) / 2f
-            if (ui.button(24f + hw + 12f, by, hw, 68f, "أضف لاعبًا آليًا", false, !full, 24f)) { app.sfx.tick(); room!!.addBot(now) }
+            if (ui.button(24f + hw + 12f, by, hw, 68f, "أضف لاعبًا آليًا", false, !full, 24f, icon = "gear")) { app.sfx.tick(); room!!.addBot(now) }
             if (session.mode == PartySession.Mode.HOST) {
-                if (ui.button(24f, by, hw, 68f, if (c.locked) "افتح الغرفة" else "اقفل الغرفة", false, true, 24f)) { app.sfx.tick(); room!!.lock(!c.locked) }
+                if (ui.button(24f, by, hw, 68f, if (c.locked) "افتح الغرفة" else "اقفل الغرفة", false, true, 24f, icon = "lock")) { app.sfx.tick(); room!!.lock(!c.locked) }
             } else {
-                if (ui.button(24f, by, hw, 68f, "إنهاء التدريب", false, true, 24f)) { app.sfx.tick(); confirmLeave() }
+                if (ui.button(24f, by, hw, 68f, "إنهاء التدريب", false, true, 24f, icon = "door")) { app.sfx.tick(); confirmLeave() }
             }
         } else {
             val by = maxOf(y + 10f, ui.h - 190f)
             ui.paragraph("بانتظار صاحب الغرفة ليبدأ اللعب...", Ui.DW / 2f, by, 620f, 28f, Pal.INK, Al.C, Fonts.BOLD, 40f)
-            if (ui.button(24f, by + 60f, 672f, 80f, "غادر الغرفة", false, true, 28f)) { app.sfx.tick(); confirmLeave() }
+            if (ui.button(24f, by + 60f, 672f, 80f, "غادر الغرفة", false, true, 28f, icon = "door")) { app.sfx.tick(); confirmLeave() }
         }
     }
 

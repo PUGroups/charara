@@ -325,7 +325,7 @@ class MatchView(private val api: GameApi, private val cfg: MatchCfg) : GameView(
         val bwid = (Ui.DW - 28f - 20f) / 3f
         for (i in 0..2) {
             val x = 14f + i * (bwid + 10f)
-            if (ui.button(x, py, bwid, 64f, names[i] + " · " + CoinRules.POWERS[i], false, !busy && over == null, 24f)) api.payFor(CoinRules.POWERS[i], names[i]) { usePower(i); true }
+            if (ui.button(x, py, bwid, 64f, names[i], false, !busy && over == null, 21f, arrayOf("shuffle", "drops", "bomb")[i], CoinRules.POWERS[i])) api.payFor(CoinRules.POWERS[i], names[i]) { usePower(i); true }
         }
 
         // input

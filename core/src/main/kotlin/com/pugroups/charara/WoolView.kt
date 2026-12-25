@@ -47,6 +47,10 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
         api.enableHint(true)
     }
 
+    /** Pegs that can still be bought. */
+    private val closed get() = if (api.placePrice <= 0) 0 else WoolCfg.MORE - (game.pegs - WoolCfg.PEGS)
+    private fun more() { game.pegs++; shown.pegs++ }
+
     private fun view() = Spin(-0.35f, 0.22f)
 
     private fun restart() {
@@ -65,7 +69,7 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
             if (game.color(part) < 0) return
             jamPart = part; jamAt = t
             api.sfx.jam()
-            api.toast("لا مكان لهذا الخيط.")
+            api.toast("لا مكان لهذا الخيط: الأوتاد ممتلئة.")
             return
         }
         if (hint == part) hint = -1
@@ -95,7 +99,7 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
 
     override fun hint(): Boolean {
         if (over || move != null) return false
-        val way = game.solve() ?: run { api.toast("لا مخرج من هنا. ابدأ من جديد."); return false }
+        val way = game.solve() ?: run { api.toast("لا مخرج من هنا بهذه الأوتاد. افتح وتدًا أو ابدأ من جديد."); return false }
         hint = way[0]; hintAt = t; hints++
         // turn it so that the piece can be seen
         if (meshes[hint].part.z < -0.05f || meshes[hint].part.x != 0f) spin = Spin(if (meshes[hint].part.z < 0f) 2.8f else -0.35f, 0.22f)
@@ -105,7 +109,11 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
 
     override fun demo(stage: Int) {
         startAt = t - 10f; cameAt.fill(-10f)
-        if (stage == 0) hint() else {
+        if (stage == 2) {
+            while (!game.lost && !game.won) { val p = meshes.indices.firstOrNull { game.color(it) >= 0 && game.boxFor(game.color(it)) < 0 } ?: meshes.indices.first { game.color(it) >= 0 }; game.tap(p) ?: break }
+            shown = game.copy()
+            if (game.lost) { over = true; finishAt = t + 0.3f }
+        } else if (stage == 0) hint() else {
             for (p in puzzle.solution.take(puzzle.solution.size / 2)) game.tap(p)
             shown = game.copy()
             for (p in meshes.indices) if (game.color(p) >= 0 && meshes[p].part.x == 0f) { tap(p); movedAt = t - 0.1f; break }
@@ -141,7 +149,8 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
         t += dt
         if (finishAt in 0f..t) {
             finishAt = -1f
-            if (game.won) api.win(if (hints == 0) 3 else if (hints <= 2) 2 else 1, "كل خيط في صندوقه.") else api.lose("امتلأت الأوتاد ولا صندوق للخيوط الباقية.")
+            if (game.won) { val help = hints + game.pegs - WoolCfg.PEGS; api.win(if (help == 0) 3 else if (help <= 2) 2 else 1, "كل خيط في صندوقه.") }
+            else api.ranOut(game.rescue(closed), "وتد", "وتدان", "امتلأت الأوتاد ولا صندوق للخيوط الباقية.") { more(); over = false }
         }
         api.pill("${shown.done}/${game.total}")
 
@@ -155,7 +164,7 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
         val boxY = areaTop + 92f
         val pegY = areaTop + 212f
         fun boxX(b: Int) = Ui.DW / 2f + (b - (WoolCfg.OPEN - 1) / 2f) * 176f
-        fun pegX(k: Int) = Ui.DW / 2f + (k - (WoolCfg.PEGS - 1) / 2f) * 88f
+        fun pegX(k: Int) = Ui.DW / 2f + (k - (game.pegs + closed - 1) / 2f) * 92f
         fun ballX(b: Int, k: Int) = boxX(b) + (if (k == 0) 0f else if (k == 1) -30f else 30f)
         fun ballY(k: Int) = boxY + (if (k == 0) -24f else 22f)
 
@@ -188,7 +197,11 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
             if (closing > 0f) { val lid = ease(closing / 0.4f); ui.rrect(boxX(b) - 52f * k, y - 50f * k, 104f * k, 100f * k * lid, 26f * k * lid, mix(c, Pal.WHITE, 0.2f), 1f - up) }
             if (up > 0f && t - puffAt > 0.5f) { puffAt = t; bits.burst(boxX(b), boxY, Pal.WHITE, 14, 210f, 9f, 80f); api.sfx.chime() }
         }
-        for (g in 0 until WoolCfg.PEGS) {
+        for (g in game.pegs until game.pegs + closed) {
+            closedPlace(ui, pegX(g), pegY, 76f, 76f, 24f, api.placePrice, Pal.hex("#7fa6b8"))
+            if (!over && move == null && ui.tapped(pegX(g) - 44f, pegY - 44f, 88f, 88f)) api.offerPlace("وتد") { more() }
+        }
+        for (g in 0 until game.pegs) {
             peg(ui, pegX(g), pegY, 1f, 1f)
             if (g < shown.waiting.size) ball(ui, pegX(g), pegY - 6f, 24f, COLORS[shown.waiting[g] % COLORS.size], 1f)
             else if (m != null && m.box < 0 && g == m.peg) ball(ui, pegX(g), pegY - 6f, 24f * run, COLORS[m.color % COLORS.size], 1f)
@@ -222,7 +235,7 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
         val by = ui.h - barH
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over)) restart()
+        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over, icon = "restart")) restart()
         ui.text("اسحب للتدوير واضغط على الخيط", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 

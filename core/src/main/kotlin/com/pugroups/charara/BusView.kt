@@ -20,7 +20,6 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     private var over = false
     private var lost = false
     private var hints = 0
-    private var fullest = 0
     private var hintId = -1
     private var hintAt = -10f
     private var bumpId = -1
@@ -50,7 +49,7 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     private fun restart() {
         game = BusGame(puzzle)
         arriving.clear(); leaving.clear(); hops.clear()
-        over = false; lost = false; finishAt = -1f; hintId = -1; fullest = 0; shuffle = 0f
+        over = false; lost = false; finishAt = -1f; hintId = -1; shuffle = 0f
         api.sfx.swap()
     }
 
@@ -60,11 +59,10 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
         if (slot < 0) {
             bumpId = id; bumpAt = t
             api.sfx.jam()
-            if (game.used == cfg.slots) api.toast("كل أماكن الانتظار مشغولة.")
+            if (game.used == game.slots.size) api.toast("كل أماكن الانتظار مشغولة.")
             return
         }
         arriving.add(Drive(puzzle.buses[id], slot))
-        fullest = maxOf(fullest, game.used)
         hintId = -1
         api.sfx.swap()
     }
@@ -72,14 +70,15 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     override fun hint(): Boolean {
         if (over) return false
         val id = game.hint()
-        if (id < 0) { api.toast("لا حافلة يمكنها الخروج الآن."); return false }
+        if (id < 0) { api.toast("لا مخرج من هنا بهذه الأماكن. افتح مكانًا أو ابدأ من جديد."); return false }
         hintId = id; hintAt = t; hints++
         api.sfx.chime()
         return true
     }
 
     override fun demo(stage: Int) {
-        if (stage == 0) hint()
+        if (stage == 2) for (b in puzzle.buses) { if (game.used < game.slots.size && b.color != game.waiting(1)[0] && game.isOnLot(b.id) && game.clear(b.id)) tapBus(b.id) }
+        else if (stage == 0) hint()
         else for (i in 0 until 3) {
             val id = puzzle.solution.firstOrNull { game.isOnLot(it) && game.clear(it) } ?: return
             tapBus(id)
@@ -116,10 +115,11 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
         step(dt)
         if (finishAt in 0f..t) {
             finishAt = -1f
-            if (lost) api.lose("امتلأت أماكن الانتظار بحافلات لا يريدها أول الركّاب.")
+            if (lost) api.ranOut(game.rescue(closed), "مكان", "مكانان", "امتلأت أماكن الانتظار بحافلات لا يريدها أول الركّاب.") { game.addSlot(); over = false; lost = false }
             else {
-                val stars = if (hints == 0 && fullest < cfg.slots) 3 else if (hints <= 1) 2 else 1
-                api.win(stars, "ركب كل المسافرين" + if (hints == 0) " دون تلميح." else ".")
+                val help = hints + game.slots.size - cfg.slots
+                val stars = if (help == 0) 3 else if (help == 1) 2 else 1
+                api.win(stars, "ركب كل المسافرين" + if (help == 0) " دون مساعدة." else ".")
             }
         }
         api.pill("الركّاب " + game.left)
@@ -151,7 +151,7 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
         val by = ui.h - barH
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over)) restart()
+        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over, icon = "restart")) restart()
         ui.text("المس حافلة طريقها خالٍ", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 
@@ -189,11 +189,17 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     }
 
     // ---------- the waiting places ----------
-    private fun slotW() = 688f / cfg.slots
+    /** Places that can still be bought. */
+    private val closed get() = if (api.placePrice <= 0) 0 else BusCfg.MORE - (game.slots.size - cfg.slots)
+    private fun slotW() = 688f / (cfg.slots + (if (api.placePrice > 0) BusCfg.MORE else 0))
     private fun slotX(i: Int) = 16f + i * slotW()
 
     private fun drawSlots(ui: Ui) {
-        for (i in 0 until cfg.slots) {
+        for (i in game.slots.size until game.slots.size + closed) {
+            closedPlace(ui, slotX(i) + slotW() / 2f, slotY + SLOT_H / 2f, slotW() - 10f, SLOT_H, 18f, api.placePrice, Pal.hex("#6d7585"))
+            if (!over && ui.tapped(slotX(i), slotY, slotW(), SLOT_H)) api.offerPlace("مكان") { game.addSlot() }
+        }
+        for (i in game.slots.indices) {
             val x = slotX(i)
             val w = slotW()
             ui.rrect(x + 5f, slotY, w - 10f, SLOT_H, 18f, Pal.hex("#59606d"))

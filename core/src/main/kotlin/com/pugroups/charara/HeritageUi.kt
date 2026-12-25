@@ -64,15 +64,15 @@ class HeritageModal(private val id: String) : Modal() {
             val c = site.cards[reading]
             card.para(ui, c.title, 30f, Pal.GOLD, Fonts.BOLD)
             card.para(ui, c.body, 27f, Pal.INK)
-            card.button("حسنًا", true) { if (site.mosque) reading = -1 else app.closeModal() }
+            card.button("حسنًا", true, icon = "check") { if (site.mosque) reading = -1 else app.closeModal() }
         } else {
             card.para(ui, "رصيدك من النجوم: " + store.balance(), 24f, Pal.MUTED)
             if (site.mosque) {
                 for ((i, c) in site.cards.withIndex()) {
-                    if (i < level) card.button("اقرأ: " + c.title) { reading = i }
+                    if (i < level) card.button("اقرأ: " + c.title, icon = "book") { reading = i }
                     else {
                         card.para(ui, c.teaser, 24f, if (i == level) Pal.INK else Pal.MUTED)
-                        if (i == level) card.button("اكشف القصة: " + site.price + " نجوم" + price(), true, Heritage.canBuy(store, site)) { buy { reading = i } }
+                        if (i == level) card.button("اكشف القصة: " + site.price + " نجوم" + price(), true, Heritage.canBuy(store, site), icon = "star") { buy { reading = i } }
                     }
                 }
             } else {
@@ -80,15 +80,15 @@ class HeritageModal(private val id: String) : Modal() {
                 if (level < site.steps) {
                     card.para(ui, c.teaser, 26f)
                     card.para(ui, "رمّمه لتعرف الجواب. المرحلة " + level + " من " + site.steps, 24f, Pal.MUTED)
-                    card.button("رمّم: " + site.price + " نجوم" + price(), true, Heritage.canBuy(store, site)) {
+                    card.button("رمّم: " + site.price + " نجوم" + price(), true, Heritage.canBuy(store, site), icon = "hammer") {
                         buy { if (Heritage.level(store, site) == site.steps) reading = 0 }
                     }
                 } else {
                     card.para(ui, "اكتمل الترميم!", 28f, Pal.GOLD, Fonts.BOLD)
-                    card.button("اقرأ: " + c.title, true) { reading = 0 }
+                    card.button("اقرأ: " + c.title, true, icon = "book") { reading = 0 }
                 }
             }
-            card.button("إغلاق") { app.closeModal() }
+            card.button("إغلاق", icon = "close") { app.closeModal() }
         }
         card.draw(ui)
     }

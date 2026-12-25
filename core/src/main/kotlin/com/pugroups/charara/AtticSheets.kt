@@ -198,8 +198,8 @@ class GearSheet(private val h: AtticHost) {
         val ry = ty + bs + 18f
         val left = h.hintLeft()
         val hintLabel = if (left > 0) "تلميح ($left)" else "تلميح"
-        if (ui.button(Ui.DW / 2f + 8f, ry, 330f, 80f, hintLabel, false, left == 0, 28f)) h.hint("gears", -1)
-        if (ui.button(Ui.DW / 2f - 8f - 330f, ry, 330f, 80f, "إزالة التروس", false, true, 28f)) {
+        if (ui.button(Ui.DW / 2f + 8f, ry, 330f, 80f, hintLabel, false, left == 0, 28f, icon = "hint")) h.hint("gears", -1)
+        if (ui.button(Ui.DW / 2f - 8f - 330f, ry, 330f, 80f, "إزالة التروس", false, true, 28f, icon = "eraser")) {
             for ((i, r) in s.placed.copyOf().withIndex()) if (r > 0) h.run(AtticIntent.Place(i, 0))
             sel = 0; hintPeg = -1
         }

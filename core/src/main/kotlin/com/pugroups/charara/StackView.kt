@@ -42,7 +42,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
 
     private fun doneCount(): Int = (0 until st.count).count { st.isDone(it) }
 
-    private fun stars(): Int = (3 - (if (st.added > 0) 1 else 0) - (if (hints >= 3) 1 else 0)).coerceAtLeast(1)
+    private fun stars(): Int = (3 - minOf(2, st.added) - (if (hints >= 3) 1 else 0)).coerceAtLeast(1)
 
     // ---------- input ----------
     private fun tapTube(i: Int) {
@@ -111,7 +111,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
     // ---------- drawing ----------
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
-        if (finishAt in 0f..t) { finishAt = -1f; api.win(stars(), "رتّبتَ كل الألوان في ${st.moves} حركة" + (if (st.added > 0) " (بأنبوب إضافي)." else ".")) }
+        if (finishAt in 0f..t) { finishAt = -1f; api.win(stars(), "رتّبتَ كل الألوان في ${st.moves} حركة" + (if (st.added > 0) (if (single) " (ببرغي إضافي)." else " (بأنبوب إضافي).") else ".")) }
         api.pill("حركات " + st.moves)
         val areaTop = top + 78f
         val barH = 112f
@@ -133,7 +133,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         if (f != null) { f.t += dt; if (f.t >= f.dur) { fly = null; landed(f) } }
         if (!over && fly == null && !stuckShown && !anyMove()) {
             stuckShown = true
-            api.toast("لا توجد حركة ممكنة: تراجع أو أضف " + (if (single) "برغيًا." else "أنبوبًا."), 3f)
+            api.toast("لا توجد حركة ممكنة: تراجع، أو اشترِ " + (if (single) "برغيًا" else "أنبوبًا") + " إضافيًا.", 3f)
         }
         if (hintFrom >= 0 && t - hintAt > 4f) { hintFrom = -1; hintTo = -1 }
 
@@ -153,13 +153,15 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         val by = ui.h - barH
         ui.rect(-ui.ox, by - 8f, ui.w, barH + 8f, Pal.PANEL)
         ui.rect(-ui.ox, by - 8f, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 190f, 80f, "تراجع", false, st.canUndo && fly == null && !over)) { st.undo(); sel = -1; stuckShown = false; api.sfx.swap() }
+        if (ui.button(16f, by + 14f, 176f, 80f, "تراجع", false, st.canUndo && fly == null && !over, icon = "undo")) { st.undo(); sel = -1; stuckShown = false; api.sfx.swap() }
+        val price = api.placePrice
+        val most = if (price > 0) StackSort.MORE else 1
         val addLabel = if (single) "برغي إضافي" else "أنبوب إضافي"
-        if (ui.button(236f, by + 14f, 260f, 80f, addLabel, false, st.added == 0 && fly == null && !over && st.count < 15)) {
-            st.addTube(); stuckShown = false; api.sfx.chime()
-            api.toast("أُضيف ${if (single) "برغي" else "أنبوب"} فارغ، ولن تنال أكثر من نجمتين.", 2.8f)
+        if (ui.button(204f, by + 14f, 312f, 80f, addLabel, false, most > st.added && fly == null && !over && st.count < 15, 25f, if (single) "bolt" else "tube", price)) {
+            fun add(): Boolean { st.addTube(); stuckShown = false; api.sfx.chime(); return true }
+            if (price > 0) api.payFor(price, addLabel) { add() } else add()
         }
-        if (ui.button(518f, by + 14f, 178f, 80f, "من جديد", false, fly == null && !over)) { st = fresh(); sel = -1; hints = 0; stuckShown = false; api.sfx.swap() }
+        if (ui.button(528f, by + 14f, 176f, 80f, "من جديد", false, fly == null && !over, icon = "restart")) { st = fresh(); sel = -1; hints = 0; stuckShown = false; api.sfx.swap() }
     }
 
     private fun layersOf(i: Int, trim: Float = 0f, addC: Int = 0, add: Float = 0f): List<Layer> {

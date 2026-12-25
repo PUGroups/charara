@@ -162,7 +162,7 @@ class ArrowsView(private val api: GameApi, private val cfg: ArrowsCfg) : GameVie
         val by = ui.h - barH
         ui.rect(-ui.ox, by - 8f, ui.w, barH + 8f, Pal.PANEL)
         ui.rect(-ui.ox, by - 8f, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over)) restart()
+        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over, icon = "restart")) restart()
         ui.text("المحاولات الخاطئة " + game.mistakes, 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
     }
 }

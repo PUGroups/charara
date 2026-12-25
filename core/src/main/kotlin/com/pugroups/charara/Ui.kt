@@ -428,19 +428,48 @@ class Ui : InputAdapter(), Disposable {
     }
 
     // ---------- widgets ----------
-    /** A pill button. Returns true when tapped. */
-    fun button(x: Float, y: Float, wd: Float, ht: Float, label: String, main: Boolean = false, enabled: Boolean = true, size: Float = 26f): Boolean {
+    /**
+     * A raised button: gold when it is the main one, green when it is paid for with coins (`price`), brown otherwise, red-brown for
+     * something that cannot be taken back (`grave`). `icon` is a sign of [BtnIcons] before the label. Returns true when tapped.
+     */
+    fun button(x: Float, y: Float, wd: Float, ht: Float, label: String, main: Boolean = false, enabled: Boolean = true, size: Float = 26f,
+               icon: String = "", price: Int = 0, grave: Boolean = false): Boolean {
         val down = held(x, y, wd, ht) && enabled
-        val dy = if (down) 2f else 0f
-        if (main) {
-            if (enabled) {
-                rrect(x, y + dy, wd, ht, 16f, Pal.hex("#f6dc94"))
-                rrectV(x + 2f, y + dy + 2f, wd - 4f, ht - 4f, 14f, Pal.hex("#f0cb78"), Pal.hex("#c8952e"))
-            } else card(x, y + dy, wd, ht, 16f, Pal.hex("#6a5a3a"), Pal.hex("#4a3d27"), 2f)
-            text(label, x + wd / 2f, y + ht / 2f + dy, size, Pal.hex("#2b1a0f"), Al.C)
-        } else {
-            card(x, y + dy, wd, ht, 16f, Pal.PANEL2, Pal.hex("#6b4a2a"), 2f)
-            text(label, x + wd / 2f, y + ht / 2f + dy, size, if (enabled) Pal.INK else Pal.MUTED, Al.C)
+        val lip = if (ht > 60f) 6f else 4f
+        val dy = if (down) lip - 1f else 0f
+        val r = min(22f, ht * 0.3f)
+        val face = ht - lip
+        val edge: Color; val top: Color; val low: Color; val ink: Color
+        when {
+            !enabled -> { edge = Pal.hex("#241810"); top = Pal.hex("#3a2c20"); low = Pal.hex("#33261b"); ink = Pal.hex("#8d7c62") }
+            main -> { edge = Pal.hex("#8a5a14"); top = Pal.hex("#ffdf8e"); low = Pal.hex("#dda33a"); ink = Pal.hex("#3a2106") }
+            price > 0 -> { edge = Pal.hex("#1d5c3c"); top = Pal.hex("#4fbf7d"); low = Pal.hex("#2f9560"); ink = Pal.WHITE }
+            grave -> { edge = Pal.hex("#3c120d"); top = Pal.hex("#7d3328"); low = Pal.hex("#63241b"); ink = Pal.hex("#ffd9cf") }
+            else -> { edge = Pal.hex("#2a1a0e"); top = Pal.hex("#6f4d30"); low = Pal.hex("#553822"); ink = Pal.hex("#fff0d2") }
+        }
+        rrect(x, y + lip, wd, face, r, edge)
+        rrectV(x, y + dy, wd, face, r, top, low)
+        // a light along the upper edge
+        rrect(x + r * 0.7f, y + dy + 3f, wd - r * 1.4f, 3f, 1.5f, Pal.WHITE, if (enabled) 0.28f else 0.08f)
+        val cy = y + dy + face / 2f
+        val sign = if (icon.isEmpty()) 0f else min(size * 1.25f, face * 0.62f)
+        val gap = if (icon.isEmpty() || label.isEmpty()) 0f else 10f
+        val coin = if (price > 0) size * 1.05f else 0f
+        val cost = if (price > 0) price.toString() else ""
+        val costW = if (price > 0) textW(cost, size * 0.95f) + coin + 34f else 0f
+        // a label too long for its button is written smaller
+        var s = size
+        var tw = if (label.isEmpty()) 0f else textW(label, s)
+        val room = wd - 24f - sign - gap - costW
+        if (tw > room && room > 0f) { s = maxOf(15f, size * room / tw); tw = textW(label, s) }
+        var rx = x + (wd + sign + gap + tw + costW) / 2f
+        if (sign > 0f) { BtnIcons.draw(this, icon, rx - sign / 2f, cy, sign, ink, mix(top, low, 0.5f)); rx -= sign + gap }
+        if (label.isNotEmpty()) { text(label, rx, cy, s, ink, Al.R); rx -= tw }
+        if (price > 0) {
+            val cw = costW - 12f
+            rrect(rx - 12f - cw, cy - coin * 0.68f, cw, coin * 1.36f, coin * 0.68f, Pal.BLACK, 0.28f)
+            Kit.coin(UiPainter(this), rx - 12f - coin * 0.68f, cy, coin, if (enabled) 1f else 0.5f)
+            text(cost, rx - 12f - cw + 10f, cy, size * 0.95f, if (enabled) Pal.hex("#ffe9a0") else ink, Al.L)
         }
         return enabled && tapped(x, y, wd, ht)
     }

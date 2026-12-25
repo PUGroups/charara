@@ -10,6 +10,11 @@ object CoinRules {
     /** The price of one hint, in every kind of level. */
     const val HINT = 10
     const val MAX = 99_999
+    /**
+     * The price of one more place (a tube, a bolt, a waiting place, a peg, a hole) for this one try. Every level can be won without; it
+     * helps a player who has made a mistake.
+     */
+    const val PLACE = 10
 
     /** What a won level pays for the stars it was won with: 1, 2 or 3. */
     fun reward(stars: Int): Int = stars.coerceIn(1, 3)

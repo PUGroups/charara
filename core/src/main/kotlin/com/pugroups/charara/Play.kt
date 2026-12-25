@@ -33,6 +33,8 @@ interface GameHost {
     fun changeHint(on: Boolean)
     /** What one hint costs here, in coins (0: they are free). */
     val hintPrice: Int
+    /** What one more place costs here (0: a race, where nothing is bought). */
+    val placePrice: Int get() = 0
     /** A hint has just been paid for. */
     fun spentCoins(n: Int) {}
 }
@@ -67,6 +69,30 @@ class GameApi(val app: CharaApp, private val host: GameHost) {
         if (!give()) return false
         if (st.payCoins(price)) { app.save(); host.spentCoins(price) }
         return true
+    }
+
+    val placePrice get() = host.placePrice
+
+    /** A closed place was tapped: asks before the coins are spent. `what` is "مكان", "وتد" or "ثقب". */
+    fun offerPlace(what: String, open: () -> Unit) {
+        if (!host.alive || placePrice <= 0) return
+        app.sfx.tick()
+        app.openModal(OfferModal("$what إضافي", "يبقى مفتوحًا حتى نهاية هذه المحاولة. يمكنك الفوز بدونه.", "افتح $what" + "ًا", "place", placePrice, "لا، شكرًا",
+            { payFor(placePrice, "$what إضافي") { open(); app.sfx.chime(); true } }, {}))
+    }
+
+    /**
+     * The places have run out. `more` is how many more would save the level (0: none would). When the player can pay for them they are
+     * offered and `open` is called for each; otherwise, or when they are refused, the level is lost.
+     */
+    fun ranOut(more: Int, what: String, two: String, note: String, open: () -> Unit) {
+        if (!host.alive) return
+        val price = more * placePrice
+        if (price <= 0) { lose(note); return }
+        if (app.store.coins < price) { lose(note + " كان " + (if (more == 1) "$what إضافي" else "$two إضافيان") + " بـ" + coinsAr(price) + " سينقذك."); return }
+        app.sfx.jam()
+        app.openModal(OfferModal("ضاقت عليك!", note + " " + (if (more == 1) "افتح $what" + "ًا إضافيًا وأكمل من حيث أنت." else "افتح " + two.dropLast(2) + "ين إضافيين وأكمل من حيث أنت."),
+            "افتح وأكمل", "place", price, "أنهِ المحاولة", { payFor(price, "الإنقاذ") { repeat(more) { open() }; app.sfx.chime(); true } }, { lose(note) }))
     }
 
     fun payHint(give: () -> Boolean): Boolean {
@@ -156,6 +182,7 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     override fun changePill(t: String) { pill = t }
     override fun changeHint(on: Boolean) { hintOn = on }
     override val hintPrice: Int get() = CoinRules.HINT
+    override val placePrice: Int get() = CoinRules.PLACE
     override fun spentCoins(n: Int) { spentT = 2.6f; spentN = n }
 
     override fun show() {
