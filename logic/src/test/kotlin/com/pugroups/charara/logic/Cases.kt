@@ -209,7 +209,7 @@ object Cases {
         val d = Diffs()
         val fx = fixture("words")
         fx.list.forEachIndexed { li, f ->
-            val level = data.words[li]
+            val level = data.words[li].let { WordsLevel(it.name, it.letters, it.w, it.h, it.words, it.accept) }     // without the list of real words, which the web game did not have
             d.eq("words level $li validate", Words.validate(level), f["validate"].strings())
             f["scenarios"].list.forEachIndexed { si, sc ->
                 val st = Words.create(level)

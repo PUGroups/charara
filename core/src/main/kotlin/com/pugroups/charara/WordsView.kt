@@ -6,7 +6,7 @@ import com.pugroups.charara.logic.WordsState
 
 /**
  * The word levels: a small crossword fills in as words are formed on the letter wheel (swipe or tap); extra words made of the
- * same letters count as bonus words. Grid columns are mirrored for right-to-left reading: x = (w - 1 - c) * cell.
+ * same letters count as bonus words. The fifth wrong word loses the level, and a heart. Grid columns are mirrored for right-to-left reading: x = (w - 1 - c) * cell.
  */
 class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameView() {
     private val st: WordsState = Words.create(cfg)
@@ -19,12 +19,13 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
     private var t = 0f
     private var over = false
     private var finishAt = -1f
+    private var lostAt = -1f
     private var bumpAt = -10f
     private val wheel: WheelWidget
 
     init {
         api.title(api.level.name)
-        api.pill("")
+        count()
         api.enableHint(true)
         for ((i, _) in cfg.words.withIndex()) for (p in Words.cells(cfg, i)) {
             val k = Words.key(p.r, p.c)
@@ -33,6 +34,8 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
         }
         wheel = WheelWidget(cfg.letters, api.level.ref * 31 + 5, api.sfx, "مرّر فوق الحروف أو المسها لتكوين كلمة") { judged(it) }
     }
+
+    private fun count() = api.pill("الأخطاء ${st.wrong}/${Words.WRONG_MAX}")
 
     private fun plural(n: Int): String = when {
         n == 1 -> "كلمة إضافية واحدة"
@@ -64,9 +67,19 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
             }
             "bonus" -> { api.sfx.chime(); bumpAt = t; wheel.flash("bonus", "كلمة إضافية!", 0.9f); return null }
             "again" -> { api.sfx.miss(); wheel.flash("again", "وجدتَها من قبل", 0.8f); return null }
+            "known" -> { api.sfx.miss(); wheel.flash("again", "كلمة صحيحة، لكنها ليست هنا", 1f); return null }
             "short" -> { api.sfx.wrong(); wheel.flash("bad", "ثلاثة حروف على الأقل", 0.8f); return null }
         }
         api.sfx.wrong()
+        // in a race among friends mistakes only cost time
+        if (api.placePrice <= 0) return "bad"
+        count()
+        when (Words.WRONG_MAX - st.wrong) {
+            0 -> { over = true; wheel.locked = true; lostAt = t }
+            1 -> api.toast("ركّز! الخطأ التالي يُفقدك قلبًا.", 2.6f)
+            2 -> api.toast("ركّز! بقيت لك محاولتان.", 2.2f)
+            else -> api.toast("ركّز! بقيت لك ${Words.WRONG_MAX - st.wrong} محاولات.", 2.2f)
+        }
         return "bad"
     }
 
@@ -89,7 +102,16 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
 
     override fun demo(stage: Int) {
         val letters = com.pugroups.charara.logic.Text.chars(cfg.words[0].w)
-        if (stage == 0) { for (ch in letters.take(2)) wheel.wheel.key(ch) }
+        // stages 2 and 3: one wrong word, then all the others
+        if (stage >= 2) {
+            val all = cfg.letters
+            for (a in all.indices) for (b in all.indices) for (c in all.indices) {
+                if (over || (stage == 2 && st.wrong > 0) || a == b || b == c || a == c) continue
+                val w = all[a] + all[b] + all[c]
+                val n = com.pugroups.charara.logic.Text.norm(w)
+                if (n !in cfg.known && (cfg.words.map { it.w } + cfg.accept).none { com.pugroups.charara.logic.Text.norm(it) == n }) judged(w)
+            }
+        } else if (stage == 0) { for (ch in letters.take(2)) wheel.wheel.key(ch) }
         else { wheel.wheel.clear(); for (ch in letters) wheel.wheel.key(ch); wheel.submitNow() }
     }
 
@@ -107,6 +129,7 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
+        if (lostAt >= 0f && t - lostAt > 0.9f) { lostAt = -1f; api.lose("خمس كلمات خاطئة. ركّز أكثر في المرة القادمة.") }
         if (finishAt in 0f..t) { finishAt = -1f; api.win(pendingStars, pendingNote) }
 
         // goal chips

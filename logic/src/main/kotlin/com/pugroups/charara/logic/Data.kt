@@ -36,7 +36,9 @@ class PlacedWord(val w: String, val r: Int, val c: Int, val d: Char)
 
 class WordsLevel(
     val name: String, val letters: List<String>, val w: Int, val h: Int,
-    val words: List<PlacedWord>, val accept: List<String>
+    val words: List<PlacedWord>, val accept: List<String>,
+    /** Real words that are not asked for (normalised): forming one is no mistake. */
+    val known: Set<String> = emptySet()
 )
 
 // ---------- riddles ----------
@@ -220,11 +222,12 @@ class GameData(
 
             val match = J(Json.parse(read("match"))).list.map { parseMatchCfg(it) }
 
+            val known = J(Json.parse(read("known-words"))).strings().toHashSet()
             val words = J(Json.parse(read("words"))).list.map { l ->
                 WordsLevel(
                     l["name"].str, l["letters"].strings(), l["w"].int, l["h"].int,
                     l["words"].list.map { x -> PlacedWord(x["w"].str, x["r"].int, x["c"].int, x["d"].str[0]) },
-                    l["accept"].strings()
+                    l["accept"].strings(), known
                 )
             }
 
