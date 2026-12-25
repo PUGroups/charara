@@ -257,11 +257,6 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         var x = Ui.DW - 14f - 64f
         if (ui.iconButton("back", x, 16f)) back()
         x -= 18f
-        if (place.isEmpty()) ui.text(title, x, HEADER_H / 2f, 38f, Pal.GOLD, Al.R)
-        else {
-            ui.text(title, x, HEADER_H * 0.36f, 34f, Pal.GOLD, Al.R)
-            ui.text(place, x, HEADER_H * 0.74f, 22f, Pal.MUTED, Al.R, Fonts.MED)
-        }
         // left side: sound, hint
         var lx = 14f
         val muted = app.sfx.muted
@@ -281,11 +276,27 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
             } else if (price > 0) priceBadge(ui, lx + 40f, 16f + 60f, price, poor)
             lx += 64f + 12f
         }
+        // the coins in hand beside the hint, and what the game counts beneath them
+        val coins = app.store.coins.toString()
+        val cw = ui.textW(coins, 25f) + 56f
+        val pw = if (pill.isEmpty()) 0f else ui.textW(pill, 21f, Fonts.MED) + 26f
+        val wide = maxOf(cw, pw)
+        val cy = if (pill.isEmpty()) HEADER_H / 2f else 29f
+        ui.rrect(lx, cy - 19f, wide, 38f, 19f, Pal.hex("#a8710f"))
+        ui.rrect(lx + 2f, cy - 17f, wide - 4f, 34f, 17f, Pal.hex("#6f4a0a"))
+        Kit.coin(UiPainter(ui), lx + wide - 20f, cy, 29f)
+        ui.text(coins, lx + (wide - 38f) / 2f + 2f, cy, 25f, Pal.WHITE, Al.C)
         if (pill.isNotEmpty()) {
-            val tw = ui.textW(pill, 24f, Fonts.MED) + 30f
-            val px = maxOf(lx, x - maxOf(ui.textW(title, if (place.isEmpty()) 38f else 34f), ui.textW(place, 22f, Fonts.MED)) - 20f - tw)
-            ui.rrect(px, 26f, tw, 44f, 22f, Pal.hex("#3a2a1c"))
-            ui.text(pill, px + tw / 2f, 48f, 24f, Pal.INK, Al.C, Fonts.MED)
+            ui.rrect(lx, 54f, wide, 34f, 17f, Pal.hex("#3a2a1c"))
+            ui.text(pill, lx + wide / 2f, 71f, 21f, Pal.INK, Al.C, Fonts.MED)
+        }
+        // a long name is written smaller rather than over the rest
+        val room = x - (lx + wide) - 16f
+        fun fit(s: String, size: Float, w: Int) = size * minOf(1f, room / ui.textW(s, size, w))
+        if (place.isEmpty()) ui.text(title, x, HEADER_H / 2f, fit(title, 38f, Fonts.BOLD), Pal.GOLD, Al.R)
+        else {
+            ui.text(title, x, HEADER_H * 0.36f, fit(title, 34f, Fonts.BOLD), Pal.GOLD, Al.R)
+            ui.text(place, x, HEADER_H * 0.74f, fit(place, 22f, Fonts.MED), Pal.MUTED, Al.R, Fonts.MED)
         }
     }
 

@@ -115,7 +115,7 @@ class HeartsModal(private val title: String, private val startLevel: Int = -1) :
         val chLabel = "تحدّي القلب (" + ch + " من " + HeartRules.CHALLENGES + ")" + (if (ch == 0) " — بعد " + clock(st.challengeWaitMs(now)) else "")
         card.button(chLabel, startLevel < 0 || n == 0, n < HeartRules.MAX && ch > 0, icon = "heart") { app.closeModal(); app.startChallenge() }
         card.button("عجلة الحظ" + (if (spins > 0) " (" + spins + ")" else " (بعد " + clock(st.wheelWaitMs(now)) + ")"), icon = "wheel") { app.openModal(WheelModal(startLevel)) }
-        card.button(if (n == 0) "سأنتظر" else "إغلاق", icon = "clock") { app.closeModal() }
+        card.button(if (n == 0) "سأنتظر" else "إغلاق", icon = if (n == 0) "clock" else "close") { app.closeModal() }
         card.draw(ui)
     }
 }
@@ -211,7 +211,7 @@ class WheelModal(private val startLevel: Int = -1) : Modal() {
             }
         }
         card.button("أدِر العجلة", true, !spinning && spins > 0, icon = "wheel") { spin(app) }
-        card.button(if (startLevel >= 0 && app.store.heartCount(now) > 0) "ابدأ المرحلة" else "إغلاق", false, !spinning, icon = "play") { close(app) }
+        card.button(if (startLevel >= 0 && app.store.heartCount(now) > 0) "ابدأ المرحلة" else "إغلاق", false, !spinning, icon = if (startLevel >= 0 && app.store.heartCount(now) > 0) "play" else "close") { close(app) }
         card.draw(ui)
     }
 }

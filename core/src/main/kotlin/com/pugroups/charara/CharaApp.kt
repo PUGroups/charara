@@ -341,7 +341,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         if (newRoom) { mapCountry = data.levels[next].ch; mapNewCountry = true }
         val extra = when {
             last -> "أنهيتَ كل المراحل. يمكنك إعادة أي مرحلة لتكسب نجومًا أكثر."
-            r.gain > 0 && Heritage.sites.any { Heritage.canBuy(store, it) } -> "نجومك تكفي لاكتشاف شيء على خارطة الأندلس."
+            r.gain > 0 && Heritage.sites.any { Heritage.canBuy(store, it) } -> "نجومك تكفي لترميم معلم أو كشف قصة على الخرائط."
             else -> ""
         }
         sfx.win()
