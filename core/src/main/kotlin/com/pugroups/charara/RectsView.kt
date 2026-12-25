@@ -8,7 +8,8 @@ import com.pugroups.charara.logic.ShikakuGen
 
 /**
  * Number rectangles: drag from one cell to another to lay a rectangle over them. A rectangle must hold exactly one number and
- * its area must equal that number. Tap a block to lift it again.
+ * its area must equal that number. Tap a block to lift it again. The third rectangle that breaks the rule loses the level, and a
+ * heart; a rectangle that obeys the rule but stands in the wrong place is part of the puzzle and no mistake.
  */
 class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView() {
     private val st: Shikaku = ShikakuGen.make(cfg.w, cfg.h, cfg.seed, cfg.maxArea)
@@ -25,6 +26,8 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
     private var finishAt = -1f
     private var winAt = -1f
     private var lastToast = -10f
+    private var wrong = 0
+    private var lostAt = -1f
 
     init {
         api.title(api.level.name)
@@ -50,15 +53,20 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
             return
         }
         api.sfx.wrong()
-        if (t - lastToast > 1.2f && b.area > 1) {
-            lastToast = t
-            when (chk) {
-                BoxCheck.NO_NUMBER -> api.toast("لا رقم داخل هذا المستطيل.", 1.8f)
-                BoxCheck.TWO_NUMBERS -> api.toast("في المستطيل رقمان: يجب أن يحمل رقمًا واحدًا.", 2.2f)
-                BoxCheck.WRONG_SIZE -> api.toast("المساحة " + b.area + " ولا تساوي الرقم.", 2.0f)
-                else -> {}
-            }
+        // touching one empty cell is not a try, and drawing back to the first cell gives the rectangle up
+        if (b.area <= 1) return
+        // in a race among friends mistakes only cost time
+        val counts = api.placePrice > 0
+        if (counts) wrong++
+        if (counts && wrong >= MISTAKES) { over = true; lostAt = t; return }
+        if (!counts && t - lastToast <= 1.2f) return
+        lastToast = t
+        val why = when (chk) {
+            BoxCheck.NO_NUMBER -> "لا رقم داخل هذا المستطيل."
+            BoxCheck.TWO_NUMBERS -> "في المستطيل أكثر من رقم."
+            else -> "المساحة " + b.area + " ولا تساوي الرقم."
         }
+        api.toast(why + (if (!counts) "" else if (MISTAKES - wrong == 1) " ركّز! الخطأ التالي يُفقدك قلبًا." else " بقيت لك محاولتان."), 2.8f)
     }
 
     override fun hint(): Boolean {
@@ -77,20 +85,24 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
     override fun onBack(): Boolean { if (dragging) { dragging = false; from = -1; return true }; return false }
 
     override fun demo(stage: Int) {
-        if (stage == 0) { val b = st.hint(); if (b != null) { from = b.r0 * cfg.w + b.c0; cur = b.r1 * cfg.w + b.c1; dragging = true } }
+        if (stage >= 2) {
+            // stage 2: one rectangle that breaks the rule, stage 3: until the level is lost
+            do { tryPlace(Box(0, 0, cfg.h - 1, cfg.w - 1)) } while (stage == 3 && !over)
+        } else if (stage == 0) { val b = st.hint(); if (b != null) { from = b.r0 * cfg.w + b.c0; cur = b.r1 * cfg.w + b.c1; dragging = true } }
         else { dragging = false; from = -1; hint() }
     }
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
         if (finishAt in 0f..t) { finishAt = -1f; api.win(stars(), "غطّيتَ الرقعة كلها بمستطيلات صحيحة" + (if (hints > 0) " ($hints تلميح)." else ".")) }
-        api.pill(progressText())
+        if (lostAt >= 0f && t - lostAt > 0.9f) { lostAt = -1f; api.lose("ثلاثة مستطيلات خاطئة. عُدّ الخلايا قبل أن ترفع إصبعك.") }
+        api.pill("الأخطاء $wrong/$MISTAKES")
         val barH = 112f
         val areaTop = top + 70f
         val areaH = ui.h - areaTop - barH - 20f
         val g = RectsArt.Geo(cfg.w, cfg.h, areaTop, areaH)
 
-        ui.text("اسحب بين خليتين ليظهر مستطيل مساحته تساوي الرقم", 360f, top + 36f, 24f, Pal.MUTED, Al.C, Fonts.MED)
+        ui.text(if (st.boxes.isEmpty()) "اسحب بين خليتين ليظهر مستطيل مساحته تساوي الرقم" else progressText(), 360f, top + 36f, 24f, Pal.MUTED, Al.C, Fonts.MED)
 
         // input
         val ptr = ui.ptr
@@ -139,5 +151,10 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
             api.sfx.swap()
         }
         ui.text("المس مستطيلًا لحذفه", 696f, by + 54f, 22f, Pal.MUTED, Al.R, Fonts.MED)
+    }
+
+    private companion object {
+        /** The wrong rectangle that loses the level. */
+        const val MISTAKES = 3
     }
 }
