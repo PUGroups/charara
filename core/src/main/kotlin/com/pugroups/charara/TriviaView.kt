@@ -7,7 +7,8 @@ import kotlin.math.sin
 
 /**
  * The contest levels: a few questions on one subject, each with four options. A wrong touch crosses the option out and the player tries
- * again; the right one turns green and a short note explains the answer. Mistakes and hints cost stars, but a contest is never lost.
+ * again; the right one turns green and a short note explains the answer. Mistakes and hints cost stars, and the second mistake
+ * of a contest loses it, and a heart.
  */
 class TriviaView(private val api: GameApi, private val cfg: TriviaLevel) : GameView() {
     private val st: TriviaState = Trivia.create(cfg, api.level.ref + 1)
@@ -16,13 +17,17 @@ class TriviaView(private val api: GameApi, private val cfg: TriviaLevel) : GameV
     private var over = false
     private var cardAt = 0f
     private var solvedAt = -10f
+    /** When the contest was lost; the last wrong option is seen for a moment before the card comes. */
+    private var lostAt = -1f
     private val badAt = FloatArray(Trivia.OPTIONS) { -10f }
 
     init {
         api.title(api.level.name)
-        api.pill("")
+        count()
         api.enableHint(true)
     }
+
+    private fun count() = api.pill("الأخطاء ${st.wrong}/${Trivia.WRONG_MAX}")
 
     private fun pick(place: Int) {
         if (over) return
@@ -32,7 +37,8 @@ class TriviaView(private val api: GameApi, private val cfg: TriviaLevel) : GameV
             "wrong" -> {
                 api.sfx.wrong()
                 badAt[place] = t
-                if (st.mistakes() == 2) api.toast("بعد خطأ أو تلميح واحد لن تنال النجوم الثلاث.", 2.4f)
+                count()
+                if (Trivia.lost(st)) { over = true; lostAt = t } else api.toast("انتبه: خطأ آخر وتخسر قلبًا.", 2.4f)
             }
         }
     }
@@ -64,7 +70,7 @@ class TriviaView(private val api: GameApi, private val cfg: TriviaLevel) : GameV
 
     override fun demo(stage: Int) {
         when (stage) {
-            0 -> { val w = (0 until Trivia.OPTIONS).first { it != Trivia.rightPlace(st) }; pick(w) }
+            0 -> { val w = (0 until Trivia.OPTIONS).first { it != Trivia.rightPlace(st) && !st.out[it] }; pick(w) }
             1 -> pick(Trivia.rightPlace(st))
             2 -> advance()
             3 -> hint()
@@ -98,6 +104,7 @@ class TriviaView(private val api: GameApi, private val cfg: TriviaLevel) : GameV
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
+        if (lostAt >= 0f && t - lostAt > 0.9f) { lostAt = -1f; api.lose("أخطأتَ مرتين في هذه المسابقة.") }
         val q = cfg.qs[st.at]
         val gy = top + 12f
 

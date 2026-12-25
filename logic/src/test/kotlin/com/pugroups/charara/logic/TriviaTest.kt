@@ -105,7 +105,7 @@ class TriviaTest {
         assertEquals(1, play(3, 3))
     }
 
-    @Test fun theLevelCannotBeLostAndIsNotDoneBeforeTheLastAnswer() {
+    @Test fun theLevelIsNotDoneBeforeTheLastAnswer() {
         val s = Trivia.create(level(5), 2)
         for (i in 0 until 5) {
             assertFalse(Trivia.done(s))
@@ -116,6 +116,20 @@ class TriviaTest {
         }
         assertTrue(Trivia.done(s))
         assertEquals(1, Trivia.stars(s))
+    }
+
+    @Test fun theSecondWrongAnswerLosesTheContestAndHintsDoNot() {
+        val s = Trivia.create(data.trivia[0], 1)
+        repeat(3) { Trivia.hint(s) }
+        assertFalse(Trivia.lost(s))
+        fun wrong() = Trivia.pick(s, (0 until Trivia.OPTIONS).first { it != Trivia.rightPlace(s) && !s.out[it] })
+        wrong()
+        assertFalse(Trivia.lost(s))
+        // the mistakes are counted over the whole contest, not for each question
+        Trivia.pick(s, Trivia.rightPlace(s))
+        assertTrue(Trivia.next(s))
+        wrong()
+        assertTrue(Trivia.lost(s))
     }
 
     @Test fun theCheckCatchesBadQuestions() {

@@ -28,10 +28,14 @@ class TriviaPick(val r: String, val place: Int)
 /**
  * Contest levels: the player answers the questions one after the other, a wrong touch crosses the option out and the player
  * tries again, so every question ends with the right answer and the short note that explains it. Mistakes and hints cost stars:
- * three stars up to one of them, two up to half the number of questions, then one. A level can never be lost.
+ * three stars up to one of them, two up to half the number of questions, then one. The second wrong answer of a contest loses it (hints do not count for that).
  */
 object Trivia {
     const val OPTIONS = 4
+    /** The wrong answer, counted over the whole contest, that loses it. */
+    const val WRONG_MAX = 2
+
+    fun lost(s: TriviaState): Boolean = s.wrong >= WRONG_MAX
 
     fun create(level: TriviaLevel, seed: Int): TriviaState {
         val s = TriviaState(level.qs.size, seed)
