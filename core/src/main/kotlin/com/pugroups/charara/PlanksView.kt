@@ -130,7 +130,11 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
     }
 
     override fun demo(stage: Int) {
-        if (stage == 0) hint()
+        if (stage == 2) {
+            // puts screws away without thinking until no hole is left
+            var guard = 0
+            while (!over && guard++ < 60) { val h = game.freeHoles().firstOrNull() ?: return; lift(puzzle.joints.firstOrNull { game.holds(it) } ?: return); drop(h) }
+        } else if (stage == 0) hint()
         else {
             for ((j, h) in puzzle.solution.take(puzzle.solution.size / 2)) { lift(j); drop(h) }
             puzzle.solution.getOrNull(puzzle.solution.size / 2)?.let { lift(it.first) }
@@ -168,11 +172,15 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         val holes = (1..game.spare).map { -it } + puzzle.joints
         if (ui.ptr.tap && !over && ui.enabled && fly == null) {
             val hit = holes.map { it to hypot(ui.ptr.tapX - px(it), ui.ptr.tapY - py(it)) }
-                .filter { it.second < cs * 0.45f }.minByOrNull { it.second }?.first
+                .filter { it.second < (if (it.first < 0) 54f else cs * 0.45f) }.minByOrNull { it.second }?.first
             if (hit != null) { if ((hit >= 0 && game.holds(hit)) || game.moved.containsValue(hit)) lift(hit) else drop(hit) }
         }
         if (hintId != NONE && t - hintAt > 4f) hintId = NONE
 
+        for (k in game.spare + 1..game.spare + closed) {
+            closedPlace(ui, px(-k), spareY, 84f, 84f, 42f, api.placePrice, Pal.hex("#b98a4e"))
+            if (!over && fly == null && ui.tapped(px(-k) - 54f, spareY - 48f, 108f, 96f)) api.offerPlace("ثقب") { game.spare++ }
+        }
         val open = game.freeHoles()
         for (h in holes) {
             hole(ui, px(h), py(h), if (h < 0) screwR else screwR * 0.8f)

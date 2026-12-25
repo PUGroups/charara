@@ -19,14 +19,15 @@ class MenuItem(val label: String, val icon: String, val color: String, val onTap
         ui.rrectV(x, y + dy, w, h - 6f, 22f, Pal.hex("#5e4129"), Pal.hex("#46301d"))
         ui.rrect(x + 16f, y + dy + 3f, w - 32f, 3f, 1.5f, Pal.WHITE, 0.2f)
         val r = if (tall) 32f else 28f
-        val tw = ui.textW(label, 25f)
+        val s = 25f * minOf(1f, (w - 24f - (if (tall) 0f else 2f * r + 14f)) / ui.textW(label, 25f))
+        val tw = ui.textW(label, s)
         val ix = if (tall) x + w / 2f else x + (w + tw + 2f * r + 14f) / 2f - r
         val iy = y + dy + (if (tall) 43f else (h - 6f) / 2f)
         ui.circle(ix, iy + 3f, r, mix(c, Pal.BLACK, 0.45f))
         ui.circle(ix, iy, r, c)
         ui.circle(ix, iy - r * 0.12f, r * 0.84f, mix(c, Pal.WHITE, 0.14f))
         BtnIcons.draw(ui, icon, ix, iy, r * 1.16f, Pal.WHITE, mix(c, Pal.WHITE, 0.14f))
-        if (tall) ui.text(label, ix, y + dy + h - 30f, 25f, Pal.hex("#fff0d2"), Al.C) else ui.text(label, ix - r - 14f, iy, 25f, Pal.hex("#fff0d2"), Al.R)
+        if (tall) ui.text(label, ix, y + dy + h - 30f, s, Pal.hex("#fff0d2"), Al.C) else ui.text(label, ix - r - 14f, iy, s, Pal.hex("#fff0d2"), Al.R)
         return ui.tapped(x, y, w, h)
     }
 }
