@@ -38,6 +38,16 @@ jobs:
       - name: Build the debug APK
         run: ./gradlew --no-daemon --console=plain :android:assembleDebug
 
+      - name: Compare debug and release
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :android:assembleRelease 2>&1 | tail -5
+          A=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
+          for t in debug release; do
+            f=$(ls android/build/outputs/apk/$t/*.apk | head -1)
+            echo "w: $t debuggable=$($A dump badging $f | grep -c application-debuggable)" | tee -a apk-build.log
+          done
+
       - name: Check what is inside the APK
         run: |
           apk=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
