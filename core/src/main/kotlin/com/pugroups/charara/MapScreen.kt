@@ -14,7 +14,7 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * The map: one picture for each country (Andalusia, Algeria, Egypt, the Levant), each with its own road of levels, its famous
+ * The map: one picture for each country (Andalusia, Algeria, Egypt, the Levant and twenty others), each with its own road of levels, its famous
  * buildings, a river, boats and clouds. Swipe sideways, or use the arrows at the bottom, to go from one country to the
  * next; swipe up and down to walk along the road. What never changes in a picture is kept in textures (`MapCache`), so the
  * scrolling is smooth. Touching a small cloud or a boat makes a sound and, rarely, drops a star.
@@ -339,8 +339,12 @@ class MapScreen(private val app: CharaApp) : Screen {
         val night = 1f - hour.day
         for (site in Heritage.sites) {
             val level = Heritage.level(app.store, site)
+            var first = true
             for (l in v.L.landmarks + v.L.topLandmark) {
                 if (l.kind != site.id) continue
+                // a long road passes a place more than once: the badge hangs on the first
+                if (!first) continue
+                first = false
                 val x = ox + l.x
                 val y = badgeY(l) - v.sc.offset
                 if (y < -80f || y > ui.h + 80f) continue
@@ -477,14 +481,24 @@ class MapScreen(private val app: CharaApp) : Screen {
         val name = v.country.name
         val tw = ui.textW(name, 38f)
         val lockW = if (locked) 42f else 0f
-        val ty = y + h * 0.38f
+        val ty = y + h * 0.27f
         ui.text(name, mid + lockW / 2f, ty, 38f, Pal.WHITE, Al.C)
+        // how far the player has come in this country
+        val here = v.st.current
+        val done = v.st.done.count { it }
+        val far = when {
+            here >= 0 -> "المرحلة " + (here + 1) + " من " + v.n
+            done >= v.n -> "اكتملت كل المراحل: " + v.n
+            done > 0 -> "أنهيت " + done + " من " + v.n + " مرحلة"
+            else -> v.n.toString() + " مرحلة"
+        }
+        ui.text(far, mid, y + h * 0.58f, 25f, Pal.hex("#ffe08a"), Al.C, Fonts.MED)
         if (locked) ui.icon("lock", mid + lockW / 2f - tw / 2f - 26f, ty, 38f, Pal.hex("#ffd34e"))
         val gap = min(38f, (w - 240f) / max(1, nC - 1))
         val x0 = mid - (nC - 1) * gap / 2f
         for (k in 0 until nC) {
             val cur = k == v.idx
-            ui.circle(x0 + k * gap, y + h * 0.76f, if (cur) 9f else 6f, if (cur) Pal.hex("#ffd34e") else Pal.WHITE, if (cur) 1f else 0.45f)
+            ui.circle(x0 + k * gap, y + h * 0.83f, if (cur) 7.5f else 4.5f, if (cur) Pal.hex("#ffd34e") else Pal.WHITE, if (cur) 1f else 0.45f)
         }
         arrow(ui, prev, -1f, v.idx > 0)
         arrow(ui, next, 1f, v.idx < nC - 1)

@@ -201,8 +201,191 @@ internal object Themes {
         intArrayOf(3, 6, 3, 7, 6, 0, 1), 1
     )
 
+    val libya = Theme(
+        "libya", 9011, 1.7f,
+        c("#74c2ec"), c("#f6eed6"),
+        c("#d8c49a"), c("#c0a672"), null, 90f,
+        c("#ecd59c"), c("#d9c27e"), c("#a3c462"), c("#cdb46c"), c("#f0dca8"),
+        c("#f6e5b6"), c("#2590c0"), c("#36b2cc"), c("#9ae4e8"),
+        c("#fdf0cb"), c("#c9a062"),
+        null, c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("libya.tripoli", 0f, -1, true), LmSpec("libya.ghadames", 0.44f, 1)),
+        "libya.leptis",
+        listOf(PropW(Props.PALM, 24), PropW(Props.OLIVE, 14), PropW(Props.AGAVE, 8), PropW(Props.ROCK, 10), PropW(Props.BUSH, 8), PropW(Props.HOUSES, 6), PropW(Props.COLUMN, 6), PropW(Props.FLOWERS, 3), PropW(Props.MUD, 5)),
+        intArrayOf(4, 0, 7, 3, 1, 6, 4), 1
+    )
+
+    val sudan = Theme(
+        "sudan", 9022, 4.9f,
+        c("#7cc6e8"), c("#f8ecd0"),
+        c("#dcbf90"), c("#c39a66"), null, 80f,
+        c("#ecd096"), c("#dcc27c"), c("#8fc55c"), c("#cdb068"), c("#e8cf94"),
+        c("#f4dfae"), c("#2a94c0"), c("#38b6cf"), c("#98e3e6"),
+        c("#fdeec6"), c("#c4955a"),
+        RiverSpec(5, 13f, 56f, 1.1f, false, true), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("sudan.suakin", 0f, -1, true), LmSpec("sudan.barkal", 0.44f, 1)),
+        "sudan.meroe",
+        listOf(PropW(Props.PALM, 22), PropW(Props.ROUND, 10), PropW(Props.BUSH, 8), PropW(Props.MUD, 10), PropW(Props.ROCK, 8), PropW(Props.REEDS, 4), PropW(Props.AGAVE, 5), PropW(Props.FLOWERS, 3)),
+        intArrayOf(5, 5, 4, 7, 3, 2, 6), 2
+    )
+
+    val mauritania = Theme(
+        "mauritania", 9033, 0.2f,
+        c("#80c8ea"), c("#faecd0"),
+        c("#e2c08c"), c("#cfa368"), null, 70f,
+        c("#f0d49a"), c("#e6c886"), c("#c2bf6c"), c("#dcb878"), c("#f4ddac"),
+        c("#f8e6ba"), c("#238ab8"), c("#33aac8"), c("#98e3e6"),
+        c("#fff1d0"), c("#c99a5c"),
+        null, c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("mauritania.pirogues", 0f, -1, true), LmSpec("mauritania.ouadane", 0.44f, 1)),
+        "mauritania.chinguetti",
+        listOf(PropW(Props.PALM, 22), PropW(Props.ROCK, 14), PropW(Props.AGAVE, 10), PropW(Props.BUSH, 6), PropW(Props.MUD, 10), PropW(Props.ROUND, 3), PropW(Props.FLOWERS, 2)),
+        intArrayOf(0, 0, 4, 7, 5, 3, 0), 1
+    )
+
+    val lebanon = Theme(
+        "lebanon", 9044, 2.1f,
+        c("#6cbcee"), c("#e6f3f6"),
+        c("#a2b6cc"), c("#7f9f86"), c("#ffffff"), 200f,
+        c("#b9cf7c"), c("#98c860"), c("#7cbc52"), c("#72aa4c"), c("#a8d068"),
+        c("#f2dfae"), c("#2590c4"), c("#36b4d0"), c("#9ae5ea"),
+        c("#fdf0cb"), c("#d1b176"),
+        RiverSpec(4, 12f, 40f, 0.6f, true, false), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("lebanon.raouche", 0f, -1, true), LmSpec("lebanon.beiteddine", 0.44f, 1)),
+        "lebanon.baalbek",
+        listOf(PropW(Props.CEDAR, 26), PropW(Props.PINE, 12), PropW(Props.OLIVE, 12), PropW(Props.ROUND, 8), PropW(Props.FLOWERS, 8), PropW(Props.HOUSES, 8), PropW(Props.CYPRESS, 6), PropW(Props.ROCK, 6), PropW(Props.BUSH, 6), PropW(Props.ORANGE, 4)),
+        intArrayOf(2, 6, 3, 1, 0, 7, 3), 0
+    )
+
+    val jordan = Theme(
+        "jordan", 9055, 5.4f,
+        c("#7ac2ec"), c("#f8ead6"),
+        c("#cf9a7c"), c("#b27a5a"), null, 150f,
+        c("#e6c390"), c("#cdbb74"), c("#94bf5e"), c("#c9a066"), c("#ddb884"),
+        c("#f4dfae"), c("#2a94c0"), c("#38b6cf"), c("#98e3e6"),
+        c("#fdeed0"), c("#c4925e"),
+        RiverSpec(3, 11f, 38f, 3.1f, true, false), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("jordan.jerash", 0.2f, 1), LmSpec("jordan.wadiRum", 0.5f, -1)),
+        "jordan.petra",
+        listOf(PropW(Props.OLIVE, 16), PropW(Props.ROCK, 16), PropW(Props.BUSH, 10), PropW(Props.AGAVE, 8), PropW(Props.COLUMN, 6), PropW(Props.PALM, 8), PropW(Props.HOUSES, 6), PropW(Props.FLOWERS, 6), PropW(Props.MUD, 4), PropW(Props.CYPRESS, 4)),
+        intArrayOf(7, 6, 3, 1, 6, 2, 7), 1
+    )
+
+    val kuwait = Theme(
+        "kuwait", 9066, 3.3f,
+        c("#7ccaf0"), c("#f6f0dc"),
+        c("#dccba4"), c("#c9b484"), null, 50f,
+        c("#efdcaa"), c("#e2cd8e"), c("#b0c76a"), c("#d8c280"), c("#f3e3b6"),
+        c("#f8e9c0"), c("#1f93c4"), c("#34b4d2"), c("#a0e8ec"),
+        c("#fff4d8"), c("#cba768"),
+        null, c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("kuwait.boom", 0f, -1, true), LmSpec("kuwait.redFort", 0.44f, 1)),
+        "kuwait.kuwaitTowers",
+        listOf(PropW(Props.PALM, 28), PropW(Props.BUSH, 12), PropW(Props.AGAVE, 8), PropW(Props.ROCK, 6), PropW(Props.HOUSES, 8), PropW(Props.FLOWERS, 8), PropW(Props.MUD, 4), PropW(Props.ROUND, 4)),
+        intArrayOf(0, 4, 3, 5, 0, 7, 4), 1
+    )
+
+    val bahrain = Theme(
+        "bahrain", 9077, 1.0f,
+        c("#76c8f0"), c("#f2f2e2"),
+        c("#d6c8a4"), c("#c2b086"), null, 45f,
+        c("#ecd8a4"), c("#d2ca82"), c("#8fc760"), c("#c4bc74"), c("#eedfae"),
+        c("#f8e9c2"), c("#18a0c4"), c("#34c0d2"), c("#a6ecec"),
+        c("#fff4d8"), c("#cba768"),
+        null, c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("bahrain.pearlBoat", 0f, -1, true), LmSpec("bahrain.fateh", 0.44f, 1)),
+        "bahrain.qalatBahrain",
+        listOf(PropW(Props.PALM, 34), PropW(Props.BUSH, 10), PropW(Props.FLOWERS, 8), PropW(Props.HOUSES, 8), PropW(Props.AGAVE, 5), PropW(Props.ROCK, 4), PropW(Props.ROUND, 6), PropW(Props.MUD, 4)),
+        intArrayOf(0, 5, 4, 3, 0, 1, 4), 1
+    )
+
+    val qatar = Theme(
+        "qatar", 9088, 2.9f,
+        c("#7cc8ee"), c("#f8f0da"),
+        c("#dfc9a0"), c("#ccb07c"), null, 50f,
+        c("#f0dba6"), c("#e8d192"), c("#b4c66a"), c("#e0c684"), c("#f6e4b8"),
+        c("#f8e8bc"), c("#1c98c4"), c("#36b8d2"), c("#a2eaec"),
+        c("#fff4d8"), c("#cda464"),
+        null, c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("qatar.corniche", 0f, -1, true), LmSpec("qatar.zubarah", 0.44f, 1)),
+        "qatar.museum",
+        listOf(PropW(Props.PALM, 26), PropW(Props.BUSH, 10), PropW(Props.ROCK, 8), PropW(Props.AGAVE, 8), PropW(Props.HOUSES, 7), PropW(Props.FLOWERS, 6), PropW(Props.MUD, 4), PropW(Props.REEDS, 3)),
+        intArrayOf(4, 0, 3, 5, 7, 4, 0), 1
+    )
+
+    val uae = Theme(
+        "uae", 9099, 4.4f,
+        c("#74c4ee"), c("#faeeda"),
+        c("#d8a884"), c("#bd8a62"), null, 110f,
+        c("#f0cf9a"), c("#e2bf82"), c("#a2c464"), c("#d8b276"), c("#f3d8a8"),
+        c("#f8e6ba"), c("#1f9ac8"), c("#38b8d6"), c("#a4eaee"),
+        c("#fff2d6"), c("#cc9c60"),
+        null, c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("uae.fahidi", 0f, -1, true), LmSpec("uae.zayedMosque", 0.44f, 1)),
+        "uae.burjKhalifa",
+        listOf(PropW(Props.PALM, 28), PropW(Props.BUSH, 10), PropW(Props.ROCK, 8), PropW(Props.AGAVE, 6), PropW(Props.HOUSES, 8), PropW(Props.FLOWERS, 8), PropW(Props.ROUND, 6), PropW(Props.MUD, 3)),
+        intArrayOf(3, 3, 0, 4, 5, 7, 0), 1
+    )
+
+    val oman = Theme(
+        "oman", 9110, 0.6f,
+        c("#74c0ea"), c("#f4eedc"),
+        c("#b49a84"), c("#94806a"), null, 200f,
+        c("#e2cc98"), c("#bcc472"), c("#82bd58"), c("#aeb464"), c("#d6c084"),
+        c("#f4e2b2"), c("#218fc0"), c("#34b0ce"), c("#9ce6ea"),
+        c("#fdf0cb"), c("#c69e64"),
+        RiverSpec(4, 12f, 36f, 2.2f, true, false), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("oman.sur", 0f, -1, true), LmSpec("oman.nizwa", 0.44f, 1)),
+        "oman.qaboos",
+        listOf(PropW(Props.PALM, 26), PropW(Props.ROCK, 16), PropW(Props.BUSH, 8), PropW(Props.AGAVE, 8), PropW(Props.ROUND, 6), PropW(Props.HOUSES, 6), PropW(Props.MUD, 6), PropW(Props.FLOWERS, 5)),
+        intArrayOf(6, 3, 4, 0, 1, 7, 6), 1
+    )
+
+    val somalia = Theme(
+        "somalia", 9121, 3.8f,
+        c("#70c4f0"), c("#f2f0dc"),
+        c("#cdb290"), c("#ae926a"), null, 100f,
+        c("#e6cb90"), c("#c8c274"), c("#8cc25a"), c("#bcae62"), c("#dcc486"),
+        c("#f6e4b6"), c("#1c9cca"), c("#36bcd6"), c("#a4ecee"),
+        c("#fdf0cb"), c("#c79a5c"),
+        RiverSpec(5, 12f, 44f, 5.0f, false, true), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("somalia.lighthouse", 0f, -1, true), LmSpec("somalia.laasGeel", 0.44f, 1)),
+        "somalia.fakrAdDin",
+        listOf(PropW(Props.ROUND, 14), PropW(Props.PALM, 18), PropW(Props.AGAVE, 12), PropW(Props.BUSH, 12), PropW(Props.ROCK, 8), PropW(Props.HOUSES, 6), PropW(Props.FLOWERS, 4), PropW(Props.MUD, 6)),
+        intArrayOf(5, 4, 0, 7, 1, 3, 5), 1
+    )
+
+    val djibouti = Theme(
+        "djibouti", 9132, 5.7f,
+        c("#78c4ec"), c("#f6ecd8"),
+        c("#8a7a70"), c("#6f6058"), null, 140f,
+        c("#dcc094"), c("#c9b27a"), c("#9fb862"), c("#b8a068"), c("#d0b084"),
+        c("#f6e8c6"), c("#1a98be"), c("#34bcc8"), c("#a2ecea"),
+        c("#fdf0d2"), c("#bf966a"),
+        null, c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("djibouti.assal", 0.2f, 1), LmSpec("djibouti.chimneys", 0.5f, -1)),
+        "djibouti.hamoudi",
+        listOf(PropW(Props.ROCK, 22), PropW(Props.AGAVE, 14), PropW(Props.BUSH, 10), PropW(Props.PALM, 12), PropW(Props.MUD, 6), PropW(Props.HOUSES, 6), PropW(Props.REEDS, 4), PropW(Props.FLOWERS, 3)),
+        intArrayOf(4, 5, 0, 7, 3, 4, 1), 1
+    )
+
+    val comoros = Theme(
+        "comoros", 9143, 2.5f,
+        c("#6ac2f0"), c("#e6f6f2"),
+        c("#7fa08c"), c("#5f8a66"), null, 170f,
+        c("#a8cf74"), c("#84c45a"), c("#62b04a"), c("#5aa244"), c("#98cc66"),
+        c("#f8ecc8"), c("#12a0c8"), c("#30c2d4"), c("#a6f0ee"),
+        c("#fdf0cb"), c("#cbac70"),
+        null, c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("comoros.moroni", 0f, -1, true), LmSpec("comoros.mutsamudu", 0.44f, 1)),
+        "comoros.karthala",
+        listOf(PropW(Props.PALM, 34), PropW(Props.ROUND, 16), PropW(Props.FLOWERS, 14), PropW(Props.BUSH, 12), PropW(Props.ORANGE, 5), PropW(Props.ROCK, 6), PropW(Props.HOUSES, 6), PropW(Props.AGAVE, 3)),
+        intArrayOf(4, 0, 3, 1, 2, 4, 0), 0
+    )
+
     /** In the order of the journey. Saudi Arabia (the Kaaba) and Palestine (al-Aqsa) are always the two last. */
-    val all = listOf(andalus, algeria, egypt, sham, gaza, iraq, yemen, morocco, tunisia, saudi, palestine)
+    val all = listOf(andalus, algeria, egypt, sham, gaza, iraq, yemen, morocco, tunisia, libya, sudan, mauritania, lebanon, jordan, kuwait, bahrain, qatar, uae, oman,
+        somalia, djibouti, comoros, palestine, saudi)
 
     fun of(id: String): Theme = all.firstOrNull { it.id == id } ?: all[0]
 }

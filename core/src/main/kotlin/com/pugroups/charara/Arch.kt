@@ -106,6 +106,12 @@ internal object Arch {
         p.ellipse(cx - rx * 0.28f, base - ry * 0.46f, rx * 0.52f, ry * 0.4f, hi, 0.42f * a)
     }
 
+    /** The upper half of a dome alone, for one that stands on what is drawn already. */
+    fun cap(p: Painter, cx: Float, base: Float, rx: Float, ry: Float, c: Color, hi: Color) {
+        p.poly(arcPoly(cx, base + 1f, rx, ry, 0f, 180f, 18), c)
+        p.ellipse(cx - rx * 0.3f, base - ry * 0.5f, rx * 0.4f, ry * 0.3f, hi, 0.42f)
+    }
+
     /** A pointed bulb ("onion") dome standing on its base line, fully drawn. */
     fun bulb(p: Painter, cx: Float, base: Float, w: Float, h: Float, c: Color, hi: Color) {
         val r = w / 2f

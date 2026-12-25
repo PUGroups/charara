@@ -324,8 +324,8 @@ class PuzzlesTest {
 
     @Test fun theWholeCampaignIsInOrderAndUnlocksOneByOne() {
         val camp = Campaign(data.levels)
-        assertEquals(506, data.levels.size)
-        for (ch in 0 until 11) assertEquals(46, camp.chapterSize(ch))
+        assertEquals(2000, data.levels.size)
+        for (ch in 0 until 24) assertEquals(if (ch < 22) 83 else 87, camp.chapterSize(ch))
         val s = Store()
         assertTrue(camp.unlocked(s, 0))
         assertFalse(camp.unlocked(s, 1))
@@ -333,7 +333,7 @@ class PuzzlesTest {
             assertTrue(camp.unlocked(s, i), "level ${l.id} should be open after the ones before it")
             s.record(l.id, 3)
         }
-        assertEquals(506 * 3, camp.totalStars())
+        assertEquals(2000 * 3, camp.totalStars())
         // the ids of the old levels did not move, so saved games keep their stars
         assertEquals((1..32).map { "L$it" }, data.levels.map { it.id }.filter { it.startsWith("L") })
         // every kind of puzzle appears in at least two countries, and no two levels in a row have the same kind
@@ -360,6 +360,12 @@ class PuzzlesTest {
 
     @Test fun dataPointsAtRealThings() {
         val things = data.things.keys
-        for (cfg in data.puzzles.pics) for (w in cfg.words) assertTrue(w.pic in things, "no picture for ${w.pic}")
+        // drawn by the game itself (core/BoardIcons2.kt)
+        val drawn = java.io.File("../core/src/main/kotlin/com/pugroups/charara/BoardIcons2.kt").let { if (it.exists()) it else java.io.File("core/src/main/kotlin/com/pugroups/charara/BoardIcons2.kt") }.readText()
+        for (cfg in data.puzzles.pics) for (w in cfg.words) assertTrue(w.pic in things || "\"" + w.pic + "\" -> {" in drawn, "no picture for ${w.pic}")
+        val all = drawn + java.io.File(if (java.io.File("../core").exists()) "../core/src/main/kotlin/com/pugroups/charara/BoardIcons.kt" else "core/src/main/kotlin/com/pugroups/charara/BoardIcons.kt").readText()
+        for (cfg in data.puzzles.proverbs) for (i in cfg.icons) assertTrue("\"" + i + "\"" in all, "no picture for $i")
+        // a level must not carry the saying in its title
+        for (l in data.levels) if (l.type == LevelType.PROVERB) assertTrue(l.name != data.puzzles.proverbs[l.ref].name, l.id)
     }
 }

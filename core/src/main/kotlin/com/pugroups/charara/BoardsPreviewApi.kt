@@ -175,7 +175,7 @@ object BoardsPreviewApi {
     }
 
     private fun icons(p: Painter, variant: Int) {
-        val ids = Icons.ids
+        val ids = Icons.ids.drop(variant * 24).take(24)
         val bg = Pal.hex("#fbf4e2")
         for ((i, id) in ids.withIndex()) {
             val col = i % 4

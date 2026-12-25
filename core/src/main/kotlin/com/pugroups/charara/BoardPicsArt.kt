@@ -65,7 +65,8 @@ internal object PicsArt {
         val ty = y + (size - s) / 2f
         p.rrect(tx, ty + 4f, s, s, s * 0.2f, TILE_EDGE)
         p.rrect(tx, ty, s, s, s * 0.2f, if (found) color else TILE)
-        p.sprite("item_$pic", tx + s / 2f, ty + s / 2f, s * 0.84f, if (found) 0.9f else 1f)
+        if (pic in Icons2.ids) Icons2.draw(p, pic, tx + s / 2f, ty + s / 2f, s * 0.72f, TILE, if (found) 0.9f else 1f)
+        else p.sprite("item_$pic", tx + s / 2f, ty + s / 2f, s * 0.84f, if (found) 0.9f else 1f)
         if (pulse) {
             val q = 0.5f + 0.5f * sin(t * 8f)
             p.rrect(tx - 4f, ty - 4f, s + 8f, s + 8f, s * 0.24f, Pal.GOLD, 0.25f + 0.3f * q)

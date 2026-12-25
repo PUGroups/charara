@@ -23,6 +23,9 @@ from proverbs import PROVERBS_DIN
 MIDDLE = ["gaza", "iraq", "yemen", "morocco", "tunisia"]
 FINALE = ["palestine", "saudi"]
 CHAIN = MIDDLE + FINALE
+# the order in which the countries number their boards in the data files. It is the order the published levels were numbered in, and stays so:
+# another one would change the boards of levels that people have played.
+NUMBERS = MIDDLE + ["saudi", "palestine"]
 # level ids are made from the country, so that adding a country never changes the id of a level (the saved games keep their stars)
 PREFIX = {"gaza": "GZ", "iraq": "IQ", "yemen": "YE", "morocco": "MA", "tunisia": "TN", "saudi": "SA", "palestine": "PS"}
 
@@ -79,6 +82,7 @@ def module(cid):
 
 def main():
     mods = [m for m in (module(c) for c in CHAIN) if m]
+    numbered = sorted(mods, key=lambda m: NUMBERS.index(m["id"]))
     need = {k: PATTERN.count(k) for k in set(PATTERN)}
     for m in mods:
         for kind, count in need.items():
@@ -99,7 +103,7 @@ def main():
     trivia_at = {t["name"]: i for i, t in enumerate(trivia)}
 
     # word wheels: the generator makes them from the Islamic lexicon
-    plan = [{"name": n, "n": r, "limit": w} for m in mods for (n, r, w) in m["wheels"]]
+    plan = [{"name": n, "n": r, "limit": w} for m in numbered for (n, r, w) in m["wheels"]]
     if plan:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
             json.dump(plan, f, ensure_ascii=False)
@@ -117,7 +121,7 @@ def main():
              "proverb": len(puz["proverbs"]), "words": KEEP["words"]}
     first = {}      # country id -> {kind: reference of its first entry}
     names = {}      # country id -> {kind: [level names]}
-    for m in mods:
+    for m in numbered:
         first[m["id"]] = dict(start)
         names[m["id"]] = {}
         for kind in ("match3", "riddle", "hidden", "water", "nuts", "rects", "arrows", "blocks", "pics", "proverb", "words"):
@@ -192,3 +196,5 @@ if __name__ == "__main__":
     # the boards made in the game go in last, or their levels would be lost
     import runpy
     runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-boards.py"), run_name="__main__")
+    # and the long journey, with its other countries, comes after them
+    runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "world", "make-world.py"), run_name="__main__")

@@ -3,16 +3,17 @@ package com.pugroups.charara.logic
 /** `shape` is the knitted thing (see WoolShapes), `boxes` how many boxes of three its wool fills. */
 class WoolCfg(val shape: Int, val boxes: Int, val colors: Int, val loose: Int, val seed: Int) {
     companion object {
-        const val COUNT = 22
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.WOOL.size / 2
         /** Boxes that stand open side by side, balls in a box, and pegs for wool that has no box yet. */
         const val OPEN = 2
         const val BOX = 3
         const val PEGS = 5
         /** Chosen by playing many deals of each level (see `bot` in NewGamesTest): the levels grow harder step by step. */
         private val SEEDS = intArrayOf(131, 148, 165, 182, 199, 5325, 7831, 7062, 1446, 3035, 1611, 4117, 2038, 3758, 5478, 6543, 2106, 6315, 8166, 5170, 7021, 7038)
-        fun of(ref: Int): WoolCfg { val k = ref.coerceIn(0, COUNT - 1); return plan(k, SEEDS[k]) }
-        fun plan(k: Int, seed: Int): WoolCfg {
-            return WoolCfg(k % WoolShapes.ALL.size, 4 + k * 8 / (COUNT - 1), minOf(3 + k / 4, 7), if (k < 2) 0 else if (k < 5) 1 else if (k < 11) 2 else if (k < 17) 3 else 4, seed)
+        fun of(ref: Int): WoolCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, SEEDS[r]) else plan(MoreBoards.WOOL[(r - FIRST) * 2], MoreBoards.WOOL[(r - FIRST) * 2 + 1], true) }
+        fun plan(k: Int, seed: Int, more: Boolean = false): WoolCfg {
+            return WoolCfg(if (more) seed % WoolShapes.ALL.size else k % 6, 4 + k * 8 / (FIRST - 1), minOf(3 + k / 4, 7), if (k < 2) 0 else if (k < 5) 1 else if (k < 11) 2 else if (k < 17) 3 else 4, seed)
         }
     }
 }
@@ -39,7 +40,19 @@ object WoolShapes {
         // a palm in a pot
         listOf(p(-1.3, -0.8, 0.4, 0.56, 0.0), p(-0.8, -0.62, 0.64, 0.64, 0.04), p(-0.62, -0.2, 0.2, 0.18, 0.04), p(-0.2, 0.2, 0.18, 0.16, 0.04), p(0.2, 0.55, 0.16, 0.15, 0.04), p(0.5, 0.86, 0.3, 0.62, 0.14), p(0.86, 1.2, 0.56, 0.06, 0.12), p(0.3, 0.52, 0.02, 0.02, 0.13, 0.26, 0.24), p(0.3, 0.52, 0.02, 0.02, 0.13, -0.26, 0.2)),
         // a dome with a finial
-        listOf(p(-1.2, -0.85, 0.95, 0.95, 0.02), p(-0.85, -0.35, 0.78, 0.78, 0.03), p(-0.35, -0.15, 0.86, 0.86, 0.03), p(-0.15, 0.3, 0.68, 0.78, 0.1), p(0.3, 0.7, 0.78, 0.46, 0.1), p(0.7, 1.0, 0.44, 0.04, 0.06), p(1.0, 1.3, 0.05, 0.02, 0.07))
+        listOf(p(-1.2, -0.85, 0.95, 0.95, 0.02), p(-0.85, -0.35, 0.78, 0.78, 0.03), p(-0.35, -0.15, 0.86, 0.86, 0.03), p(-0.15, 0.3, 0.68, 0.78, 0.1), p(0.3, 0.7, 0.78, 0.46, 0.1), p(0.7, 1.0, 0.44, 0.04, 0.06), p(1.0, 1.3, 0.05, 0.02, 0.07)),
+        // a spinning top
+        listOf(p(-1.3, -0.95, 0.03, 0.14, 0.02), p(-0.95, -0.45, 0.16, 0.7, 0.08), p(-0.45, -0.1, 0.78, 0.86, 0.06), p(-0.1, 0.25, 0.84, 0.6, 0.08), p(0.25, 0.5, 0.5, 0.2, 0.06), p(0.5, 0.95, 0.13, 0.11, 0.0), p(0.95, 1.2, 0.05, 0.03, 0.14)),
+        // a stack of cushions
+        listOf(p(-1.2, -0.75, 0.75, 0.75, 0.14), p(-0.75, -0.35, 0.68, 0.68, 0.13), p(-0.35, 0.05, 0.6, 0.6, 0.12), p(0.05, 0.4, 0.52, 0.52, 0.11), p(0.4, 0.72, 0.42, 0.42, 0.1), p(0.72, 1.0, 0.32, 0.3, 0.09), p(1.0, 1.24, 0.02, 0.02, 0.13)),
+        // an hourglass
+        listOf(p(-1.25, -1.05, 0.72, 0.72, 0.03), p(-1.05, -0.55, 0.58, 0.5, 0.06), p(-0.55, -0.05, 0.48, 0.13, 0.02), p(-0.05, 0.1, 0.18, 0.18, 0.04), p(0.1, 0.6, 0.13, 0.48, 0.02), p(0.6, 1.05, 0.5, 0.58, 0.06), p(1.05, 1.25, 0.72, 0.72, 0.03)),
+        // a hat with a bobble
+        listOf(p(-0.95, -0.6, 0.98, 0.95, 0.06), p(-0.6, -0.25, 0.86, 0.84, 0.03), p(-0.25, 0.1, 0.84, 0.76, 0.03), p(0.1, 0.42, 0.76, 0.6, 0.04), p(0.42, 0.72, 0.6, 0.12, 0.08), p(0.66, 1.1, 0.02, 0.02, 0.26)),
+        // a lighthouse
+        listOf(p(-1.3, -1.05, 0.82, 0.78, 0.03), p(-1.05, -0.6, 0.52, 0.48, 0.0), p(-0.6, -0.15, 0.48, 0.42, 0.0), p(-0.15, 0.3, 0.42, 0.36, 0.0), p(0.3, 0.46, 0.5, 0.5, 0.02), p(0.46, 0.8, 0.27, 0.27, 0.0), p(0.8, 1.15, 0.42, 0.04, 0.03)),
+        // a goblet
+        listOf(p(-1.2, -1.02, 0.62, 0.56, 0.03), p(-1.02, -0.85, 0.36, 0.2, 0.02), p(-0.85, -0.3, 0.12, 0.12, 0.05), p(-0.3, -0.12, 0.24, 0.3, 0.04), p(-0.12, 0.35, 0.3, 0.7, 0.08), p(0.35, 0.8, 0.72, 0.68, 0.05), p(0.8, 0.98, 0.76, 0.78, 0.03), p(0.92, 1.2, 0.02, 0.02, 0.19, -0.3, 0.1), p(0.92, 1.2, 0.02, 0.02, 0.19, 0.28, 0.05))
     )
 }
 
@@ -150,10 +163,11 @@ object WoolGen {
         // every part has at least one layer; the big ones get the rest
         val size = IntArray(parts.size) { 1 }
         var more = n - parts.size
+        val most = if (n <= parts.sumOf { if (it.x != 0f) 2 else 6 as Int }) 6 else 8
         while (more > 0) {
             val p = rng.int(parts.size)
             if (parts[p].x != 0f && size[p] >= 2) continue
-            if (size[p] >= 6) continue
+            if (size[p] >= most) continue
             size[p]++; more--
         }
         val queue = IntArray(cfg.boxes)

@@ -130,6 +130,57 @@ function layout(first, cands, rng, limit) {
   return { w: b.w, h: b.h, words: out, crossings: crossings };
 }
 
+// ---------- the wheels of the long journey (only with --world plan.json keep) ----------
+// keeps the first `keep` wheels as they are and puts those of the plan after them
+const WORLD = process.argv.indexOf("--world");
+if (WORLD > 0) {
+  const planW = JSON.parse(fs.readFileSync(process.argv[WORLD + 1], "utf8")), kept = all.slice(0, Number(process.argv[WORLD + 2]));
+  const land = [];
+  fs.readFileSync(path.join(__dirname, "lexicon-world.txt"), "utf8").split("\n").forEach(function (line) {
+    if (line.trim()[0] === "#") return;
+    line.split(/\s+/).forEach(function (w) { if (!w || /[ءؤئى]/.test(w)) return; const n = norm(w); if (/^[\u0627-\u064A]+$/.test(n) && n.length >= 3 && n.length <= 7 && land.indexOf(n) < 0) land.push(n); });
+  });
+  land.sort();
+  const known = Array.from(new Set(words.concat(land))).sort(), lc = land.map(counts), taken = new Set(), seen = {}, ringsW = new Map();
+  kept.forEach(function (l) { taken.add(ringKey(counts(l.letters.join("")))); });
+  const rw = new Rng(424242);
+  for (let i = 0; i < land.length; i++) for (let j = i + 1; j < land.length; j++) { const m = unionMax(lc[i], lc[j]); if (size(m) >= 5 && size(m) <= 7) ringsW.set(ringKey(m), m); }
+  for (let t = 0; t < 150000; t++) { const m = unionMax(unionMax(lc[rw.int(land.length)], lc[rw.int(land.length)]), lc[rw.int(land.length)]); if (size(m) >= 5 && size(m) <= 7) ringsW.set(ringKey(m), m); }
+  const listW = [];
+  ringsW.forEach(function (m, key) { const cands = land.filter(function (w) { return within(w, m); }); if (cands.length >= 5) listW.push({ key: key, m: m, n: size(m), cands: cands }); });
+  console.log("rings of the journey", listW.length);
+  const made = planW.map(function (p, pi) {
+    const pool = listW.filter(function (R) { return R.n === p.n && R.cands.length >= p.limit && !taken.has(R.key); });
+    new Rng(8800 + pi).shuffle(pool);
+    let best = null;
+    pool.slice(0, 1200).forEach(function (R) {
+      for (let t = 0; t < 8; t++) {
+        const rng = new Rng(hash(R.key) + t * 977 + pi);
+        const longest = R.cands.reduce(function (a, w) { return w.length > a.length ? w : a; }, "");
+        const l = layout(t % 2 ? R.cands[rng.int(R.cands.length)] : longest, R.cands, rng, p.limit);
+        if (l.words.length !== p.limit) continue;
+        const u = {}; l.words.forEach(function (w) { Array.from(w.w).forEach(function (c) { u[c] = 1; }); });
+        if (!Object.keys(R.m).every(function (k) { return u[k]; })) continue;
+        let rep = 0;
+        l.words.forEach(function (w) { rep += seen[w.w] || 0; });
+        const sc = l.crossings * 3 - l.w * l.h * 0.3 - rep * 5;
+        if (!best || sc > best.sc) best = { sc: sc, R: R, l: l };
+      }
+    });
+    if (!best) { console.log("no wheel for", JSON.stringify(p)); process.exit(1); }
+    taken.add(best.R.key);
+    const placed = {};
+    best.l.words.forEach(function (w) { placed[w.w] = 1; seen[w.w] = (seen[w.w] || 0) + 1; });
+    const accept = known.filter(function (w) { return !placed[w] && w.length >= 3 && w.length <= best.R.n && within(w, best.R.m) && !/(.)\1\1/.test(w); });
+    const letters = Array.from(best.R.key);
+    new Rng(hash(best.R.key)).shuffle(letters);
+    return { name: p.name, letters: letters, w: best.l.w, h: best.l.h, words: best.l.words.slice().sort(function (a, b) { return a.r - b.r || a.c - b.c; }), accept: accept };
+  });
+  fs.writeFileSync(FILE, JSON.stringify(kept.concat(made)));
+  console.log("written", kept.length + made.length, "word wheels");
+  process.exit(0);
+}
+
 // ---------- candidate rings ----------
 const rings = new Map();
 function addRing(m, into) { into = into || rings; const n = size(m); if (n >= 5 && n <= 7) { const k = ringKey(m); if (!into.has(k)) into.set(k, m); } }

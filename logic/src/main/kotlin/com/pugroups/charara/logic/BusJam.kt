@@ -10,19 +10,25 @@ class Bus(val id: Int, val x: Int, val y: Int, val len: Int, val dir: Int, val c
 /** The size of a bus level. `mix` is how many buses the queue asks for at the same time (never more than the slots). */
 class BusCfg(val w: Int, val h: Int, val buses: Int, val colors: Int, val slots: Int, val mix: Int, val seed: Int) {
     companion object {
-        const val COUNT = 22
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.BUS.size / 2
 
-        /** Level `ref` (0 is the easiest). */
+        /** Level `ref`: the first 22 grow from easy to hard, the ones after them are listed in MoreBoards. */
         fun of(ref: Int): BusCfg {
-            val k = ref.coerceIn(0, COUNT - 1)
+            val r = ref.coerceIn(0, COUNT - 1)
+            return if (r < FIRST) plan(r, 4100 + r * 37) else plan(MoreBoards.BUS[(r - FIRST) * 2], MoreBoards.BUS[(r - FIRST) * 2 + 1])
+        }
+
+        /** `k` is how hard, 0 to 21. */
+        fun plan(k: Int, seed: Int): BusCfg {
             return BusCfg(
                 w = if (k < 4) 5 else if (k < 12) 6 else 7,
                 h = if (k < 4) 6 else if (k < 12) 7 else 8,
-                buses = 7 + k * 11 / (COUNT - 1),
+                buses = 7 + k * 11 / (FIRST - 1),
                 colors = 3 + minOf(3, k / 5),
                 slots = if (k < 8) 5 else 4,
                 mix = if (k < 3) 2 else if (k < 12) 3 else 4,
-                seed = 4100 + k * 37
+                seed = seed
             )
         }
     }

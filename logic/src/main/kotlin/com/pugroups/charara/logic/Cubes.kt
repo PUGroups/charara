@@ -3,12 +3,16 @@ package com.pugroups.charara.logic
 /** Cubes in a block of w x h x d places cut to a shape. */
 class CubeCfg(val w: Int, val h: Int, val d: Int, val shape: Char, val seed: Int) {
     companion object {
-        const val COUNT = 22
-        /** f full, r without its corners, s stairs, a an arch, o hollow from top to bottom, p a stepped pyramid. */
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.CUBES.size / 2
+        /** f full, r without its corners, s stairs, a an arch, o hollow from top to bottom, p a stepped pyramid, t a tower on a wide foot, c a cross seen from above, h an H. */
         private val PLAN = arrayOf("212f", "222f", "322f", "332s", "323f", "432a", "333r", "333f", "443s", "434o", "535p",
-            "442f", "543a", "353f", "434f", "535o", "444r", "554a", "444f", "747p", "454f", "545r")
+            "442f", "543a", "353f", "434f", "535o", "444r", "554a", "444f", "747p", "454f", "545r",
+            // more shapes, for the levels of MoreBoards
+            "434t", "535c", "533s", "353a", "443o", "454o", "535h", "545a", "343r", "555c", "545t", "544s", "454r", "555h")
+        val PLANS get() = PLAN.size
         private val SEEDS = intArrayOf(6943, 5765, 1181, 4064, 1445, 7079, 137, 5116, 6165, 5511, 3154, 5906, 143, 3681, 4730, 4993, 4601, 4602, 542, 6831, 7749, 152)
-        fun of(ref: Int): CubeCfg { val k = ref.coerceIn(0, COUNT - 1); return plan(k, SEEDS[k]) }
+        fun of(ref: Int): CubeCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, SEEDS[r]) else plan(MoreBoards.CUBES[(r - FIRST) * 2], MoreBoards.CUBES[(r - FIRST) * 2 + 1]) }
         fun plan(k: Int, seed: Int): CubeCfg { val p = PLAN[k]; return CubeCfg(p[0] - '0', p[1] - '0', p[2] - '0', p[3], seed) }
     }
 
@@ -19,6 +23,9 @@ class CubeCfg(val w: Int, val h: Int, val d: Int, val shape: Char, val seed: Int
             's' -> y < h - x
             'a' -> edge(x, w) || y == h - 1
             'o' -> edge(x, w) || edge(z, d)
+            't' -> y == 0 || (!edge(x, w) && !edge(z, d))
+            'c' -> x == w / 2 || z == d / 2
+            'h' -> edge(x, w) || y == h / 2
             'p' -> x >= y && x < w - y && z >= y && z < d - y
             else -> true
         }

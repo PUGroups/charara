@@ -6,41 +6,39 @@ import com.badlogic.gdx.graphics.glutils.FrameBuffer
 import kotlin.math.ceil
 
 /**
- * The picture of one country's map that never changes (`CountryArt`), drawn once into a few textures ("tiles", one above the other).
- * Scrolling the map is then only a few images instead of thousands of shapes, which is what made the old map slow.
+ * The picture of one country's map that never changes (`CountryArt`), drawn once into textures ("tiles", one above the other).
+ * Scrolling the map is then only a few images instead of thousands of shapes, which is what made the old map slow. A map can be
+ * very long, so only the tiles near the view exist: they are drawn when they come close and let go when they are far.
  */
 internal class MapCache(val L: CountryLayout) {
-    private class Tile(val fb: FrameBuffer, val top: Float)
-
-    private val tiles = ArrayList<Tile>()
+    private val count = ceil(L.h / TILE_H).toInt()
+    private val tiles = arrayOfNulls<FrameBuffer>(count)
     private var scale = 0f
     private var ruins: Map<String, Int> = emptyMap()
     private var broken = false
     private var painter: UiPainter? = null
-    private val count = ceil(L.h / TILE_H).toInt()
 
-    /** True when the tiles exist at the scale this screen needs. */
-    fun fits(ui: Ui): Boolean = broken || (tiles.isNotEmpty() && scale == scaleFor(ui) && ruins == L.ruins)
+    /** True when the tiles are made for the scale this screen needs. */
+    fun fits(ui: Ui): Boolean = broken || (scale == scaleFor(ui) && ruins == L.ruins)
 
+    /** Starts anew: every tile is drawn again when it is needed. */
     fun bake(ui: Ui) {
         release()
         scale = scaleFor(ui)
         ruins = L.ruins
-        val pp = UiPainter(ui)
-        painter = pp
-        val pw = Math.round(W * scale)
-        val ph = Math.round((TILE_H + OVERLAP) * scale)
+        painter = UiPainter(ui)
+    }
+
+    private fun make(ui: Ui, k: Int) {
+        val pp = painter ?: UiPainter(ui).also { painter = it }
         try {
-            for (k in 0 until count) {
-                val fb = FrameBuffer(Pixmap.Format.RGBA8888, pw, ph, false)
-                tiles.add(Tile(fb, k * TILE_H))
-                fb.colorBufferTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
-                val top = k * TILE_H
-                ui.renderTo(fb, W, TILE_H + OVERLAP, scale) {
-                    pp.ox = 0f
-                    pp.oy = -top
-                    CountryArt.drawStatic(pp, L)
-                }
+            val fb = FrameBuffer(Pixmap.Format.RGBA8888, Math.round(W * scale), Math.round((TILE_H + OVERLAP) * scale), false)
+            tiles[k] = fb
+            fb.colorBufferTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+            ui.renderTo(fb, W, TILE_H + OVERLAP, scale) {
+                pp.ox = 0f
+                pp.oy = -k * TILE_H
+                CountryArt.drawStatic(pp, L)
             }
         } catch (e: Throwable) {
             // a phone that cannot make the textures still gets the map, drawn the slow way
@@ -53,6 +51,16 @@ internal class MapCache(val L: CountryLayout) {
 
     /** Draws the map picture for the view that starts `offset` units down the map, `ox` units to the right of its usual place. */
     fun draw(ui: Ui, ox: Float, offset: Float) {
+        val th = TILE_H + OVERLAP
+        val first = ((offset - 2f) / TILE_H).toInt().coerceIn(0, count - 1)
+        val last = ((offset + ui.h + 2f) / TILE_H).toInt().coerceIn(0, count - 1)
+        if (!broken) {
+            for (k in tiles.indices) if (k < first - 2 || k > last + 2) { tiles[k]?.dispose(); tiles[k] = null }
+            var made = 0
+            for (k in first..last) if (tiles[k] == null && !broken) { make(ui, k); made++ }
+            // one neighbour in each frame that has time for it, so that the next tile is there before it is seen
+            if (made == 0 && !broken) (if (last + 1 < count && tiles[last + 1] == null) last + 1 else if (first > 0 && tiles[first - 1] == null) first - 1 else -1).let { if (it >= 0) make(ui, it) }
+        }
         if (broken) {
             val pp = painter ?: UiPainter(ui).also { painter = it }
             pp.ox = ox
@@ -60,11 +68,9 @@ internal class MapCache(val L: CountryLayout) {
             CountryArt.drawStatic(pp, L)
             return
         }
-        val th = TILE_H + OVERLAP
-        for (t in tiles) {
-            val y = t.top - offset
-            if (y > ui.h + 2f || y + th < -2f) continue
-            val tex = t.fb.colorBufferTexture
+        for (k in first..last) {
+            val y = k * TILE_H - offset
+            val tex = tiles[k]?.colorBufferTexture ?: continue
             // frame buffer textures have their rows the other way up: v = 1 is the top
             ui.image(tex, ox, y, W, th, Pal.WHITE, 1f, 0f, 1f, 1f, 0f)
             if (ui.ox > 0.5f) {
@@ -77,8 +83,7 @@ internal class MapCache(val L: CountryLayout) {
     }
 
     fun release() {
-        for (t in tiles) t.fb.dispose()
-        tiles.clear()
+        for (k in tiles.indices) { tiles[k]?.dispose(); tiles[k] = null }
     }
 
     companion object {

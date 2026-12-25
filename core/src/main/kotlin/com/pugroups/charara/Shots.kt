@@ -49,8 +49,11 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("map_sham_bottom", 30) { mapDemo(3, 1f) }
         step("map_gaza_top", 30) { mapDemo(4, 0f) }
         step("map_gaza_bottom", 30) { mapDemo(4, 1f) }
-        step("map_palestine_top", 30) { mapDemo(5, 0f) }
-        step("map_palestine_bottom", 30) { mapDemo(5, 1f) }
+        step("map_palestine_top", 30) { mapDemo(d.countries.indexOfFirst { it.id == "palestine" }, 0f) }
+        step("map_palestine_bottom", 30) { mapDemo(d.countries.indexOfFirst { it.id == "palestine" }, 1f) }
+        for ((id, frac) in listOf("libya" to 0f, "sudan" to 1f, "mauritania" to 0f, "lebanon" to 0f, "jordan" to 0f, "kuwait" to 0f, "bahrain" to 0f, "qatar" to 0f, "uae" to 0f,
+            "oman" to 0f, "somalia" to 1f, "djibouti" to 0f, "comoros" to 0f, "saudi" to 0f))
+            step("map_$id", 25) { mapDemo(d.countries.indexOfFirst { it.id == id }, frac) }
         step("map_sky", 16) { mapDemo(1, 0.5f); mapSky() }
         step("night_sky_top", 30) { app.closeModal(); app.goMap(); mapDemo(0, 0f) }
         step("card_restore", 20) { app.store.bonus += 60; app.openModal(HeritageModal("andalus.alhambra")) }
@@ -122,6 +125,14 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("rings_late", 75) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.RINGS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         for ((name, type) in listOf("bands_late" to LevelType.BANDS, "cubes_late" to LevelType.CUBES, "wool_late" to LevelType.WOOL, "tiles_late" to LevelType.TILES))
             step(name, 110) { val i = d.levels.indexOfFirst { it.type == type && it.ref == 15 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
+        // a saying and a picture search with the new drawings, a contest and a board of a new country
+        step("saying_new", 25) { val i = d.levels.indexOfLast { it.type == LevelType.PROVERB && it.id.startsWith("XJO") }; unlockTo(i); app.startLevel(i) }
+        step("pics_new", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.PICS && it.id.startsWith("XLY") }; unlockTo(i); app.startLevel(i) }
+        step("trivia_new", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.TRIVIA && it.id.startsWith("XOM") }; unlockTo(i); app.startLevel(i) }
+        step("wool_new", 60) { val i = d.levels.indexOfFirst { it.type == LevelType.WOOL && it.id.startsWith("XKW") }; unlockTo(i); app.startLevel(i) }
+        step("card_story", 25) { app.goMap(); app.store.bonus += 90; app.openModal(HeritageModal("jordan.petra")) }
+        step("card_story2", 25) { val s = com.pugroups.charara.logic.Heritage.site("jordan.petra")!!; repeat(3) { com.pugroups.charara.logic.Heritage.buy(app.store, s) }; app.openModal(HeritageModal("jordan.petra")) }
+        step("result_new", 50) { app.closeModal(); app.finish(d.levels.indexOfFirst { it.id == "XAE20" }, 3, null) }
         step("ropes_late", 75) { val i = d.levels.indexOfFirst { it.type == LevelType.ROPES && it.ref == 12 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("planks_late", 40) { val i = d.levels.indexOfFirst { it.type == LevelType.PLANKS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }

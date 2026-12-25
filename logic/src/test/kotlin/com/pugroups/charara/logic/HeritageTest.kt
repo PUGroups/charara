@@ -16,6 +16,16 @@ class HeritageTest {
         assertEquals(3, Heritage.level(Store.restore(s.toJson()), torre))
     }
 
+    @Test fun everyPlaceHasItsOwnStoryAndNoMosqueIsRestored() {
+        assertEquals(Heritage.sites.size, Heritage.sites.map { it.id }.toSet().size)
+        for (site in Heritage.sites) {
+            if (site.name.contains("جامع") || site.name.contains("مسجد")) assertTrue(site.mosque, site.id)
+            for (c in site.cards) assertTrue(c.title.isNotEmpty() && c.teaser.isNotEmpty() && c.body.length in 40..420, "${site.id} ${c.title} ${c.body.length}")
+        }
+        // all of it can be bought with the stars of the journey
+        assertTrue(Heritage.sites.sumOf { it.price * it.steps } < Cases.data.levels.size * 2)
+    }
+
     @Test fun nothingIsBoughtWithoutStars() {
         val s = Store()
         assertFalse(Heritage.buy(s, Heritage.sites[0]))
@@ -23,7 +33,7 @@ class HeritageTest {
     }
 
     @Test fun mosquesHaveCardsAndTheStarsOfTheOldPalacesComeBack() {
-        for (site in Heritage.sites) assertTrue(if (site.mosque) site.cards.size == 3 else site.cards.size == 1, site.id)
+        for (site in Heritage.sites) assertTrue(if (site.mosque) site.cards.size in 2..3 else site.cards.size == 1, site.id)
         val s = Store()
         s.bonus = 50
         s.own["m.rug"] = "a"

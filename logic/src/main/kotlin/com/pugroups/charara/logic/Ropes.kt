@@ -5,10 +5,14 @@ class RopeCfg(val ropes: Int, val hooks: Int, val seed: Int) {
     val h = 6
 
     companion object {
-        const val COUNT = 22
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.ROPES.size / 2
         fun of(ref: Int): RopeCfg {
-            val k = ref.coerceIn(0, COUNT - 1)
-            return RopeCfg(if (k < 2) 2 else if (k < 6) 3 else if (k < 11) 4 else if (k < 16) 5 else 6, if (k < 2) 0 else if (k < 11) 1 else 2, 6400 + k * 83)
+            val r = ref.coerceIn(0, COUNT - 1)
+            return if (r < FIRST) plan(r, 6400 + r * 83) else plan(MoreBoards.ROPES[(r - FIRST) * 2], MoreBoards.ROPES[(r - FIRST) * 2 + 1])
+        }
+        fun plan(k: Int, seed: Int): RopeCfg {
+            return RopeCfg(if (k < 2) 2 else if (k < 6) 3 else if (k < 11) 4 else if (k < 16) 5 else 6, if (k < 2) 0 else if (k < 11) 1 else 2, seed)
         }
     }
 }

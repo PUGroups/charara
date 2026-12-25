@@ -16,7 +16,7 @@ internal object Icons {
     val ids: List<String> = listOf(
         "book", "pen", "globe", "hourglass", "key", "sun", "trophy", "sprout", "stone", "mountain", "wheat", "chest", "gem",
         "infinity", "shield", "cross", "heart", "speech", "gear", "search", "drop", "mosque", "palm", "olive"
-    )
+    ) + Icons2.ids
 
     /** A leaf as a pointed lozenge from (x0, y0) to its tip (x1, y1). */
     private fun leaf(p: Painter, x0: Float, y0: Float, x1: Float, y1: Float, wid: Float, col: Color, a: Float) {
@@ -32,6 +32,7 @@ internal object Icons {
 
     fun draw(p: Painter, id: String, cx: Float, cy: Float, size: Float, bg: Color, a: Float = 1f) {
         if (id in SPRITES) { p.sprite("item_$id", cx, cy, size * 1.08f, a); return }
+        if (Icons2.draw(p, id, cx, cy, size, bg, a)) return
         val s = size * 1.14f
         when (id) {
             "sun" -> {

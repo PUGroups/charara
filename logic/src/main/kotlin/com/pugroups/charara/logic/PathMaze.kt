@@ -4,12 +4,16 @@ import kotlin.math.hypot
 
 class PathCfg(val w: Int, val h: Int, val seconds: Int, val seed: Int) {
     companion object {
-        const val COUNT = 22
+        private const val FIRST = 22
+        val COUNT = FIRST + MoreBoards.PATHS.size / 2
         fun of(ref: Int): PathCfg {
-            val k = ref.coerceIn(0, COUNT - 1)
+            val r = ref.coerceIn(0, COUNT - 1)
+            return if (r < FIRST) plan(r, 5200 + r * 71) else plan(MoreBoards.PATHS[(r - FIRST) * 2], MoreBoards.PATHS[(r - FIRST) * 2 + 1])
+        }
+        fun plan(k: Int, seed: Int): PathCfg {
             val w = if (k < 4) 4 else if (k < 11) 5 else 6
             val h = if (k < 4) 5 else if (k < 11) 7 else 8
-            return PathCfg(w, h, 30 + w * h / 2, 5200 + k * 71)
+            return PathCfg(w, h, 30 + w * h / 2, seed)
         }
     }
 }
