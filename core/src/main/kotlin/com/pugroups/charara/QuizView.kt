@@ -15,6 +15,9 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
     private val total = cfg.riddles.size
     private var t = 0f
     private var over = false
+    private val wrong = Mistakes(api, 5, "خمس إجابات خاطئة. اقرأ اللغز بتمهّل في المرة القادمة.")
+    /** The wrong answers to the riddle on show: the same one again is not a new mistake. */
+    private val tried = HashSet<String>()
     private var wheel: WheelWidget? = null
     private var typed = ""
     private var panel = false
@@ -26,7 +29,7 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
 
     init {
         api.title(api.level.name)
-        api.pill("")
+        api.pill(wrong.pill)
         api.enableHint(true)
         buildWheel()
     }
@@ -43,6 +46,7 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
             if (w.wheel.tap && w.wheel.sel.size == a.size) autoAt = t + 0.26f
         }
         wheel = w
+        tried.clear()
         typed = ""
         panel = false
         solvedAt = -1f
@@ -63,6 +67,7 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
         if (r.r == "wrong" || r.r == "short") {
             api.sfx.wrong()
             badAt = t
+            if (r.r == "wrong" && tried.add(Text.norm(word))) { if (wrong.add()) { over = true; wheel?.locked = true }; api.pill(wrong.pill) }
             return "bad"
         }
         return null
@@ -98,6 +103,7 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
+        wrong.tick(dt)
         if (solvedAt in 0f..t) { solvedAt = -1f; panel = true; wheel = null; cardAt = t }
         if (autoAt in 0f..t) { autoAt = -1f; val w = wheel; if (w != null && !w.locked && !over) w.submitNow() }
 

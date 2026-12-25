@@ -26,6 +26,7 @@ class PicsView(private val api: GameApi, private val cfg: PicsCfg) : GameView() 
     private var hintCell = -1
     private var hintAt = -10f
     private var over = false
+    private val wrong = Mistakes(api, 5, "خمس كلمات خاطئة. انظر إلى الصور ثم ابحث عن أول حرف.")
     private var finishAt = -1f
 
     init {
@@ -59,7 +60,11 @@ class PicsView(private val api: GameApi, private val cfg: PicsCfg) : GameView() 
         if (a == b) return
         when (val idx = board.select(a, b)) {
             -2 -> api.sfx.tick()
-            -1 -> { badA = a; badB = b; badAt = t; api.sfx.wrong() }
+            -1 -> {
+                badA = a; badB = b; badAt = t; api.sfx.wrong()
+                // two letters are a slip of the finger, not a try
+                if (maxOf(Math.abs(a / board.w - b / board.w), Math.abs(a % board.w - b % board.w)) >= 2 && wrong.add()) over = true
+            }
             else -> {
                 foundAt[idx] = t
                 hintCell = -1
@@ -91,11 +96,12 @@ class PicsView(private val api: GameApi, private val cfg: PicsCfg) : GameView() 
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
+        wrong.tick(dt)
         if (finishAt in 0f..t) {
             finishAt = -1f
             api.win(board.stars(), "وجدتَ الكلمات كلها" + (if (board.hints > 0) " (${board.hints} تلميح)." else "."))
         }
-        api.pill("وجدتَ " + board.foundCount() + "/" + board.count)
+        api.pill(wrong.pill)
         val n = board.count
         val ps = minOf(100f, (676f - (n - 1) * 12f) / n)
         val tilesY = top + 58f

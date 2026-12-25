@@ -15,7 +15,8 @@ import kotlin.math.sin
 /**
  * Linked rings: a ring turns under the finger, degree by degree, and stays where it is left. The clips of its neighbours
  * slide along it; let go while they are all in its gap, it breaks and falls. Rings that hold others do not turn, and rods
- * that hit a ring stop the turn with sparks.
+ * that hit a ring stop the turn with sparks. Pushing on against such a stop, or pulling a ring that holds others, is a mistake; the
+ * fifth loses the level.
  */
 class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView() {
     private val puzzle = RingGen.make(cfg)
@@ -41,6 +42,9 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
     private var owed = 0f
     private var came = 0
     private var stopped = false
+    /** How far the finger went on against a stop during this turn, in degrees. */
+    private var pushed = 0f
+    private val wrong = Mistakes(api, 5, "خمسة أخطاء. حرّر أولًا الحلقة التي لا تمسك غيرها.")
     /** The angle each ring is drawn at (it catches up with the rules at once, but smoothly), and a little kick when it is stopped. */
     private val shown = FloatArray(puzzle.rings.size)
     private var kick = 0f
@@ -73,7 +77,9 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
     }
 
     override fun demo(stage: Int) {
-        if (stage == 0) hint()
+        if (stage == 2) { while (!wrong.add("هذه الحلقة تمسك غيرها.") && wrong.n < 3) { } }
+        else if (stage == 3) { while (!wrong.add()) { }; over = true }
+        else if (stage == 0) hint()
         else {
             val half = puzzle.solution.size / 2
             for (m in puzzle.solution.take(half)) { game.turned[m.id] += m.by; game.release() }
@@ -95,6 +101,7 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         if (d < -180f) d += 360f
         fingerAt = p
         owed += d
+        if (stopped) pushed += abs(d)
         while (abs(owed) >= 1f) {
             val by = if (owed > 0f) 1 else -1
             if (!game.step(grab, by)) {
@@ -117,7 +124,11 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         grab = -1
         if (came > 0) turns++
         val broken = game.release()
-        if (broken.isEmpty()) return
+        if (broken.isEmpty()) {
+            // a touch against a neighbour is nothing; forcing it is
+            if (pushed > 25f && wrong.add("الحلقة تصطدم بغيرها.")) over = true
+            return
+        }
         for (id in broken) shatter(puzzle.rings[id])
         hintId = -1
         val r = puzzle.rings[broken[0]]
@@ -128,13 +139,14 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
+        wrong.tick(dt)
         if (finishAt in 0f..t) {
             finishAt = -1f
             val spare = turns - puzzle.solution.size
             val stars = if (hints == 0 && spare <= 5) 3 else if (hints <= 1 && spare <= 14) 2 else 1
             api.win(stars, "تكسّرت كل الحلقات بعد $turns تدويرة.")
         }
-        api.pill("الحلقات " + game.left)
+        api.pill(wrong.pill)
 
         val barH = 108f
         val areaTop = top + 20f
@@ -153,9 +165,9 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
                     if (game.holds(r.id)) {
                         bumpId = r.id; bumpAt = t
                         api.sfx.jam()
-                        api.toast("هذه الحلقة تمسك غيرها، حرّر ما تمسكه أولاً.", 1.8f)
+                        if (wrong.add("هذه الحلقة تمسك غيرها.")) over = true
                     } else {
-                        grab = r.id; came = 0; owed = 0f; stopped = false
+                        grab = r.id; came = 0; owed = 0f; stopped = false; pushed = 0f
                         fingerAt = angle(p.x - cx(r), p.y - cy(r))
                         api.sfx.swap()
                     }
@@ -212,7 +224,8 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
         if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !over, icon = "restart")) restart()
-        ui.text("أدر الحلقة بإصبعك ثم اتركها", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
+        ui.text("الحلقات الباقية: " + game.left, 696f, by + 36f, 26f, Pal.INK, Al.R, Fonts.MED)
+        ui.text("أدر الحلقة بإصبعك ثم اتركها", 696f, by + 74f, 23f, Pal.MUTED, Al.R, Fonts.MED)
     }
 
     private fun angle(dx: Float, dy: Float) = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()

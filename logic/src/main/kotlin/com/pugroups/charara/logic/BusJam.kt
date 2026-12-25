@@ -28,7 +28,7 @@ class BusCfg(val w: Int, val h: Int, val buses: Int, val colors: Int, val slots:
                 h = if (k < 4) 6 else if (k < 12) 7 else 8,
                 buses = 7 + k * 11 / (FIRST - 1),
                 colors = 3 + minOf(3, k / 5),
-                slots = if (k < 5) 4 else 3,
+                slots = 3,
                 mix = if (k < 5) 2 else 3,
                 seed = seed
             )

@@ -209,7 +209,8 @@ fun main(a: Array<String>) {
     val cubes = (0 until CubeCfg.PLANS).map { it to CubeGen.make(CubeCfg.plan(it, 1)).cubes.size }.sortedBy { it.second }.map { it.first }
     first("bands_first") { i, t -> "[$t,${pick(i + 700, t, target(t, 55), 40) { s, p -> var z: BandPuzzle? = null; if (quick(60) { z = BandGen.make(BandCfg.plan(t, s)) }) Players.tray(z!!.tray, p) else null }}]" }
     run("bands") { i, t -> "[$t,${pick(i, t, target(t, 55), 40) { s, p -> var z: BandPuzzle? = null; if (quick(60) { z = BandGen.make(BandCfg.plan(t, s)) }) Players.tray(z!!.tray, p) else null }}]" }
-    run("tiles") { i, t -> "[$t,${pick(i, t, target(t, 55), 40) { s, p -> Players.tray(TileGen.make(TileCfg.plan(t, s, true)).tray, p) }}]" }
+    first("tiles_first") { i, t -> "[$t,${pick(i + 700, t, target(t, 45), 40) { s, p -> Players.tray(TileGen.make(TileCfg.plan(t, s)).tray, p) }}]" }
+    run("tiles") { i, t -> "[$t,${pick(i, t, target(t, 45), 40) { s, p -> Players.tray(TileGen.make(TileCfg.plan(t, s, true)).tray, p) }}]" }
     first("wool_first") { i, t -> "[$t,${pick(i + 700, t, target(t, 38), 50) { s, p -> var z: WoolPuzzle? = null; if (quick(80) { z = WoolGen.make(WoolCfg.plan(t, s)) }) Players.wool(z!!, p) else null }}]" }
     run("wool") { i, t -> "[$t,${pick(i, t, target(t, 38), 50) { s, p -> var z: WoolPuzzle? = null; if (quick(80) { z = WoolGen.make(WoolCfg.plan(t, s, true)) }) Players.wool(z!!, p) else null }}]" }
     first("bus_first") { i, t -> "[$t,${pick(i + 700, t, target(t, 45), 30) { s, p -> var z: BusPuzzle? = null; if (quick(80) { z = BusGen.make(BusCfg.plan(t, s)) }) if (z!!.buses.any { b -> !BusGame(z!!).clear(b.id) }) Players.bus(z!!, p) else null else null }}]" }
@@ -240,7 +241,7 @@ fun main(a: Array<String>) {
     run("blocks") { i, t -> blocks(i, t) }
     run("match3") { i, t -> match(i, t) }
     pool.shutdown()
-    val names = listOf("bus_first" to "BUS_FIRST", "bands_first" to "BANDS_FIRST", "wool_first" to "WOOL_FIRST", "bus" to "BUS", "rings" to "RINGS", "planks" to "PLANKS", "path" to "PATHS", "ropes" to "ROPES", "bands" to "BANDS", "cubes" to "CUBES", "wool" to "WOOL", "tiles" to "TILES")
+    val names = listOf("bus_first" to "BUS_FIRST", "bands_first" to "BANDS_FIRST", "wool_first" to "WOOL_FIRST", "tiles_first" to "TILES_FIRST", "bus" to "BUS", "rings" to "RINGS", "planks" to "PLANKS", "path" to "PATHS", "ropes" to "ROPES", "bands" to "BANDS", "cubes" to "CUBES", "wool" to "WOOL", "tiles" to "TILES")
     fun list(k: String) = Regex("\\d+").findAll(had[k] ?: "").map { it.value }.toList().chunked(24).joinToString(",\n        ") { it.joinToString(", ") }
     File(a[2]).writeText("package com.pugroups.charara.logic\n\n/**\n * The boards after the first 22 of each kind: how hard (0 to 21) and the seed, for rings and boards also which try of the generator.\n * Written by tools/world/Tune.kt, which played them; do not change by hand.\n */\ninternal object MoreBoards {\n" +
         names.joinToString("\n") { "    val ${it.second} = intArrayOf(\n        ${list(it.first)}\n    )" } + "\n}\n")

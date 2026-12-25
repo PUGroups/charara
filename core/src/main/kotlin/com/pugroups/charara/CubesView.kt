@@ -11,7 +11,8 @@ import kotlin.math.sqrt
 
 /**
  * A block of cardboard cubes, each with an arrow. A tapped cube flies the way its arrow points, unless another stands in
- * its way: then it knocks against that one and comes back. Dragging turns the block.
+ * its way: then it knocks against that one and comes back, and
+ * the fifth knock loses the level. Dragging turns the block.
  */
 class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView() {
     private val puzzle = CubeGen.make(cfg)
@@ -19,7 +20,7 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
     private val n = puzzle.cubes.size
     private var t = 0f
     private var hints = 0
-    private var knocks = 0
+    private val wrong = Mistakes(api, 5, "خمس صدمات. أدر الكتلة وانظر إلى طريق السهم قبل أن تضغط.")
     private var hint = -1
     private var hintAt = -10f
     private var finishAt = -1f
@@ -43,7 +44,7 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
     private fun restart() {
         game = CubeGame(puzzle)
         goneAt.fill(-1f); knockAt.fill(-10f); pushAt.fill(-10f)
-        finishAt = -1f; hint = -1; knocks = 0; startAt = t; spin = view(); swingX = 0f; swingY = 0f
+        finishAt = -1f; hint = -1; startAt = t; spin = view(); swingX = 0f; swingY = 0f
         api.sfx.swap()
     }
 
@@ -57,7 +58,7 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
             return
         }
         if (t - knockAt[i] < 0.45f) return
-        knocks++
+        wrong.add("الطريق مسدود.")
         knockAt[i] = t; knockFar[i] = room + 0.12f
         // the cubes that stand one against the other behind the one it hits feel the push
         val d = puzzle.cubes[i].dir
@@ -96,7 +97,8 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
 
     override fun demo(stage: Int) {
         startAt = t - 10f
-        if (stage == 0) hint() else {
+        if (stage >= 2) { do { val i = (0 until n).first { !game.gone[it] && game.room(it) >= 0 }; knockAt[i] = -10f; tap(i) } while (stage == 3 && !wrong.lost) }
+        else if (stage == 0) hint() else {
             val order = puzzle.solution.take(n / 3)
             for (i in order) { tap(i); goneAt[i] = t - 5f }
             game.hint().let { if (it >= 0) { tap(it); goneAt[it] = t - 0.16f } }
@@ -108,11 +110,12 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
+        wrong.tick(dt)
         if (finishAt in 0f..t) {
             finishAt = -1f
-            api.win(if (hints == 0 && knocks <= 3) 3 else if (hints <= 2 && knocks <= 9) 2 else 1, "طارت كل المكعبات.")
+            api.win(if (hints == 0 && wrong.n <= 1) 3 else if (hints <= 2 && wrong.n <= 3) 2 else 1, "طارت كل المكعبات.")
         }
-        api.pill("الباقي " + game.left)
+        api.pill(wrong.pill)
 
         val barH = 108f
         val areaTop = top + 14f
@@ -140,7 +143,7 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
         }
         if (t - hintAt > 5f) hint = -1
 
-        val tapped = ui.enabled && !game.won && p.tap && t - startAt > 0.7f
+        val tapped = ui.enabled && !game.won && !wrong.lost && p.tap && t - startAt > 0.7f
         var hit = -1
 
         // the far cubes first
@@ -205,8 +208,9 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
         val by = ui.h - barH
         ui.rect(-ui.ox, by, ui.w, barH, Pal.PANEL)
         ui.rect(-ui.ox, by, ui.w, 2f, Pal.LINE)
-        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !game.won, icon = "restart")) restart()
-        ui.text("اسحب لتدوير المكعبات", 696f, by + 54f, 26f, Pal.MUTED, Al.R, Fonts.MED)
+        if (ui.button(24f, by + 14f, 210f, 80f, "من جديد", false, !game.won && !wrong.lost, icon = "restart")) restart()
+        ui.text("المكعبات الباقية: " + game.left, 696f, by + 36f, 26f, Pal.INK, Al.R, Fonts.MED)
+        ui.text("اسحب لتدوير المكعبات", 696f, by + 74f, 23f, Pal.MUTED, Al.R, Fonts.MED)
     }
 
     /** The dashed arrow on a face the cube's way runs along; the two faces it runs through stay blank. */

@@ -119,3 +119,39 @@ internal fun closedPlace(ui: Ui, x: Float, y: Float, w: Float, h: Float, round: 
     Kit.coin(UiPainter(ui), x + cw / 2f - s * 0.72f, y + dy + k * 0.09f + s * 0.67f, s * 1.05f)
     ui.text(cost, x - cw / 2f + 7f, y + dy + k * 0.09f + s * 0.69f, s, Pal.WHITE, Al.L)
 }
+
+/**
+ * The mistakes a player may make in a level: every one is counted and warned of, and the last one loses the level (and a heart).
+ * In a race among friends nothing is counted: there a mistake only costs time. `warn` is how many may be left when the warnings start.
+ * Starting the level anew does not wipe the count out.
+ */
+internal class Mistakes(private val api: GameApi, private val max: Int, private val lostNote: String, private val warn: Int = max) {
+    var n = 0
+        private set
+    private var left = -1f
+    val counts get() = api.placePrice > 0
+    val lost get() = counts && n >= max
+    val pill get() = "الأخطاء $n/$max"
+
+    /** One more mistake; `why` says what was wrong ("" when it is plain to see). True when it was the last one. */
+    fun add(why: String = ""): Boolean {
+        val text = if (why.isEmpty()) "" else "$why "
+        if (!counts) { if (why.isNotEmpty()) api.toast(why, 1.8f); return false }
+        if (n >= max) return true
+        n++
+        when (val k = max - n) {
+            0 -> { left = 0.9f; return true }
+            1 -> api.toast(text + "ركّز! الخطأ التالي " + (if (api.level.id == "C") "ينهي المحاولة." else "يُفقدك قلبًا."), 2.8f)
+            2 -> if (warn >= 2) api.toast(text + "ركّز! بقيت لك محاولتان.", 2.4f)
+            else -> if (warn >= k) api.toast(text + "ركّز! بقيت لك $k محاولات.", 2.2f)
+        }
+        return false
+    }
+
+    /** Call on every frame: the level is lost a moment after the last mistake, so that it can be seen. */
+    fun tick(dt: Float) {
+        if (left < 0f) return
+        left -= dt
+        if (left < 0f) api.lose(lostNote)
+    }
+}

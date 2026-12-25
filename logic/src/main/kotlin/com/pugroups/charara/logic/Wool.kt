@@ -8,12 +8,12 @@ class WoolCfg(val shape: Int, val boxes: Int, val colors: Int, val loose: Int, v
         /** Boxes that stand open side by side, balls in a box, and pegs for wool that has no box yet. */
         const val OPEN = 2
         const val BOX = 3
-        const val PEGS = 3
+        const val PEGS = 2
         /** How many more pegs can be bought. */
         const val MORE = 2
         fun of(ref: Int): WoolCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, MoreBoards.WOOL_FIRST[r * 2 + 1]) else plan(MoreBoards.WOOL[(r - FIRST) * 2], MoreBoards.WOOL[(r - FIRST) * 2 + 1], true) }
         fun plan(k: Int, seed: Int, more: Boolean = false): WoolCfg {
-            return WoolCfg(if (more) seed % WoolShapes.ALL.size else k % 6, 4 + k * 8 / (FIRST - 1), minOf(3 + k / 4, 7), if (k < 2) 0 else if (k < 7) 1 else 2, seed)
+            return WoolCfg(if (more) seed % WoolShapes.ALL.size else k % 6, 4 + k * 8 / (FIRST - 1), minOf(3 + k / 4, 7), if (k < 2) 0 else 1, seed)
         }
     }
 }

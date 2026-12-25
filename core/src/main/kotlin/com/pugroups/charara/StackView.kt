@@ -8,6 +8,7 @@ import kotlin.math.sin
 /**
  * The colour-sorting levels. With `single` false they are tubes of coloured water (a whole run of one colour is poured);
  * with `single` true they are nuts on bolts (one nut moves at a time). Tap a tube to lift it, tap another to pour or move.
+ * Five moves can be taken back; when nothing leads on any more and none is left, the level is lost, unless one more tube is bought.
  */
 class StackView(private val api: GameApi, private val cfg: StackCfg, private val single: Boolean) : GameView() {
     private class Fly(val a: Int, val b: Int, val n: Int, val c: Int, val dur: Float, var t: Float = 0f)
@@ -25,6 +26,11 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
     private var over = false
     private var finishAt = -1f
     private var stuckShown = false
+    private var undos = UNDOS
+    private val counts get() = api.placePrice > 0
+    private var lostAt = -1f
+    private var looked = -1
+    private var stuckNow = false
     private var shake = -10f
     private val sparks = ArrayList<FloatArray>()      // x, y, vx, vy, life, colour
 
@@ -102,7 +108,13 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
     override fun onBack(): Boolean { if (sel >= 0) { sel = -1; return true }; return false }
 
     override fun demo(stage: Int) {
-        if (stage == 0) { val m = st.hint(); if (m != null) sel = m.from }
+        if (stage == 2) {
+            // any moves at all, until nothing leads on
+            var guard = 0
+            while (!st.solved && !st.dead() && guard++ < 200) { val a = (0 until st.count).firstOrNull { a -> !st.isDone(a) && (0 until st.count).any { st.canMove(a, it) && (st.cells(it).isNotEmpty() || st.run(a) < st.cells(a).size) } } ?: break
+                st.move(a, (0 until st.count).last { st.canMove(a, it) }) }
+            undos = 0
+        } else if (stage == 0) { val m = st.hint(); if (m != null) sel = m.from }
         else { val m = st.hint(); if (m != null) { sel = -1; start(m.from, m.to) } }
     }
 
@@ -131,9 +143,18 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         }
         val f = fly
         if (f != null) { f.t += dt; if (f.t >= f.dur) { fly = null; landed(f) } }
-        if (!over && fly == null && !stuckShown && !anyMove()) {
+        // looked at once after every change, as it takes a while
+        val now = st.moves * 100 + st.count + undos * 100_000
+        if (!over && fly == null && now != looked) { looked = now; stuckNow = !anyMove() || st.dead() }
+        if (!over && fly == null && !stuckShown && stuckNow) {
             stuckShown = true
-            api.toast("لا توجد حركة ممكنة: تراجع، أو اشترِ " + (if (single) "برغيًا" else "أنبوبًا") + " إضافيًا.", 3f)
+            if (counts && (undos == 0 || !st.canUndo)) { over = true; lostAt = t; api.sfx.jam() }
+            else api.toast((if (anyMove()) "لا مخرج من هنا: " else "لا توجد حركة ممكنة: ") + "تراجع، أو اشترِ " + (if (single) "برغيًا" else "أنبوبًا") + " إضافيًا.", 3f)
+        }
+        if (lostAt >= 0f && t - lostAt > 0.9f) {
+            lostAt = -1f
+            api.ranOut(st.rescue(minOf(StackSort.MORE - st.added, 15 - st.count)), if (single) "برغي" else "أنبوب", if (single) "برغيان" else "أنبوبان",
+                "لا مخرج من هنا، ونفد التراجع.") { st.addTube(); over = false; stuckShown = false }
         }
         if (hintFrom >= 0 && t - hintAt > 4f) { hintFrom = -1; hintTo = -1 }
 
@@ -153,7 +174,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         val by = ui.h - barH
         ui.rect(-ui.ox, by - 8f, ui.w, barH + 8f, Pal.PANEL)
         ui.rect(-ui.ox, by - 8f, ui.w, 2f, Pal.LINE)
-        if (ui.button(16f, by + 14f, 176f, 80f, "تراجع", false, st.canUndo && fly == null && !over, icon = "undo")) { st.undo(); sel = -1; stuckShown = false; api.sfx.swap() }
+        if (ui.button(16f, by + 14f, 176f, 80f, if (counts) "تراجع ($undos)" else "تراجع", false, st.canUndo && (undos > 0 || !counts) && fly == null && !over, icon = "undo")) { st.undo(); if (counts) undos--; sel = -1; stuckShown = false; api.sfx.swap() }
         val price = api.placePrice
         val most = if (price > 0) StackSort.MORE else 1
         val addLabel = if (single) "برغي إضافي" else "أنبوب إضافي"
@@ -161,7 +182,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
             fun add(): Boolean { st.addTube(); stuckShown = false; api.sfx.chime(); return true }
             if (price > 0) api.payFor(price, addLabel) { add() } else add()
         }
-        if (ui.button(528f, by + 14f, 176f, 80f, "من جديد", false, fly == null && !over, icon = "restart")) { st = fresh(); sel = -1; hints = 0; stuckShown = false; api.sfx.swap() }
+        if (ui.button(528f, by + 14f, 176f, 80f, "من جديد", false, fly == null && !over, icon = "restart")) { st = fresh(); sel = -1; hints = 0; stuckShown = false; undos = UNDOS; looked = -1; api.sfx.swap() }
     }
 
     private fun layersOf(i: Int, trim: Float = 0f, addC: Int = 0, add: Float = 0f): List<Layer> {
@@ -275,5 +296,10 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
             arc(ax, ay, bx, by, peak, Kit.smooth(u), pt)
             StackArt.nut(pp, pt[0], pt[1], nutW, nutH, f.c)
         }
+    }
+
+    private companion object {
+        /** How many moves can be taken back in one try. */
+        const val UNDOS = 5
     }
 }
