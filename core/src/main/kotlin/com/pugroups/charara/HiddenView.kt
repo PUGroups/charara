@@ -19,7 +19,7 @@ fun secsAr(n: Int): String = when {
 
 /**
  * The "lost things" levels. A themed room fills the screen, the tray below names the things to find (a silhouette until found).
- * A tap on a thing sends it flying to its chip; a wrong tap costs a point; the hint circles the next missing thing.
+ * A tap on a thing sends it flying to its chip; a wrong tap costs a point, and the tenth loses the level; the hint circles the next missing thing.
  */
 class HiddenView(private val api: GameApi, private val cfg: HiddenScene) : GameView() {
     private val things = api.data.things
@@ -29,6 +29,7 @@ class HiddenView(private val api: GameApi, private val cfg: HiddenScene) : GameV
     private val landed = BooleanArray(total)
     private val landAt = FloatArray(total) { -10f }
     private var over = false
+    private val wrong = Mistakes(api, 10, "عشر لمسات خاطئة. ابحث بعينيك أولًا ثم المس.", 5)
     private var finishAt = -1f
     private var lastP = 3
     private var t = 0f
@@ -49,7 +50,7 @@ class HiddenView(private val api: GameApi, private val cfg: HiddenScene) : GameV
 
     init {
         api.title(cfg.name)
-        api.pill("")
+        api.pill(wrong.pill)
         api.enableHint(true)
     }
 
@@ -92,7 +93,9 @@ class HiddenView(private val api: GameApi, private val cfg: HiddenScene) : GameV
             "miss" -> {
                 api.sfx.miss()
                 ripples.add(Ripple(x.toFloat(), y.toFloat(), t))
-                noteStars()
+                val before = lastP
+                if (wrong.add()) over = true else if (wrong.n < 5) noteStars() else lastP = minOf(before, Hidden.potential(st))
+                api.pill(wrong.pill)
             }
             else -> api.sfx.tick()
         }
@@ -113,6 +116,7 @@ class HiddenView(private val api: GameApi, private val cfg: HiddenScene) : GameV
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
+        wrong.tick(dt)
         if (finishAt in 0f..t) { finishAt = -1f; finish() }
         ui.fillScreen(Pal.STAGE)
 

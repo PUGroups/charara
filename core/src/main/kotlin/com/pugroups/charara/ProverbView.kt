@@ -21,6 +21,7 @@ class ProverbView(private val api: GameApi, private val cfg: ProverbCfg) : GameV
     private var hintWord = -1
     private var hintAt = -10f
     private var over = false
+    private val wrong = Mistakes(api, 5, "خمس محاولات خاطئة. الصور والكلمات الظاهرة تدلّك على الحكمة.")
     private var finishAt = -1f
 
     init {
@@ -50,6 +51,7 @@ class ProverbView(private val api: GameApi, private val cfg: ProverbCfg) : GameV
                 if (board.done) { over = true; finishAt = t + 1.4f; api.sfx.win() }
             } else if (plen >= 3) {
                 bad = p; badAt = t; api.sfx.wrong()
+                if (wrong.add()) over = true
             } else api.sfx.tick()
         }
         plen = 0
@@ -79,12 +81,13 @@ class ProverbView(private val api: GameApi, private val cfg: ProverbCfg) : GameV
 
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
+        wrong.tick(dt)
         if (finishAt in 0f..t) {
             finishAt = -1f
             val saying = cfg.words.joinToString(" ")
             api.win(board.stars(), saying + (if (cfg.note.isNotEmpty()) " — " + cfg.note + "." else "."))
         }
-        api.pill(board.foundCount().toString() + "/" + board.words.size)
+        api.pill(wrong.pill)
 
         val gridTop = ProverbArt.header(pp, cfg, board, top, t, { i -> if (foundAt[i] > 0f) ((t - foundAt[i]) / 0.5f).coerceIn(0f, 1f) else 1f }, if (hintWord >= 0 && t - hintAt < 4f) hintWord else -1)
         val g = ProverbArt.Geo(board.w, board.h, gridTop, ui.h - gridTop - 84f)

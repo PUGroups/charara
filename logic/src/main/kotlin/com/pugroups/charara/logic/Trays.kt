@@ -255,16 +255,14 @@ class TileCfg(val w: Int, val h: Int, val layers: Int, val count: Int, val kinds
     companion object {
         private const val FIRST = 22
         val COUNT = FIRST + MoreBoards.TILES.size / 2
-        const val ROOM = 7
-        const val MORE = 1
+        const val ROOM = 5
+        const val MORE = 2
         private val COUNTS = intArrayOf(9, 15, 21, 24, 27, 33, 30, 36, 39, 45, 42, 48, 51, 57, 51, 60, 63, 69, 60, 72, 75, 81)
-        /** Chosen by playing many deals of each level (see `bot` in NewGamesTest): the levels grow harder step by step. */
-        private val SEEDS = intArrayOf(131, 148, 689, 182, 5308, 4015, 6914, 3263, 267, 3690, 5541, 3593, 7540, 5199, 6002, 5888, 5381, 1599, 1223, 3074, 471, 1798)
-        fun of(ref: Int): TileCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, SEEDS[r]) else plan(MoreBoards.TILES[(r - FIRST) * 2], MoreBoards.TILES[(r - FIRST) * 2 + 1], true) }
+        fun of(ref: Int): TileCfg { val r = ref.coerceIn(0, COUNT - 1); return if (r < FIRST) plan(r, MoreBoards.TILES_FIRST[r * 2 + 1]) else plan(MoreBoards.TILES[(r - FIRST) * 2], MoreBoards.TILES[(r - FIRST) * 2 + 1], true) }
         fun plan(k: Int, seed: Int, more: Boolean = false): TileCfg {
             val n = COUNTS[k]
             return TileCfg(if (k == 0) 4 else if (k < 4) 5 else 6, if (k == 0) 3 else if (k < 4) 5 else if (k < 9) 6 else 7,
-                if (n < 24) 2 else if (n < 45) 3 else 4, n, if (k == 0) 3 else minOf(5 + k / 2, 14), if (k < 4) 2 else 3, (if (more) seed else k) % TileGen.SHAPES, seed)
+                if (n < 24) 2 else if (n < 45) 3 else 4, n, if (k == 0) 3 else 4 + k / 5, 1, (if (more) seed else k) % TileGen.SHAPES, seed)
         }
     }
 }

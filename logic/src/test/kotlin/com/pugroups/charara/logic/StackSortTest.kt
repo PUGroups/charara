@@ -105,4 +105,26 @@ class StackSortTest {
         assertEquals(1, s.added)
         assertNotNull(StackSolver.solve(s))
     }
+
+    @Test fun aDeadEndIsSeenAndABoughtTubeSavesIt() {
+        val pz = Cases.data.puzzles
+        var ends = 0; var saved = 0
+        for ((single, all) in listOf(false to pz.water, true to pz.nuts)) for (c in all.filterIndexed { i, _ -> i % 4 == 0 }) {
+            val s = StackGen.make(c.colors, c.cap, c.empties, single, c.seed, c.scramble)
+            assertFalse(s.dead(), "level ${c.name} is dead from the start")
+            assertTrue(StackSolver.solve(s) != null, "level ${c.name} cannot be solved without a bought tube")
+            val rng = Rng(c.seed)
+            repeat(80) {
+                if (s.solved || s.dead()) return@repeat
+                val m = (0 until s.count).flatMap { a -> (0 until s.count).filter { s.canMove(a, it) && !s.isDone(a) }.map { a to it } }
+                if (m.isNotEmpty()) { val (a, b) = m[rng.int(m.size)]; s.move(a, b) }
+            }
+            if (!s.dead()) continue
+            ends++
+            assertTrue(StackSolver.solve(s) == null)
+            val n = s.rescue(StackSort.MORE)
+            if (n > 0) { repeat(n) { s.addTube() }; assertTrue(StackSolver.solve(s) != null); saved++ }
+        }
+        assertTrue(ends > 5, "dead ends $ends"); assertTrue(saved > 3, "saved $saved")
+    }
 }

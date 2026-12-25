@@ -26,8 +26,7 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
     private var finishAt = -1f
     private var winAt = -1f
     private var lastToast = -10f
-    private var wrong = 0
-    private var lostAt = -1f
+    private val wrong = Mistakes(api, 3, "ثلاثة مستطيلات خاطئة. عُدّ الخلايا قبل أن ترفع إصبعك.")
 
     init {
         api.title(api.level.name)
@@ -55,18 +54,13 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
         api.sfx.wrong()
         // touching one empty cell is not a try, and drawing back to the first cell gives the rectangle up
         if (b.area <= 1) return
-        // in a race among friends mistakes only cost time
-        val counts = api.placePrice > 0
-        if (counts) wrong++
-        if (counts && wrong >= MISTAKES) { over = true; lostAt = t; return }
-        if (!counts && t - lastToast <= 1.2f) return
+        if (!wrong.counts && t - lastToast <= 1.2f) return
         lastToast = t
-        val why = when (chk) {
+        if (wrong.add(when (chk) {
             BoxCheck.NO_NUMBER -> "لا رقم داخل هذا المستطيل."
             BoxCheck.TWO_NUMBERS -> "في المستطيل أكثر من رقم."
             else -> "المساحة " + b.area + " ولا تساوي الرقم."
-        }
-        api.toast(why + (if (!counts) "" else if (MISTAKES - wrong == 1) " ركّز! الخطأ التالي يُفقدك قلبًا." else " بقيت لك محاولتان."), 2.8f)
+        })) over = true
     }
 
     override fun hint(): Boolean {
@@ -95,8 +89,8 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
     override fun draw(ui: Ui, dt: Float, top: Float) {
         t += dt
         if (finishAt in 0f..t) { finishAt = -1f; api.win(stars(), "غطّيتَ الرقعة كلها بمستطيلات صحيحة" + (if (hints > 0) " ($hints تلميح)." else ".")) }
-        if (lostAt >= 0f && t - lostAt > 0.9f) { lostAt = -1f; api.lose("ثلاثة مستطيلات خاطئة. عُدّ الخلايا قبل أن ترفع إصبعك.") }
-        api.pill("الأخطاء $wrong/$MISTAKES")
+        wrong.tick(dt)
+        api.pill(wrong.pill)
         val barH = 112f
         val areaTop = top + 70f
         val areaH = ui.h - areaTop - barH - 20f
@@ -151,10 +145,5 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
             api.sfx.swap()
         }
         ui.text("المس مستطيلًا لحذفه", 696f, by + 54f, 22f, Pal.MUTED, Al.R, Fonts.MED)
-    }
-
-    private companion object {
-        /** The wrong rectangle that loses the level. */
-        const val MISTAKES = 3
     }
 }

@@ -83,6 +83,12 @@ class StackSort(val cap: Int, val single: Boolean, start: List<List<Int>>) {
         return s
     }
 
+    /** No way leads to the end from here, whatever is moved (only said when every way has been looked at). */
+    fun dead(): Boolean = !solved && StackSolver.dead(this)
+
+    /** The fewest more tubes, up to `most`, with which the puzzle can still be solved; 0 when that was not found. */
+    fun rescue(most: Int): Int = (1..most).firstOrNull { n -> copy().also { s -> repeat(n) { s.addTube() } }.let { StackSolver.solve(it, 8000) != null } } ?: 0
+
     /** The first move of a way to solve the puzzle from here, or null when none was found (or it is solved already). */
     fun hint(): Move? {
         if (solved) return null
@@ -148,7 +154,12 @@ object StackSolver {
         return h
     }
 
-    fun solve(s: StackSort, maxNodes: Int = 60000): List<Step>? {
+    /** True when all that can be reached from here was looked at, and the goal was not there. */
+    fun dead(s: StackSort, maxNodes: Int = 1500): Boolean { var all = false; return search(s, maxNodes) { all = true } == null && all }
+
+    fun solve(s: StackSort, maxNodes: Int = 60000): List<Step>? = search(s, maxNodes) {}
+
+    private fun search(s: StackSort, maxNodes: Int, seenAll: () -> Unit): List<Step>? {
         val cap = s.cap
         val single = s.single
         val t0 = Array(s.count) { i -> IntArray(cap).also { a -> s.cells(i).forEachIndexed { k, v -> a[k] = v } } }
@@ -194,6 +205,7 @@ object StackSolver {
                 }
             }
         }
+        if (open.isEmpty()) seenAll()
         return null
     }
 }
