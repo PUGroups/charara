@@ -479,10 +479,10 @@ class MapScreen(private val app: CharaApp) : Screen {
         val locked = !app.campaign.unlocked(app.store, v.first)
         val mid = x + w / 2f
         val name = v.country.name
-        val tw = ui.textW(name, 38f)
+        val tw = ui.textW(name, 35f)
         val lockW = if (locked) 42f else 0f
-        val ty = y + h * 0.27f
-        ui.text(name, mid + lockW / 2f, ty, 38f, Pal.WHITE, Al.C)
+        val ty = y + h * 0.235f
+        ui.text(name, mid + lockW / 2f, ty, 35f, Pal.WHITE, Al.C)
         // how far the player has come in this country
         val here = v.st.current
         val done = v.st.done.count { it }
@@ -492,13 +492,13 @@ class MapScreen(private val app: CharaApp) : Screen {
             done > 0 -> "أنهيت " + done + " من " + v.n + " مرحلة"
             else -> v.n.toString() + " مرحلة"
         }
-        ui.text(far, mid, y + h * 0.58f, 25f, Pal.hex("#ffe08a"), Al.C, Fonts.MED)
+        ui.text(far, mid, y + h * 0.625f, 23f, Pal.hex("#ffe08a"), Al.C, Fonts.MED)
         if (locked) ui.icon("lock", mid + lockW / 2f - tw / 2f - 26f, ty, 38f, Pal.hex("#ffd34e"))
         val gap = min(38f, (w - 240f) / max(1, nC - 1))
         val x0 = mid - (nC - 1) * gap / 2f
         for (k in 0 until nC) {
             val cur = k == v.idx
-            ui.circle(x0 + k * gap, y + h * 0.83f, if (cur) 7.5f else 4.5f, if (cur) Pal.hex("#ffd34e") else Pal.WHITE, if (cur) 1f else 0.45f)
+            ui.circle(x0 + k * gap, y + h * 0.87f, if (cur) 7.5f else 4.5f, if (cur) Pal.hex("#ffd34e") else Pal.WHITE, if (cur) 1f else 0.45f)
         }
         arrow(ui, prev, -1f, v.idx > 0)
         arrow(ui, next, 1f, v.idx < nC - 1)
