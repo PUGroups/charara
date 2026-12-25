@@ -92,6 +92,14 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --console=plain :android:assembleDebug 2>&1 | tee apk-build.log
 
+      - name: Prepare the signing key
+        run: |
+          echo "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" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "RELEASE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "RELEASE_STORE_PASSWORD=9445280aa36e1e74fddb1fecc639c812" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=charara" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_PASSWORD=9445280aa36e1e74fddb1fecc639c812" >> "$GITHUB_ENV"
+
       - name: Compare debug and release
         run: |
           set -o pipefail
@@ -100,6 +108,8 @@ jobs:
           for t in debug release; do
             f=$(ls android/build/outputs/apk/$t/*.apk | head -1)
             echo "w: $t debuggable=$($A dump badging $f | grep -c application-debuggable)" | tee -a apk-build.log
+            signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+            echo "w: $t $("$signer" verify --print-certs $f | grep "SHA-256" | head -1)" | tee -a apk-build.log
           done
 
       - name: Check what is inside the APK
