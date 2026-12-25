@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.PixmapIO
 import com.badlogic.gdx.utils.BufferUtils
 import com.badlogic.gdx.utils.ScreenUtils
 import com.pugroups.charara.logic.HeartRules
+import com.pugroups.charara.logic.Campaign
 import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.LevelType
 
@@ -84,13 +85,14 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         // the puzzle kinds that came later: the level opens, a hint is shown, then one scripted move
         val kinds = listOf(
             "water" to LevelType.WATER, "nuts" to LevelType.NUTS, "rects" to LevelType.RECTS, "arrows" to LevelType.ARROWS,
-            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB, "trivia" to LevelType.TRIVIA, "bus" to LevelType.BUS, "rings" to LevelType.RINGS, "planks" to LevelType.PLANKS, "path" to LevelType.PATH, "ropes" to LevelType.ROPES
+            "blocks" to LevelType.BLOCKS, "pics" to LevelType.PICS, "proverb" to LevelType.PROVERB, "trivia" to LevelType.TRIVIA, "bus" to LevelType.BUS, "rings" to LevelType.RINGS, "planks" to LevelType.PLANKS, "path" to LevelType.PATH, "ropes" to LevelType.ROPES,
+            "bands" to LevelType.BANDS, "cubes" to LevelType.CUBES, "wool" to LevelType.WOOL, "tiles" to LevelType.TILES
         )
         for ((name, type) in kinds) {
             step(name, 20) { app.closeModal(); val i = firstOf(type); unlockTo(i); app.startLevel(i) }
             step(name + "_hint", 45) { demo(0) }
             step(name + "_move", if (type == LevelType.ARROWS) 7 else 36) { demo(1) }
-            if (type == LevelType.ARROWS || type == LevelType.BLOCKS || type == LevelType.BUS || type == LevelType.RINGS || type == LevelType.PLANKS || type == LevelType.PATH || type == LevelType.ROPES) step(name + "_after", 40) { }
+            if (type == LevelType.ARROWS || type == LevelType.BLOCKS || type == LevelType.BUS || type == LevelType.RINGS || type in Campaign.LATER) step(name + "_after", 40) { }
             if (type == LevelType.TRIVIA) {
                 // the next question, then a hint that crosses two wrong answers out
                 step("trivia_next", 45) { demo(2) }
@@ -118,6 +120,8 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("hearts_back", 30) { app.closeModal(); app.store.gainHearts(5, now()); app.failed(firstOf(LevelType.MATCH3), "انتهت الحركات قبل أن تبلغ الهدف.") }
         // tubes and bolts that take ten pieces (the newer countries)
         step("rings_late", 75) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.RINGS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
+        for ((name, type) in listOf("bands_late" to LevelType.BANDS, "cubes_late" to LevelType.CUBES, "wool_late" to LevelType.WOOL, "tiles_late" to LevelType.TILES))
+            step(name, 110) { val i = d.levels.indexOfFirst { it.type == type && it.ref == 15 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("ropes_late", 75) { val i = d.levels.indexOfFirst { it.type == LevelType.ROPES && it.ref == 12 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("planks_late", 40) { val i = d.levels.indexOfFirst { it.type == LevelType.PLANKS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }

@@ -4,7 +4,8 @@ package com.pugroups.charara.logic
 enum class LevelType(val key: String) {
     MATCH3("match3"), WORDS("words"), RIDDLE("riddle"), HIDDEN("hidden"), ATTIC("attic"),
     WATER("water"), NUTS("nuts"), RECTS("rects"), ARROWS("arrows"), BLOCKS("blocks"), PICS("pics"), PROVERB("proverb"),
-    TRIVIA("trivia"), BUS("bus"), RINGS("rings"), PLANKS("planks"), PATH("path"), ROPES("ropes");
+    TRIVIA("trivia"), BUS("bus"), RINGS("rings"), PLANKS("planks"), PATH("path"), ROPES("ropes"),
+    BANDS("bands"), CUBES("cubes"), WOOL("wool"), TILES("tiles");
 
     companion object {
         fun of(key: String): LevelType = values().first { it.key == key }

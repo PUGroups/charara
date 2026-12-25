@@ -43,6 +43,10 @@ internal object MapNodes {
         LevelType.PLANKS -> K.PLANKS
         LevelType.PATH -> K.DRAW_T
         LevelType.ROPES -> K.ROPES_T
+        LevelType.BANDS -> K.BANDS_T
+        LevelType.CUBES -> K.CUBES_T
+        LevelType.WOOL -> K.WOOL_T
+        LevelType.TILES -> K.TILES_T
     }
 
     fun cup(p: Painter, cx: Float, cy: Float, s: Float, body: Color, rim: Color, a: Float) {
