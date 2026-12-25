@@ -54,6 +54,8 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         for ((id, frac) in listOf("libya" to 0f, "sudan" to 1f, "mauritania" to 0f, "lebanon" to 0f, "jordan" to 0f, "kuwait" to 0f, "bahrain" to 0f, "qatar" to 0f, "uae" to 0f,
             "oman" to 0f, "somalia" to 1f, "djibouti" to 0f, "comoros" to 0f, "saudi" to 0f))
             step("map_$id", 25) { mapDemo(d.countries.indexOfFirst { it.id == id }, frac) }
+        step("menu_trial", 16) { app.goMap(); app.homeMenu() }
+        step("menu_release", 16) { app.goMap(); app.trial = false; app.homeMenu(); app.trial = true }
         step("map_sky", 16) { mapDemo(1, 0.5f); mapSky() }
         step("night_sky_top", 30) { app.closeModal(); app.goMap(); mapDemo(0, 0f) }
         step("card_restore", 20) { app.store.bonus += 60; app.openModal(HeritageModal("andalus.alhambra")) }

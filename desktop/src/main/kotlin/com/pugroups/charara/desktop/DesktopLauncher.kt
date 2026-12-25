@@ -28,5 +28,5 @@ fun main(args: Array<String>) {
     config.setWindowedMode(w, h)
     config.useVsync(plan == null)
     config.setForegroundFPS(60)
-    Lwjgl3Application(CharaApp(plan), config)
+    Lwjgl3Application(CharaApp(plan, object : com.pugroups.charara.Platform() { override val trial: Boolean get() = true }), config)
 }
