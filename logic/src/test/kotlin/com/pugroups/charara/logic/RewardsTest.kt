@@ -419,7 +419,7 @@ class RewardsTest {
     @Test fun addedLevelsBehindThePlayerDoNotCallHimBack() {
         val levels = Cases.data.levels
         val c = Campaign(levels)
-        val old = levels.filter { it.type != LevelType.PLANKS && it.type != LevelType.PATH && it.type != LevelType.ROPES }
+        val old = levels.filter { it.type !in Campaign.LATER }
         val s = Store()
         for (l in old.take(100)) s.record(l.id, 3)
         val next = c.current(s)

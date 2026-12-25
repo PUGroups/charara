@@ -19,7 +19,7 @@
 | `PlayScreen` | يستضيف لعبة المرحلة (`GameView`) ويرسم رأس الشاشة وشريط بداية المرحلة |
 | `Modals.kt` و`RewardsUi.kt` | بطاقة النتيجة والفشل والقائمة، والقلوب وتحدّي القلب وعجلة الحظ |
 
-ألعاب الأنواع (كلها تمتدّ من `GameView` وتُنشأ في `Play.kt`): `MatchView` و`WordsView` و`QuizView` (تشتركان في `WheelWidget`) و`HiddenView` و`AtticView` (مع `AtticSheets`) و`StackView` (أنابيب وصواميل) و`RectsView` و`ArrowsView` و`BlocksView` و`PicsView` و`ProverbView` و`BusView` و`RingsView` و`PlanksView` و`PathView` و`RopesView` (الخمس الأخيرة تولّد لوحاتها من `ref` في `BusJam.kt` و`Rings.kt` و`Planks.kt` و`PathMaze.kt` و`Ropes.kt`). ولوحاتها ترسمها ملفات `Board*Art.kt`.
+ألعاب الأنواع (كلها تمتدّ من `GameView` وتُنشأ في `Play.kt`): `MatchView` و`WordsView` و`QuizView` (تشتركان في `WheelWidget`) و`HiddenView` و`AtticView` (مع `AtticSheets`) و`StackView` (أنابيب وصواميل) و`RectsView` و`ArrowsView` و`BlocksView` و`PicsView` و`ProverbView` و`BusView` و`RingsView` و`PlanksView` و`PathView` و`RopesView` و`BandsView` و`CubesView` و`WoolView` و`TilesView` (التسع الأخيرة تولّد لوحاتها من `ref` في `BusJam.kt` و`Rings.kt` و`Planks.kt` و`PathMaze.kt` و`Ropes.kt` و`Trays.kt` و`Cubes.kt` و`Wool.kt`). ولوحاتها ترسمها ملفات `Board*Art.kt`.
 
 ## الواجهة والنص العربي
 

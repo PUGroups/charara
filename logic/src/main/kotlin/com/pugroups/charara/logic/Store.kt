@@ -303,13 +303,17 @@ class Store {
  * country (a chapter) open with the first level of the chapter.
  */
 class Campaign(private val levels: List<Level>) {
+    companion object {
+        /** The kinds of level that came later, between levels that players had already finished. */
+        val LATER = setOf(LevelType.PLANKS, LevelType.PATH, LevelType.ROPES, LevelType.BANDS, LevelType.CUBES, LevelType.WOOL, LevelType.TILES)
+    }
+
     fun unlocked(store: Store, i: Int): Boolean =
         i == 0 || (i > 0 && i < levels.size && (store.openAll || store.done(levels[i - 1].id) ||
             // a level added later in front of a finished one does not lock it again
             (added(i - 1) && store.done(levels[i].id))))
 
-    /** The kinds that were put between levels that players had already finished. */
-    private fun added(i: Int) = levels[i].type == LevelType.PLANKS || levels[i].type == LevelType.PATH || levels[i].type == LevelType.ROPES
+    private fun added(i: Int) = levels[i].type in LATER
 
     /** An added level the player had already gone past before it came. */
     private fun passed(store: Store, i: Int): Boolean {
