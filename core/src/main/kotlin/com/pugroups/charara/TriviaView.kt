@@ -166,7 +166,7 @@ class TriviaView(private val api: GameApi, private val cfg: TriviaLevel) : GameV
             for ((i, ln) in nl.withIndex()) ui.text(ln, Ui.DW / 2f, ny + 30f + 23f + i * 46f, 30f, Pal.TEAL, Al.C, Fonts.MED, pu)
             val by = ny + nh + 24f
             val last = st.at + 1 >= total
-            if (pu >= 1f && ui.button((Ui.DW - 400f) / 2f, by, 400f, 90f, if (last) "عرض النتيجة" else "السؤال التالي", true, !over, 30f, icon = "star")) advance()
+            if (pu >= 1f && ui.button((Ui.DW - 400f) / 2f, by, 400f, 90f, if (last) "عرض النتيجة" else "السؤال التالي", true, !over, 30f, icon = if (last) "star" else "play")) advance()
         }
     }
 }

@@ -418,7 +418,7 @@ class PartyAddressModal(private val onGo: (String, Int, String) -> Unit) : Modal
                 app.closeModal()
                 onGo(parts[0], port, code)
             } else app.toast("العنوان غير صحيح. مثال: 192.168.1.5")
-        })
+        }, "close", "check")
         card.draw(ui)
     }
 }
