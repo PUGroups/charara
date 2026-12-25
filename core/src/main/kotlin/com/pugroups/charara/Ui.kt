@@ -478,7 +478,7 @@ class Ui : InputAdapter(), Disposable {
     fun iconButton(name: String, x: Float, y: Float, size: Float = 64f, tint: Color = Pal.GOLD): Boolean {
         val down = held(x, y, size, size)
         card(x, y + (if (down) 2f else 0f), size, size, 18f, Pal.PANEL2, Pal.LINE, 2f)
-        icon(name, x + size / 2f, y + size / 2f + (if (down) 2f else 0f), size * 0.55f, tint)
+        BtnIcons.draw(this, name, x + size / 2f, y + size / 2f + (if (down) 2f else 0f), size * 0.55f, tint)
         return tapped(x, y, size, size)
     }
 

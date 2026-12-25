@@ -50,6 +50,7 @@ internal object BtnIcons {
             "door" -> { box(-0.66f, -0.84f, 0.3f, 0.84f, 0.08f); dot(0.08f, 0.04f, 0.1f, under); l(0.44f, 0f, 0.82f, 0f); tri(0.62f, -0.3f, 0.96f, 0f, 0.62f, 0.3f) }
             "pencil" -> { ui.line(x + 0.62f * r, y - 0.62f * r, x - 0.42f * r, y + 0.42f * r, r * 0.42f, c, a); tri(-0.56f, 0.24f, -0.24f, 0.56f, -0.8f, 0.8f) }
             "gear" -> { for (i in 0 until 8) { val g = i * 0.7854f; l(0f, 0f, cos(g) * 0.78f, sin(g) * 0.78f, 1.8f) }; dot(0f, 0f, 0.6f); dot(0f, 0f, 0.26f, under) }
+            "flag" -> { l(-0.56f, -0.8f, -0.56f, 0.84f, 1.2f); ui.quad(x - 0.5f * r, y - 0.76f * r, x + 0.76f * r, y - 0.6f * r, x + 0.44f * r, y - 0.2f * r, x - 0.5f * r, y + 0.18f * r, c, c, c, c, a); tri(0.44f, -0.2f, 0.76f, 0.16f, -0.5f, 0.18f) }
             "plus" -> plus(0f, 0f, 0.6f)
             "wifi" -> { arc(0f, 0.5f, 0.95f, 220f, 320f, 10); arc(0f, 0.5f, 0.55f, 220f, 320f, 8); dot(0f, 0.5f, 0.16f) }
             "bomb" -> { dot(-0.08f, 0.18f, 0.62f); l(0.3f, -0.3f, 0.5f, -0.52f); l(0.5f, -0.52f, 0.76f, -0.5f, 0.7f); dot(0.82f, -0.62f, 0.13f); dot(-0.3f, -0.02f, 0.13f, under) }

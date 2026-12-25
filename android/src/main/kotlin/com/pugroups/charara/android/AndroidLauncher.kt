@@ -1,9 +1,11 @@
 package com.pugroups.charara.android
 
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.WindowManager
@@ -39,6 +41,19 @@ class AndroidLauncher : AndroidApplication() {
 
         // the debug APK is debuggable, the one built for a tag (assembleRelease) is not
         override val trial: Boolean get() = (applicationContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+        override fun writeMail(to: String, subject: String, body: String): Boolean = try {
+            // "mailto:" is answered by mail apps only
+            startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + to + "?subject=" + Uri.encode(subject) + "&body=" + Uri.encode(body))))
+            true
+        } catch (e: Exception) {
+            false
+        }
+
+        override val about: String get() {
+            val v = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { null }
+            return "${v ?: "?"} · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}"
+        }
 
         override fun heartReminder(delayMs: Long) {
             try {
