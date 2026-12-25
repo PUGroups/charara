@@ -1,6 +1,7 @@
 package com.pugroups.charara.android
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.net.wifi.WifiManager
@@ -35,6 +36,9 @@ class AndroidLauncher : AndroidApplication() {
                 // without the lock the rooms may not be found by themselves; the owner's address and code still work
             }
         }
+
+        // the debug APK is debuggable, the one built for a tag (assembleRelease) is not
+        override val trial: Boolean get() = (applicationContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
         override fun heartReminder(delayMs: Long) {
             try {

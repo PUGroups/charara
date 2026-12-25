@@ -27,6 +27,9 @@ open class Platform {
 
     /** Reminds the player after `delayMs` that a heart is back; 0 cancels the reminder. */
     open fun heartReminder(delayMs: Long) {}
+
+    /** True in a build made for trying the game out (a debug APK, the desktop): only there the menu can open every level. */
+    open val trial: Boolean get() = false
 }
 
 /**

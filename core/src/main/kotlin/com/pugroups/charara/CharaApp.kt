@@ -123,7 +123,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         data = GameData.load { Gdx.files.internal("data/$it.json").readString("UTF-8") }
         campaign = Campaign(data.levels)
         prefs = Gdx.app.getPreferences("qasr.v1")
-        store = Store.restore(prefs.getString("store", null))
+        store = restored(prefs.getString("store", null))
         sfx.muted = store.mute
         if (Heritage.refundPalaces(store)) save()
         platform.heartReminder(0L)
@@ -213,7 +213,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
 
     /** Replaces the progress with a saved copy (checked by the caller). */
     fun restoreBackup(text: String) {
-        store = Store.restore(text)
+        store = restored(text)
         Heritage.refundPalaces(store)
         sfx.muted = store.mute
         save()
@@ -372,19 +372,25 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         openModal(MenuModal("العودة إلى الخريطة", { leave { goMap() } }, "إعادة المرحلة من البداية", { leave { restartLevel(i) } }, warn = warn, confirmExit = givesUp))
     }
 
+    /** Whether the menu offers to open every level: only in trial builds, never in a release. */
+    var trial = platform.trial
+
+    /** A saved game. In a release every level is locked again even if a trial build had opened them all; stars and finished levels stay. */
+    private fun restored(text: String?): Store = Store.restore(text).also { if (!trial) it.openAll = false }
+
     fun homeMenu() {
         openModal(MenuModal(null, null, "مسح كل التقدّم والبدء من جديد", {
             store = Store()
             sfx.muted = false
             save()
             goMap()
-        }, true, listOf<Pair<String, () -> Unit>>(
+        }, true, listOfNotNull<Pair<String, () -> Unit>>(
             "تحدّي الأصدقاء" to { goParty() },
             "المكافأة اليومية" to { openModal(DailyModal()) },
             "عجلة الحظ" to { openModal(WheelModal()) },
             "النسخ الاحتياطي" to { openModal(BackupModal()) },
             "القلوب وتحدّي القلب" to { openModal(HeartsModal("قلوبك")) },
-            (if (store.openAll) "إيقاف فتح كل المراحل" else "فتح كل المراحل للتجربة") to {
+            if (!trial) null else (if (store.openAll) "إيقاف فتح كل المراحل" else "فتح كل المراحل للتجربة") to {
                 store.openAll = !store.openAll
                 save()
                 goMap()
