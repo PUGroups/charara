@@ -64,6 +64,8 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
             step("bought_$n", 40) { (app.modal as? OfferModal)?.demoBuy(app) }
         }
         step("closed_planks", 130) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.PLANKS && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }
+        step("ranout_planks", 170) { (app.screen as PlayScreen).demo(2) }
+        step("bought_planks", 40) { (app.modal as? OfferModal)?.demoBuy(app) }
         step("closed_water", 130) { val i = d.levels.indexOfFirst { it.type == LevelType.WATER && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }
         step("closed_nuts", 130) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }
         step("closed_match", 130) { val i = d.levels.indexOfFirst { it.type == LevelType.MATCH3 && it.id.startsWith("XSD") }; unlockTo(i); app.startLevel(i) }

@@ -87,4 +87,20 @@ class PlanksTest {
             }
         }
     }
+
+    @Test fun aBoughtHoleSavesTheLevel() {
+        var saved = 0
+        for (ref in 0 until PlankCfg.COUNT step 3) {
+            val g = PlankGame(PlankGen.make(PlankCfg.of(ref)))
+            var guard = 0
+            while (!g.won && !g.lost && guard++ < 60) g.tap(g.puzzle.joints.firstOrNull { g.holds(it) } ?: break, g.freeHoles().first())
+            if (!g.lost) continue
+            val n = g.rescue(PlankCfg.MORE)
+            if (n == 0) continue
+            g.spare += n
+            for ((j, h) in g.solve(700)!!) assertTrue(g.tap(j, h))
+            assertTrue(g.won); saved++
+        }
+        assertTrue(saved > 5, "saved $saved")
+    }
 }
