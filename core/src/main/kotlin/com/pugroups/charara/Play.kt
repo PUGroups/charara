@@ -257,11 +257,13 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         var x = Ui.DW - 14f - 64f
         if (ui.iconButton("back", x, 16f)) back()
         x -= 18f
-        // left side: sound, hint
+        // left side: sound, report a problem, hint
         var lx = 14f
         val muted = app.sfx.muted
-        if (ui.iconButton(if (muted) "mute" else "sound", lx, 16f)) { app.setMuted(!muted) }
-        lx += 64f + 12f
+        if (ui.iconButton(if (muted) "mute" else "sound", lx, 20f, 56f)) { app.setMuted(!muted) }
+        lx += 56f + 8f
+        if (ui.iconButton("flag", lx, 20f, 56f, Pal.hex("#ff9a8a"))) { app.sfx.tick(); app.openModal(ReportModal(level, place)) }
+        lx += 56f + 10f
         if (hintOn) {
             val left = g?.hintLeft() ?: 0
             val cool = left > 0

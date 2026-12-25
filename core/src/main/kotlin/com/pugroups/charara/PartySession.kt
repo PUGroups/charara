@@ -28,6 +28,12 @@ open class Platform {
     /** Reminds the player after `delayMs` that a heart is back; 0 cancels the reminder. */
     open fun heartReminder(delayMs: Long) {}
 
+    /** Opens the phone's mail app with a letter ready to be sent by the player; false when there is none. Nothing is sent by the game itself. */
+    open fun writeMail(to: String, subject: String, body: String): Boolean = false
+
+    /** The version of the game and the phone it runs on, for a report. */
+    open val about: String get() = "desktop"
+
     /** True in a build made for trying the game out (a debug APK, the desktop): only there the menu can open every level. */
     open val trial: Boolean get() = false
 }
