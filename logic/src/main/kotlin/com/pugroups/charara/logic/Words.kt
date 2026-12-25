@@ -8,11 +8,13 @@ class WordsState(n: Int) {
     val bonus = ArrayList<String>()
     var hints = 0
     var wrong = 0
+    /** The wrong words so far: the same one again is not a new mistake. */
+    val wrongWords = HashSet<String>()
 }
 
 class Cell(val r: Int, val c: Int, val ch: String)
 
-/** r: "word" (a crossword word; i = its index, auto = other words its letters completed), "bonus", "again", "short" or "no". */
+/** r: "word" (a crossword word; i = its index, auto = other words its letters completed), "bonus", "again", "short", "known" (a real word that is not asked for) or "no". */
 class WordsResult(val r: String, val i: Int, val auto: List<Int>)
 
 class WordsHint(val r: Int, val c: Int, val ch: String, val auto: List<Int>)
@@ -24,6 +26,10 @@ class WordsHint(val r: Int, val c: Int, val ch: String, val auto: List<Int>)
  */
 object Words {
     const val MIN_LEN = 3
+    /** The wrong word that loses the level. */
+    const val WRONG_MAX = 5
+
+    fun lost(state: WordsState): Boolean = state.wrong >= WRONG_MAX
     fun key(r: Int, c: Int) = r * 32 + c
 
     fun create(level: WordsLevel) = WordsState(level.words.size)
@@ -80,7 +86,8 @@ object Words {
             state.bonus.add(w)
             return WordsResult("bonus", -1, emptyList())
         }
-        state.wrong++
+        if (w in level.known) return WordsResult("known", -1, emptyList())
+        if (state.wrongWords.add(w)) state.wrong++
         return WordsResult("no", -1, emptyList())
     }
 
