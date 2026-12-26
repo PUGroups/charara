@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.Ring
 import com.pugroups.charara.logic.RingCfg
@@ -66,6 +69,17 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         turns = 0; over = false; finishAt = -1f; hintId = -1; grab = -1
         shown.fill(0f); bits.clear()
         api.sfx.swap()
+    }
+
+    override fun keep(lost: Boolean): Kept =
+        if (game.won || (game.turned.all { it == 0 } && wrong.n == 0 && hints == 0)) emptyMap()
+        else mapOf("t" to game.turned.toList(), "g" to Keep.bits(game.gone), "n" to turns, "hn" to hints, "w" to if (lost) 0 else wrong.n)
+    override fun resume(j: J) {
+        Keep.ints(j["t"], game.turned); Keep.bits(j["g"], game.gone)
+        require(!game.won)
+        for (i in shown.indices) shown[i] = game.turned[i].toFloat()
+        turns = j["n"].int; hints = j["hn"].int
+        wrong.resume(j["w"].int)
     }
 
     override fun hint(): Boolean {

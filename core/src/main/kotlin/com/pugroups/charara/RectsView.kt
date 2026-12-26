@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.Box
 import com.pugroups.charara.logic.BoxCheck
 import com.pugroups.charara.logic.RectsCfg
@@ -61,6 +64,16 @@ class RectsView(private val api: GameApi, private val cfg: RectsCfg) : GameView(
             BoxCheck.TWO_NUMBERS -> "في المستطيل أكثر من رقم."
             else -> "المساحة " + b.area + " ولا تساوي الرقم."
         })) over = true
+    }
+
+    override fun keep(lost: Boolean): Kept =
+        if (st.solved || (st.boxes.isEmpty() && wrong.n == 0 && hints == 0)) emptyMap()
+        else mapOf("b" to st.boxes.flatMap { listOf(it.r0, it.c0, it.r1, it.c1) }, "hn" to hints, "w" to if (lost) 0 else wrong.n)
+    override fun resume(j: J) {
+        for (b in Keep.ints(j["b"]).chunked(4)) st.place(Box(b[0], b[1], b[2], b[3]))
+        require(!st.solved)
+        hints = j["hn"].int
+        wrong.resume(j["w"].int)
     }
 
     override fun hint(): Boolean {

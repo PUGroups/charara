@@ -67,6 +67,19 @@ class TrayGame(val puzzle: TrayPuzzle) {
         return false
     }
 
+    /** The state to go on from later; null when it only fits into places that were bought (or all is done). */
+    fun keep(): Kept? = if (won || tray.size >= puzzle.room) null
+        else mapOf("d" to n - left, "t" to Keep.bits(taken), "s" to tray.toList(), "k" to kinds.toList())
+
+    fun resume(j: J) {
+        Keep.bits(j["t"], taken); Keep.ints(j["k"], kinds)
+        tray.clear(); tray.addAll(Keep.ints(j["s"]))
+        require(tray.size < puzzle.room && tray.all { it in 0 until n && taken[it] } && !won)
+    }
+
+    /** Can it still be won from a kept state, without buying anything? */
+    fun good(k: Kept): Boolean = TrayGame(puzzle).also { it.resume(J(k)) }.solve(1500) != null
+
     fun copy(): TrayGame { val g = TrayGame(puzzle); kinds.copyInto(g.kinds); taken.copyInto(g.taken); g.tray.addAll(tray); g.room = room; return g }
 
     /** The things to take from here on so that all vanish, or null when no way was found within `limit` steps. */

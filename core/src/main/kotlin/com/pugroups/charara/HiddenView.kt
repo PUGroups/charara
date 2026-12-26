@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.Hidden
 import com.pugroups.charara.logic.HiddenScene
 import com.pugroups.charara.logic.HiddenState
@@ -57,6 +60,19 @@ class HiddenView(private val api: GameApi, private val cfg: HiddenScene) : GameV
     override fun hintLeft(): Int {
         val left = (st.lastHint + Hidden.HINT_COOLDOWN - System.currentTimeMillis()) / 1000.0
         return if (left > 0) Math.ceil(left).toInt() else 0
+    }
+
+    override fun keep(lost: Boolean): Kept =
+        if (Hidden.done(st) || (st.found.none { it } && st.misses == 0 && st.hints == 0)) emptyMap()
+        else mapOf("f" to Keep.bits(st.found), "x" to st.misses, "hn" to st.hints, "w" to if (lost) 0 else wrong.n)
+    override fun resume(j: J) {
+        Keep.bits(j["f"], st.found)
+        require(!Hidden.done(st))
+        st.found.copyInto(landed)
+        st.misses = j["x"].int; st.hints = j["hn"].int
+        lastP = Hidden.potential(st)
+        wrong.resume(j["w"].int)
+        api.pill(wrong.pill)
     }
 
     override fun hint(): Boolean {

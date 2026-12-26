@@ -165,6 +165,16 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("result_new", 50) { app.closeModal(); app.finish(d.levels.indexOfFirst { it.id == "XAE20" }, 3, null) }
         step("ropes_late", 75) { val i = d.levels.indexOfFirst { it.type == LevelType.ROPES && it.ref == 12 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("planks_late", 40) { val i = d.levels.indexOfFirst { it.type == LevelType.PLANKS && it.ref == 18 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
+        // each kind is played a little, left for the map and opened again: it must look as it was left
+        for (type in listOf(LevelType.WORDS, LevelType.RIDDLE, LevelType.TRIVIA, LevelType.HIDDEN, LevelType.WATER, LevelType.NUTS, LevelType.RECTS, LevelType.ARROWS, LevelType.BLOCKS,
+            LevelType.PICS, LevelType.PROVERB, LevelType.BUS, LevelType.RINGS, LevelType.PLANKS, LevelType.BANDS, LevelType.CUBES, LevelType.WOOL, LevelType.TILES)) {
+            fun at() = d.levels.indexOfFirst { it.type == type && it.id.startsWith("XQA") }.let { if (it < 0) firstOf(type) else it }
+            step("kept_${type.key}_1", 200) { app.closeModal(); app.store.hearts = 5; unlockTo(at()); app.restartLevel(at()); (app.screen as PlayScreen).demo(1) }
+            step("kept_${type.key}_2", 160) { app.goMap(); app.startLevel(at()) }
+        }
+        step("kept_lost", 260) { (app.screen as PlayScreen).demo(2) }
+        step("kept_lost_on", 160) { app.closeModal(); app.startLevel((app.screen as PlayScreen).index) }
+        step("kept_menu", 10) { (app.screen as PlayScreen).let { app.pauseMenu(it.index, true, it.keep()) } }
         step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_bolts", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && app.data.puzzles.nuts.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("challenge_busy", 25) { app.store.chalTs[0] = now() + HeartRules.CHALLENGE_REGEN_MS; app.store.chalTs[1] = now() + HeartRules.CHALLENGE_REGEN_MS; app.openModal(HeartsModal("قلوبك")) }
@@ -187,7 +197,7 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         for (t in tickers) try { t() } catch (e: Throwable) { Gdx.app.error("shots", "ticker failed", e) }
         if (n >= steps.size) { Gdx.app.exit(); return }
         val s = steps[n]
-        if (!started) { started = true; frames = 0; try { s.act() } catch (e: Throwable) { Gdx.app.error("shots", "step ${s.name} failed", e) } ; return }
+        if (!started) { started = true; frames = 0; try { if (!s.name.startsWith("kept")) app.store.kept.clear(); s.act() } catch (e: Throwable) { Gdx.app.error("shots", "step ${s.name} failed", e) } ; return }
         frames++
         val until = s.until
         val ready = frames >= s.wait || (until != null && frames >= s.min && (try { until() } catch (e: Throwable) { false }))

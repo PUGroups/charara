@@ -21,7 +21,7 @@ class StackSort(val cap: Int, val single: Boolean, start: List<List<Int>>) {
     init { for (t in start) tubes.add(ArrayList(t)) }
 
     val count: Int get() = tubes.size
-    val moves: Int get() = history.size
+    val moves: Int get() = before + history.size
     val canUndo: Boolean get() = history.isNotEmpty()
     val lastMove: Move? get() = history.lastOrNull()
 
@@ -62,6 +62,34 @@ class StackSort(val cap: Int, val single: Boolean, start: List<List<Int>>) {
         val c = top(m.to)
         repeat(m.n) { tubes[m.to].removeAt(tubes[m.to].size - 1); tubes[m.from].add(c) }
         return m
+    }
+
+    /** Moves made before this board was gone on with. */
+    private var before = 0
+
+    /**
+     * The state to go on from later; null when a bought tube is in use (or all is done). `base` is how many tubes there are without the
+     * bought ones. As long as none was bought the moves are kept, so that they can still be taken back.
+     */
+    fun keep(base: Int): Kept? = when {
+        solved -> null
+        added == 0 && before == 0 -> mapOf("d" to moves, "h" to history.flatMap { listOf(it.from, it.to) })
+        (base until count).any { tubes[it].isNotEmpty() } -> null
+        else -> mapOf("d" to moves, "m" to moves, "c" to tubes.take(base).map { it.toList() })
+    }
+
+    /** Brings a fresh board to a kept state. */
+    fun resume(j: J) {
+        if (!j["c"].isNull) {
+            val all = j["c"].list.map { Keep.ints(it) }
+            require(all.size == count && all.flatten().sorted() == tubes.flatten().sorted() && all.all { it.size <= cap })
+            for (i in all.indices) { tubes[i].clear(); tubes[i].addAll(all[i]) }
+            before = maxOf(0, j["m"].int)
+        } else {
+            val h = Keep.ints(j["h"])
+            for (i in 0 until h.size / 2) require(move(h[2 * i], h[2 * i + 1]) != null)
+        }
+        require(!solved)
     }
 
     /** Puts one more empty tube beside the others. */

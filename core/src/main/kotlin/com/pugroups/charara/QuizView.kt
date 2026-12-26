@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.Quiz
 import com.pugroups.charara.logic.QuizLevel
 import com.pugroups.charara.logic.QuizState
@@ -90,6 +93,19 @@ class QuizView(private val api: GameApi, private val cfg: QuizLevel) : GameView(
         val letters = ans()
         if (stage == 0) { for (ch in letters.take(2)) w.wheel.key(ch) }
         else { w.wheel.clear(); for (ch in letters) w.wheel.key(ch); w.submitNow() }
+    }
+
+    override fun keep(lost: Boolean): Kept =
+        if (st.solved.all { it } || (st.solved.none { it } && Quiz.mistakes(st) == 0)) emptyMap()
+        else mapOf("at" to st.at, "s" to Keep.bits(st.solved), "r" to st.reveal.toList(), "x" to st.wrong, "hn" to st.hints, "w" to if (lost) 0 else wrong.n)
+    override fun resume(j: J) {
+        Keep.bits(j["s"], st.solved); Keep.ints(j["r"], st.reveal)
+        require(!st.solved.all { it })
+        st.at = j["at"].int; st.wrong = j["x"].int; st.hints = j["hn"].int
+        if (st.solved[st.at]) Quiz.next(st)
+        wrong.resume(j["w"].int)
+        api.pill(wrong.pill)
+        buildWheel()
     }
 
     override fun hint(): Boolean {

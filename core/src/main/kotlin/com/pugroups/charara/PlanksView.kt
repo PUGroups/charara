@@ -1,5 +1,9 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Trail
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.PlankCfg
 import com.pugroups.charara.logic.PlankGame
@@ -37,6 +41,8 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
     /** The screw a board last hung from (where it falls from). */
     private val hung = HashMap<Int, Int>()
 
+    private val trail = Trail()
+
     init {
         api.title(api.level.name)
         api.enableHint(true)
@@ -45,7 +51,7 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
     private fun restart() {
         game = PlankGame(puzzle)
         fallAt.clear(); angle.clear(); spin.clear(); arcs.clear(); hung.clear(); fly = null; lifted = NONE
-        over = false; lost = false; finishAt = -1f; hintId = NONE
+        over = false; lost = false; finishAt = -1f; hintId = NONE; trail.clear()
         api.sfx.swap()
     }
 
@@ -64,6 +70,7 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
         if (over || j == NONE) return
         val before = puzzle.planks.indices.filter { game.present(it) }
         if (!game.tap(j, hole)) return
+        trail.add(game.keep())
         lifted = NONE; hintId = NONE
         fly = Fly(j, hole)
         var fell = false
@@ -118,6 +125,16 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
                 angle[p] = arc.rest + off
             }
         }
+    }
+
+    override fun keep(lost: Boolean): Kept = from(trail, lost, hints, game::good)
+    override fun resume(j: J) {
+        game.resume(j)
+        findArcs()
+        // the loose boards hang where they had come to rest
+        for (p in arcs.keys) { hung[p] = game.pivot(p); angle[p] = arcs[p]!!.rest; spin[p] = 0f }
+        hints = j["hn"].int
+        trail.add(game.keep())
     }
 
     override fun hint(): Boolean {

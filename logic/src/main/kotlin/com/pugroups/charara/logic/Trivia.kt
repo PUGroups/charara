@@ -57,6 +57,18 @@ object Trivia {
         s.out.fill(false)
     }
 
+    /** What to go on from later, and going on from it. */
+    fun keep(s: TriviaState): Kept = if (s.at == 0 && !s.solved && s.mistakes() == 0) emptyMap()
+        else mapOf("at" to s.at, "w" to s.wrong, "h" to s.hints, "ok" to s.solved, "x" to Keep.bits(s.out), "r" to s.right)
+
+    fun resume(s: TriviaState, j: J) {
+        val i = j["at"].int
+        require(i in 0 until s.n)
+        enter(s, i)
+        Keep.bits(j["x"], s.out)
+        s.wrong = j["w"].int; s.hints = j["h"].int; s.solved = j["ok"].truthy; s.right = j["r"].int
+    }
+
     /** The place at which the right answer of the current question is shown. */
     fun rightPlace(s: TriviaState): Int = s.order.indexOf(0)
 

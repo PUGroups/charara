@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.Words
 import com.pugroups.charara.logic.WordsLevel
 import com.pugroups.charara.logic.WordsState
@@ -113,6 +116,21 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
             }
         } else if (stage == 0) { for (ch in letters.take(2)) wheel.wheel.key(ch) }
         else { wheel.wheel.clear(); for (ch in letters) wheel.wheel.key(ch); wheel.submitNow() }
+    }
+
+    override fun keep(lost: Boolean): Kept =
+        if (Words.done(st) || (st.found.none { it } && st.bonus.isEmpty() && st.hints == 0 && st.wrong == 0)) emptyMap()
+        else mapOf("f" to Keep.bits(st.found), "h" to st.hinted.toList(), "b" to st.bonus.toList(), "hn" to st.hints,
+            "w" to if (lost) 0 else st.wrong, "x" to if (lost) emptyList<String>() else st.wrongWords.toList())
+    override fun resume(j: J) {
+        Keep.bits(j["f"], st.found)
+        require(!Words.done(st))
+        st.hinted.addAll(Keep.ints(j["h"]))
+        st.bonus.addAll(j["b"].list.map { it.str })
+        st.wrongWords.addAll(j["x"].list.map { it.str })
+        st.hints = j["hn"].int; st.wrong = j["w"].int.coerceIn(0, Words.WRONG_MAX - 1)
+        count()
+        sync(0f)
     }
 
     override fun hint(): Boolean {

@@ -1,5 +1,9 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Trail
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.BandCfg
 import com.pugroups.charara.logic.BandGen
@@ -36,6 +40,8 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
     private var x0 = 0f; private var y0 = 0f; private var cs = 1f
     private var startAt = 0f
 
+    private val trail = Trail()
+
     init {
         api.title(api.level.name)
         api.enableHint(true)
@@ -45,7 +51,7 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         game = TrayGame(puzzle.tray)
         shelf.clear(); shelfX.clear(); takenAt.clear(); shookAt.clear(); bursts.clear(); bits.clear()
         pegSize.fill(1f)
-        over = false; finishAt = -1f; hint = -1; startAt = t
+        over = false; finishAt = -1f; hint = -1; startAt = t; trail.clear()
         api.sfx.swap()
     }
 
@@ -60,12 +66,22 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         if (gone == null) { shookAt[i] = t; api.sfx.jam(); return }
         val last = shelf.indexOfLast { kind(it) == kind(i) }
         shelf.add(if (last < 0) shelf.size else last + 1, i)
+        trail.add(game.keep())
         takenAt[i] = t
         if (hint == i) hint = -1
         api.sfx.swap()
         if (gone.isNotEmpty()) bursts.add(t + FLY + 0.08f to gone)
         if (game.won) { over = true; finishAt = t + FLY + 0.9f }
         else if (game.lost) { over = true; finishAt = t + FLY + 0.6f }
+    }
+
+    override fun keep(lost: Boolean): Kept = from(trail, lost, hints, game::good)
+    override fun resume(j: J) {
+        game.resume(j)
+        shelf.addAll(game.tray)
+        for (i in shelf) takenAt[i] = -10f
+        hints = j["hn"].int
+        trail.add(game.keep())
     }
 
     override fun hint(): Boolean {

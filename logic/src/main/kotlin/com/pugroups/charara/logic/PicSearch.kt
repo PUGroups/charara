@@ -19,7 +19,6 @@ class PicsBoard(val cfg: PicsCfg) {
     private val keys = cfg.words.map { Text.norm(bare(it.word)) }
     val found = BooleanArray(cfg.words.size)
     var wrong = 0
-        private set
     var hints = 0
 
     val count: Int get() = cfg.words.size

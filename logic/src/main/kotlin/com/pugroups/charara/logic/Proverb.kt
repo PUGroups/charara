@@ -20,7 +20,6 @@ class ProverbBoard(val cfg: ProverbCfg) {
     private val keys = words.map { Text.norm(it) }
     val found = BooleanArray(words.size)
     var wrong = 0
-        private set
     var hints = 0
     /** The cells locked by the words found, with the index of the word. */
     val owner = IntArray(w * h) { -1 }

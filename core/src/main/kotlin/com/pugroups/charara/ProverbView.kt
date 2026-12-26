@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.ProverbBoard
 import com.pugroups.charara.logic.ProverbCfg
 
@@ -55,6 +58,23 @@ class ProverbView(private val api: GameApi, private val cfg: ProverbCfg) : GameV
             } else api.sfx.tick()
         }
         plen = 0
+    }
+
+    override fun keep(lost: Boolean): Kept =
+        if (board.done || (board.found.none { it } && board.wrong == 0 && board.hints == 0)) emptyMap()
+        else mapOf("c" to trailOf.map { it?.toList() }, "x" to board.wrong, "hn" to board.hints, "w" to if (lost) 0 else wrong.n)
+    override fun resume(j: J) {
+        val all = j["c"].list
+        require(all.size == trailOf.size)
+        for (i in all.indices) if (!all[i].isNull) {
+            val cells = Keep.ints(all[i]).toIntArray()
+            for (c in cells) { require(board.owner[c] < 0); board.owner[c] = i }
+            trailOf[i] = cells
+            board.found[i] = true
+        }
+        require(!board.done)
+        board.wrong = j["x"].int; board.hints = j["hn"].int
+        wrong.resume(j["w"].int)
     }
 
     override fun hint(): Boolean {

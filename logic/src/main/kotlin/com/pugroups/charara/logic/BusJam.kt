@@ -94,6 +94,26 @@ class BusGame(val puzzle: BusPuzzle) {
     val lost: Boolean
         get() = !won && slots.all { it != null } && slots.none { it!!.color == puzzle.queue[next] }
 
+    /** The state to go on from later; null when it only fits into places that were bought (or all is done). */
+    fun keep(): Kept? {
+        val here = slots.filterNotNull().map { it.id }
+        if (won || here.size > cfg.slots) return null
+        if (here.size == cfg.slots && here.none { puzzle.buses[it].color == puzzle.queue[next] }) return null
+        return mapOf("d" to onLot.count { !it }, "o" to Keep.bits(onLot), "f" to filled.toList(), "s" to here, "n" to next)
+    }
+
+    fun resume(j: J) {
+        Keep.bits(j["o"], onLot); Keep.ints(j["f"], filled)
+        slots = arrayOfNulls(cfg.slots)
+        val here = Keep.ints(j["s"])
+        require(here.size <= slots.size)
+        for ((i, id) in here.withIndex()) slots[i] = puzzle.buses[id]
+        next = j["n"].int
+        require(next in 0 until puzzle.queue.size && filled.sum() == next)
+    }
+
+    fun good(k: Kept): Boolean = BusGame(puzzle).also { it.resume(J(k)) }.solve(1500) != null
+
     fun copy(): BusGame {
         val g = BusGame(puzzle)
         onLot.copyInto(g.onLot); filled.copyInto(g.filled)

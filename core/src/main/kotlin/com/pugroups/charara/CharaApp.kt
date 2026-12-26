@@ -193,6 +193,9 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
 
     fun restartLevel(i: Int) {
         if (data.levels.getOrNull(i)?.type == LevelType.ATTIC) saveAttic(null)
+        (screen as? PlayScreen)?.forget()
+        store.keep(data.levels[i].id, emptyMap())
+        save()
         startLevel(i)
     }
 
@@ -204,6 +207,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
 
     override fun pause() {
         if (!::store.isInitialized) return
+        (screen as? PlayScreen)?.keep()
         save()
         if (!scripted) platform.heartReminder(store.nextHeartMs(System.currentTimeMillis()))
     }
@@ -224,6 +228,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
 
     // ---------- navigation ----------
     fun go(s: Screen) {
+        if ((screen as? PlayScreen)?.keep() == true) save()
         screen?.hide()
         modal = null
         toastLeft = 0f
@@ -353,11 +358,11 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         save()
         sfx.lose()
         sfx.heartLose()
-        openModal(FailModal(i, note ?: "حاول مرة أخرى، ستنجح."))
+        openModal(FailModal(i, note ?: "حاول مرة أخرى، ستنجح.", store.kept.containsKey(data.levels[i].id)))
     }
 
-    /** The menu of a level in progress. When `givesUp`, leaving or restarting costs a heart, and the menu says so. */
-    fun pauseMenu(i: Int, givesUp: Boolean = false) {
+    /** The menu of a level in progress; `keeps` says that its progress is kept. When `givesUp`, leaving or restarting costs a heart, and the menu says so. */
+    fun pauseMenu(i: Int, givesUp: Boolean = false, keeps: Boolean = false) {
         fun leave(then: () -> Unit) {
             if (givesUp) {
                 store.loseHeart(System.currentTimeMillis())
@@ -368,7 +373,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             if (givesUp) toast("خسرتَ قلبًا لأنك تركتَ المرحلة قبل أن تنتهي.", 2.6f)
         }
         val hearts = store.heartCount(System.currentTimeMillis())
-        val warn = if (givesUp) "إن تركتَ هذه المرحلة الآن تخسر قلبًا (عندك $hearts)." else null
+        val warn = if (givesUp) "إن تركتَ هذه المرحلة الآن تخسر قلبًا (عندك $hearts)" + (if (keeps) "، ويبقى تقدّمك فيها محفوظًا." else ".") else null
         openModal(MenuModal("العودة إلى الخريطة", { leave { goMap() } }, "إعادة المرحلة من البداية", { leave { restartLevel(i) } }, warn = warn, confirmExit = givesUp))
     }
 
