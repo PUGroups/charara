@@ -120,7 +120,7 @@ SAYINGS = [
     ("إرضاء الناس غاية لا تدرك", "target infinity", P), ("الحق يعلو ولا يعلى عليه", "scale flag", P), ("آفة العلم النسيان", "book wind", P),
     ("من خاف سلم", "shield lantern", P), ("كثرة الطباخين تفسد الطبخة", "cauldron spoon", P), ("أعط القوس باريها", "bow tools", P),
     ("الغريق يتعلق بقشة", "wave wheat", P), ("غيض من فيض", "drop wave", P), ("ما كل ما يتمنى المرء يدركه", "star ladder", "من شعر المتنبي وسار مثلا"),
-    ("النظافة من الإيمان", "broom drop", "قول مشهور"), ("جزاء سنمار", "palace stone", P), ("القناعة كنز", "chest basket", P), ("على قدر أهل العزم تأتي العزائم", "mountain flag", "من شعر المتنبي وسار مثلا"),
+    ("النظافة من الإيمان", "broom drop", "قول مشهور، وليس حديثا بهذا اللفظ"), ("جزاء سنمار", "palace stone", P), ("القناعة كنز", "chest basket", P), ("على قدر أهل العزم تأتي العزائم", "mountain flag", "من شعر المتنبي وسار مثلا"),
 ]
 
 # sayings that need another word given away than the shortest one (its number from 0)
