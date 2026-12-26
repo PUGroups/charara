@@ -86,6 +86,9 @@ class HiddenView(private val api: GameApi, private val cfg: HiddenScene) : GameV
         return true
     }
 
+    /** Stage 4: finds the next thing. */
+    override fun demo(stage: Int) { if (stage == 4) st.found.indexOfFirst { !it }.let { if (it >= 0) tap(placed[it].x, placed[it].y) } }
+
     private fun noteStars() {
         val p = Hidden.potential(st)
         if (p < lastP && !over) {
