@@ -174,6 +174,10 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         }
         step("kept_lost", 260) { (app.screen as PlayScreen).demo(2) }
         step("kept_lost_on", 160) { app.closeModal(); app.startLevel((app.screen as PlayScreen).index) }
+        step("kept_hidden_3", 200) { val i = firstOf(LevelType.HIDDEN); app.restartLevel(i); repeat(3) { (app.screen as PlayScreen).demo(4) } }
+        step("kept_hidden_4", 160) { app.goMap(); app.startLevel(firstOf(LevelType.HIDDEN)) }
+        step("kept_fail", 60) { (app.screen as PlayScreen).onLose("عشر لمسات خاطئة. ابحث بعينيك أولًا ثم المس.") }
+        step("kept_fail_on", 160) { app.closeModal(); app.startLevel(firstOf(LevelType.HIDDEN)) }
         step("kept_menu", 10) { (app.screen as PlayScreen).let { app.pauseMenu(it.index, true, it.keep()) } }
         step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_bolts", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && app.data.puzzles.nuts.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
