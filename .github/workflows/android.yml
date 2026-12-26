@@ -69,7 +69,7 @@ jobs:
   dev:
     if: github.ref == 'refs/heads/kotlin-port'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -106,7 +106,10 @@ jobs:
       - name: Compare debug and release
         run: |
           set -o pipefail
-          ./gradlew --no-daemon --console=plain :android:assembleRelease 2>&1 | tail -5
+          ./gradlew --no-daemon --console=plain :android:assembleRelease :android:bundleRelease -PappVersionName=2.3.0 -PappVersionCode=900 2>&1 | tee release.log | tail -5
+          ls -l android/build/outputs/apk/*/*.apk android/build/outputs/bundle/release/*.aab | sed "s/^/w: size /" | tee -a apk-build.log
+          keytool -printcert -jarfile android/build/outputs/bundle/release/*.aab | tr -d ":" | grep SHA256 | sed "s/^/w: aab /" | tee -a apk-build.log
+          python3 tools/check-16k.py android/build/outputs/apk/*/*.apk android/build/outputs/bundle/release/*.aab 2>&1 | sed "s/^/w: 16k /" | tee -a apk-build.log
           A=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
           for t in debug release; do
             f=$(ls android/build/outputs/apk/$t/*.apk | head -1)
@@ -148,6 +151,14 @@ jobs:
           export LIBGL_ALWAYS_SOFTWARE=1
           xvfb-run -a -s "-screen 0 1280x1700x24" ./gradlew --no-daemon --console=plain :desktop:run --args="--shots /tmp/shots 720 1600" 2>&1 | tee shots.log
 
+      - name: Run the release on an Android 16 emulator with 16 KB pages
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 18
+        run: |
+          mkdir -p /tmp/shots
+          bash tools/emu-check.sh 2>&1 | tee emu.log
+
       - name: Publish the build report
         if: always()
         run: |
@@ -157,7 +168,7 @@ jobs:
             echo "run: ${GITHUB_RUN_ID}"
             echo "status: ${{ job.status }}"
           } > report.md
-          for f in logic-test apk-build shots; do
+          for f in logic-test apk-build release shots emu; do
             if [ -f "$GITHUB_WORKSPACE/$f.log" ]; then
               grep -E "^(e|w): |error:|FAILED|BUILD |What went wrong|Caused by|Execution failed|Could not|Unresolved|AAPT|Exception" "$GITHUB_WORKSPACE/$f.log" | head -300 > "$f.errors.txt" || true
               tail -n 200 "$GITHUB_WORKSPACE/$f.log" > "$f.tail.txt"
@@ -165,6 +176,7 @@ jobs:
           done
           [ -f "$GITHUB_WORKSPACE/apk-contents.txt" ] && grep -E "lib/|assets/data|assets/fonts|AndroidManifest|classes" "$GITHUB_WORKSPACE/apk-contents.txt" > apk-contents.txt || true
           if [ -d /tmp/shots ]; then mkdir -p shots && cp /tmp/shots/*.png shots/ 2>/dev/null || true; fi
+          cp /tmp/logcat.txt . 2>/dev/null || true
           git init -q -b ci-logs
           git config user.name "ci"
           git config user.email "ci@users.noreply.github.com"
