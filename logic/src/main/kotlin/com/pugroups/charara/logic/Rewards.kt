@@ -40,7 +40,7 @@ class Gift(val kind: Char, val amount: Int)
 
 /** The daily reward: a road of seven days that ends at a chest and starts again. A missed day goes back to its beginning. */
 object DailyRules {
-    const val PUZZLE_COINS = 30
+    const val PUZZLE_COINS = 3
     val WEEK: List<List<Gift>> = listOf(
         listOf(Gift('c', 1)), listOf(Gift('c', 2)), listOf(Gift('s', 1)), listOf(Gift('c', 3)), listOf(Gift('h', 1)), listOf(Gift('s', 2)),
         listOf(Gift('c', 3), Gift('s', 3), Gift('h', HeartRules.MAX))

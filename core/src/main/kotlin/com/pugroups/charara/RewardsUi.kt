@@ -294,7 +294,7 @@ class DailyModal : Modal() {
             app.closeModal()
         }
         val solved = st.puzzleSolved(day)
-        card.button(if (solved) "لغز اليوم: تم حله" else "لغز اليوم (" + DailyRules.PUZZLE_COINS + " عملة)", false, !solved, icon = "puzzle") { app.closeModal(); app.startDailyPuzzle() }
+        card.button(if (solved) "لغز اليوم: تم حله" else "لغز اليوم (" + coinsAr(DailyRules.PUZZLE_COINS) + ")", false, !solved, icon = "puzzle") { app.closeModal(); app.startDailyPuzzle() }
         card.button("إغلاق", icon = "close") { app.closeModal() }
         card.draw(ui)
     }

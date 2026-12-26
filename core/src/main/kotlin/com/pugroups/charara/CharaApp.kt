@@ -307,7 +307,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             save()
             sfx.win()
             goMap()
-            toast("حللتَ لغز اليوم! ربحتَ " + n + " من العملات.", 4f)
+            toast("حللتَ لغز اليوم! ربحتَ " + coinsAr(n) + ".", 4f)
             return
         }
         store.gainHearts(HeartRules.CHALLENGE_REWARD, System.currentTimeMillis())
