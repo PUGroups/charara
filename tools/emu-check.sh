@@ -6,16 +6,31 @@ SM=$ANDROID_HOME/cmdline-tools/latest/bin
 $SM/sdkmanager --list 2>/dev/null | grep "android-36;.*x86_64" | head
 IMG="system-images;android-36;google_apis_ps16k;x86_64"
 yes | $SM/sdkmanager emulator platform-tools "$IMG" > /tmp/sdk.txt 2>&1 || { tail -5 /tmp/sdk.txt; IMG="system-images;android-36;google_apis;x86_64"; yes | $SM/sdkmanager "$IMG" > /tmp/sdk.txt 2>&1; }
-tail -2 /tmp/sdk.txt; echo "image $IMG"
-echo no | $SM/avdmanager create avd -n t -k "$IMG" -d pixel_6 --force
+echo "image $IMG"
 export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
-emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > /tmp/emu-out.txt 2>&1 &
-timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 3; done'
+export ANDROID_AVD_HOME=/tmp/avd; mkdir -p $ANDROID_AVD_HOME; df -h / /tmp | tail -2; free -g | head -2
+adb start-server
+up=0
+boot(){
+  echo no | $SM/avdmanager create avd -n $1 -k "$2" -d pixel_6 --force | tail -1
+  emulator -avd $1 -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 3072 -partition-size 4096 > /tmp/emu-$1.txt 2>&1 &
+  E=$!
+  for i in $(seq 1 100); do
+    kill -0 $E 2>/dev/null || { echo "emulator $1 stopped"; break; }
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { up=1; break; }
+    sleep 3
+  done
+  echo "booted=$up after $i"; tail -25 /tmp/emu-$1.txt
+  [ $up = 1 ] || kill -9 $E 2>/dev/null
+}
+boot t16 "$IMG"
+if [ $up = 0 ]; then IMG="system-images;android-36;google_apis;x86_64"; yes | $SM/sdkmanager "$IMG" > /tmp/sdk.txt 2>&1; boot t4 "$IMG"; fi
+echo "RESULT booted=$up image=$IMG"; [ $up = 1 ] || exit 1
 sleep 15
 P=com.pugroups.charara
-adb shell getprop ro.build.version.sdk; adb shell getconf PAGE_SIZE
+echo "RESULT sdk=$(adb shell getprop ro.build.version.sdk) page=$(adb shell getconf PAGE_SIZE)"
 adb shell cmd overlay enable com.android.internal.display.cutout.emulation.hole
-adb install -r android/build/outputs/apk/release/*.apk
+echo "RESULT install $(adb install -r android/build/outputs/apk/release/*.apk 2>&1 | tail -1)"
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb logcat -c
 shot(){ adb exec-out screencap -p > /tmp/shots/emu_$1.png; echo "RESULT $1 pid=$(adb shell pidof $P) front=$(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"; }
