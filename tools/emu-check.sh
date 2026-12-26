@@ -34,13 +34,13 @@ echo "RESULT install $(adb install -r android/build/outputs/apk/release/*.apk 2>
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
 adb logcat -c
 shot(){ adb exec-out screencap -p > /tmp/shots/emu_$1.png; echo "RESULT $1 pid=$(adb shell pidof $P) front=$(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)"; }
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $P/$P.android.AndroidLauncher; sleep 35; shot 1_open
-adb shell wm size; W=1080; H=2400
-adb shell input tap 540 1900; sleep 8; shot 2_tap
-adb shell input tap 540 1300; sleep 6; shot 3_tap
-adb shell input keyevent KEYCODE_BACK; sleep 5; shot 4_backkey
-adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural; sleep 5
-adb shell input tap 540 1900; sleep 6; shot 5_tap
+adb shell input tap 540 1530; sleep 8; shot 2_start
+adb shell input tap 540 1573; sleep 5; shot 3_level
+adb shell input keyevent KEYCODE_BACK; sleep 4; shot 4_backkey
+adb shell input keyevent KEYCODE_BACK; sleep 4; shot 5_backkey_again
+adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural; sleep 8
 adb shell input swipe 1 1200 600 1200 150; sleep 5; shot 6_backswipe
 adb shell input keyevent KEYCODE_HOME; sleep 5
 adb shell am start -W -n $P/$P.android.AndroidLauncher; sleep 10; shot 7_return
