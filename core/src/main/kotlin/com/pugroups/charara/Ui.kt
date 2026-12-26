@@ -124,8 +124,14 @@ class Ui : InputAdapter(), Disposable {
     }
 
     // ---------- frame ----------
-    fun resize(width: Int, height: Int) {
-        viewport.update(width, height, true)
+    /** Pixels left empty at the top of the screen for the phone's camera. The game is drawn below them. */
+    var inset = 0
+        private set
+
+    fun resize(width: Int, height: Int, top: Int = inset) {
+        inset = top.coerceIn(0, height / 2)
+        // the viewport starts at the bottom of the screen, so a lower one leaves the strip at the top
+        viewport.update(width, height - inset, true)
         w = viewport.worldWidth
         h = viewport.worldHeight
         ox = (w - DW) / 2f
