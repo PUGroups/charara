@@ -26,8 +26,6 @@ android {
     defaultConfig {
         applicationId 'com.pugroups.charara'
         minSdk 21
-        // Phones and tablets are ARM; the x86 libraries only served PC emulators and doubled the native part of the APK.
-        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         targetSdk 34
         versionCode = Integer.parseInt((project.findProperty('appVersionCode') ?: '1').toString())
         versionName = (project.findProperty('appVersionName') ?: '1.0').toString()
@@ -72,18 +70,24 @@ dependencies {
     api "com.badlogicgames.gdx:gdx-backend-android:$gdxVersion"
     natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-armeabi-v7a"
     natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86_64"
     natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-armeabi-v7a"
     natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-x86"
+    natives "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-x86_64"
 }
 
 // libGDX ships its native libraries inside jars; unpack them into libs/<abi> so they end up in the APK.
 tasks.register('copyAndroidNatives') {
     doFirst {
-        ['armeabi-v7a', 'arm64-v8a'].each { file("libs/$it/").mkdirs() }
+        ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'].each { file("libs/$it/").mkdirs() }
         configurations.natives.copy().files.each { jar ->
             def outputDir = null
             if (jar.name.endsWith('natives-armeabi-v7a.jar')) outputDir = file('libs/armeabi-v7a')
             if (jar.name.endsWith('natives-arm64-v8a.jar')) outputDir = file('libs/arm64-v8a')
+            if (jar.name.endsWith('natives-x86_64.jar')) outputDir = file('libs/x86_64')
+            else if (jar.name.endsWith('natives-x86.jar')) outputDir = file('libs/x86')
             if (outputDir != null) {
                 copy {
                     from zipTree(jar)
