@@ -111,7 +111,7 @@ SAYINGS = [
     ("الاتحاد قوة", "bricks rope", P), ("كل إناء بما فيه ينضح", "jar drop", P), ("سبق السيف العذل", "sword hourglass", P),
     ("رب رمية من غير رام", "arrow target", P), ("لا تؤجل عمل اليوم إلى الغد", "calendar tools", P), ("إن غدا لناظره قريب", "calendar sunrise", P),
     ("بلغ السيل الزبى", "wave mountain", P), ("في التأني السلامة وفي العجلة الندامة", "hourglass wheel", P), ("من شب على شيء شاب عليه", "sprout tree", P),
-    ("خير الأمور أوسطها", "scale bridge", P), ("الدال على الخير كفاعله", "signpost heart", H + "(رواه الترمذي)"),
+    ("خير الأمور أوسطها", "scale bridge", "مثل معروف، وليس حديثا ثابتا"), ("الدال على الخير كفاعله", "signpost heart", H + "(رواه الترمذي)"),
     ("تميط الأذى عن الطريق صدقة", "broom road heart", H + "(متفق عليه)"), ("المؤمن مرآة المؤمن", "mirror heart", H + "(رواه أبو داود)"), ("الرفيق قبل الطريق", "tent road", P),
     ("لولا الأمل لبطل العمل", "sunrise tools", P), ("أهل مكة أدرى بشعابها", "mountain map", P), ("الكتاب يقرأ من عنوانه", "book envelope", P),
     ("كما تزرع تحصد", "sprout basket", P), ("من عاشر القوم أربعين يوما صار منهم", "tent calendar", P), ("رحلة الألف ميل تبدأ بخطوة", "road shoe", P),
@@ -120,7 +120,7 @@ SAYINGS = [
     ("إرضاء الناس غاية لا تدرك", "target infinity", P), ("الحق يعلو ولا يعلى عليه", "scale flag", P), ("آفة العلم النسيان", "book wind", P),
     ("من خاف سلم", "shield lantern", P), ("كثرة الطباخين تفسد الطبخة", "cauldron spoon", P), ("أعط القوس باريها", "bow tools", P),
     ("الغريق يتعلق بقشة", "wave wheat", P), ("غيض من فيض", "drop wave", P), ("ما كل ما يتمنى المرء يدركه", "star ladder", "من شعر المتنبي وسار مثلا"),
-    ("النظافة من الإيمان", "broom drop", "قول مشهور، وليس حديثا بهذا اللفظ"), ("جزاء سنمار", "palace stone", P), ("القناعة كنز", "chest basket", P), ("على قدر أهل العزم تأتي العزائم", "mountain flag", "من شعر المتنبي وسار مثلا"),
+    ("إن الدين يسر", "wind road", "من الحديث الشريف (رواه البخاري)"), ("جزاء سنمار", "palace stone", P), ("القناعة كنز", "chest basket", P), ("على قدر أهل العزم تأتي العزائم", "mountain flag", "من شعر المتنبي وسار مثلا"),
 ]
 
 # sayings that need another word given away than the shortest one (its number from 0)
