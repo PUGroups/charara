@@ -53,6 +53,9 @@ jobs:
           done
           exit $missing
 
+      - name: Check that the libraries load on phones with 16 KB memory pages
+        run: python3 tools/check-16k.py android/build/outputs/apk/debug/*.apk
+
       - name: Upload the APK
         uses: actions/upload-artifact@v4
         with:
@@ -201,12 +204,14 @@ jobs:
           echo "RELEASE_KEY_ALIAS=charara" >> "$GITHUB_ENV"
           echo "RELEASE_KEY_PASSWORD=9445280aa36e1e74fddb1fecc639c812" >> "$GITHUB_ENV"
 
-      - name: Build the release APK
+      # The APK is for installing directly; the AAB is the file Google Play takes (it sends each phone only the parts it needs).
+      - name: Build the release APK and AAB
         run: |
           ver="${GITHUB_REF_NAME#v}"
-          ./gradlew --no-daemon --console=plain :android:assembleRelease -PappVersionName="$ver" -PappVersionCode="${GITHUB_RUN_NUMBER}"
+          ./gradlew --no-daemon --console=plain :android:assembleRelease :android:bundleRelease -PappVersionName="$ver" -PappVersionCode="${GITHUB_RUN_NUMBER}"
           mkdir -p out
           cp android/build/outputs/apk/release/*.apk "out/qasr-sharara-${ver}.apk"
+          cp android/build/outputs/bundle/release/*.aab "out/qasr-sharara-${ver}.aab"
 
       # Android installs an update over the old version only when both have the same signature, so a release with another one is stopped here.
       - name: Check that the signature is the permanent one
@@ -214,9 +219,16 @@ jobs:
           signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$signer" verify --print-certs out/*.apk | tee certs.txt
           grep -qi "certificate SHA-256 digest: 588f925349a7bd631fec9c3af5a6634946231b3dae5efbfc54777d080eff0e74" certs.txt
+          keytool -printcert -jarfile out/*.aab | tr -d ':' | tee aab-certs.txt
+          grep -qi "588f925349a7bd631fec9c3af5a6634946231b3dae5efbfc54777d080eff0e74" aab-certs.txt
+
+      - name: Check that the libraries load on phones with 16 KB memory pages
+        run: python3 tools/check-16k.py out/*.apk out/*.aab
 
       - name: Publish the release
         uses: softprops/action-gh-release@v2
         with:
-          files: out/*.apk
+          files: |
+            out/*.apk
+            out/*.aab
           generate_release_notes: true

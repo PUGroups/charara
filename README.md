@@ -6,7 +6,7 @@
 
 ## الحصول على التطبيق
 
-يبني GitHub Actions ملف APK عند التشغيل اليدوي فقط (ملف `.github/workflows/android.yml`): افتح تبويب **Actions** في المستودع، ثم **Android build** ثم **Run workflow**، وبعد نجاح التشغيل افتحه، ثم **Artifacts** وحمّل `qasr-sharara-debug-apk`. الملف موقَّع بتوقيع التجربة (debug)، فيُثبَّت على الهاتف بعد السماح بالتثبيت من مصدر غير معروف. نسخة release موقّعة تُبنى عند دفع تاغ يبدأ بـ`v` وتُرفق بصفحة الإصدار.
+يبني GitHub Actions ملف APK عند التشغيل اليدوي فقط (ملف `.github/workflows/android.yml`): افتح تبويب **Actions** في المستودع، ثم **Android build** ثم **Run workflow**، وبعد نجاح التشغيل افتحه، ثم **Artifacts** وحمّل `qasr-sharara-debug-apk`. الملف موقَّع بتوقيع التجربة (debug)، فيُثبَّت على الهاتف بعد السماح بالتثبيت من مصدر غير معروف. عند دفع تاغ يبدأ بـ`v` تُبنى نسختان موقّعتان وتُرفقان بصفحة الإصدار: `apk` للتثبيت المباشر و`aab` لمتجر Google Play.
 
 ## الأماكن الإضافية
 
@@ -79,7 +79,7 @@
 ./gradlew :android:assembleDebug      # الناتج: android/build/outputs/apk/debug/*.apk
 ```
 
-الإصدارات: Gradle 8.10.2، وAndroid Gradle Plugin 8.7.3، وكوتلن 2.0.21، وlibGDX 1.12.1، وminSdk 21، وtargetSdk 34، ومعرّف التطبيق `com.pugroups.charara`.
+الإصدارات: Gradle 8.13، وAndroid Gradle Plugin 8.13.2، وكوتلن 2.0.21، وlibGDX 1.14.2، وminSdk 21، وtargetSdk 36، ومعرّف التطبيق `com.pugroups.charara` (ونسخة التجربة `com.pugroups.charara.trial`).
 
 ## الاختبارات
 
