@@ -40,12 +40,13 @@ adb shell input tap 540 1530; sleep 8; shot 2_start
 adb shell input tap 540 1573; sleep 5; shot 3_level
 adb shell input keyevent KEYCODE_BACK; sleep 4; shot 4_backkey
 adb shell input keyevent KEYCODE_BACK; sleep 4; shot 5_backkey_again
-adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural; sleep 8
-adb shell input swipe 1 1200 600 1200 150; sleep 5; shot 6_backswipe
 adb shell input keyevent KEYCODE_HOME; sleep 5
-adb shell am start -W -n $P/$P.android.AndroidLauncher; sleep 10; shot 7_return
-adb shell am force-stop $P; sleep 2
-adb shell am start -W -n $P/$P.android.AndroidLauncher; sleep 25; shot 8_restart
+adb shell am start -W -n $P/$P.android.AndroidLauncher; sleep 8; shot 6_return
+adb shell am force-stop $P
+adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural; sleep 8
+adb shell am start -W -n $P/$P.android.AndroidLauncher; sleep 25
+adb shell input tap 540 1530; sleep 8; adb shell input tap 540 1573; sleep 5; shot 7_level2
+adb shell input swipe 1 1200 600 1200 150; sleep 4; shot 8_backswipe
 adb logcat -d > /tmp/lc.txt; grep -iE "FATAL|AndroidRuntime|libgdx|charara|16 ?kb|page size|dlopen" /tmp/lc.txt | tail -200 > /tmp/logcat.txt
 echo "RESULT crashes=$(grep -c 'FATAL EXCEPTION\|Fatal signal' /tmp/lc.txt)"
 adb emu kill
