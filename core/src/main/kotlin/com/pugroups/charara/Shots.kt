@@ -202,6 +202,9 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("fitr_levels", 30) { app.openModal(SeasonModal(app.season!!)) }
         step("season_over", 20) { app.closeModal(); app.peekSeason(); app.peekSeason(); app.goMap() }
         step("menu_full", 20) { app.homeMenu() }
+        step("notch", 12) { app.setNotch(5); app.openModal(NotchModal()) }
+        step("notch_map", 12) { app.closeModal() }
+        step("notch_off", 2) { app.setNotch(com.pugroups.charara.logic.Notch.AUTO) }
         step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_bolts", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && app.data.puzzles.nuts.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("challenge_busy", 25) { app.store.chalTs[0] = now() + HeartRules.CHALLENGE_REGEN_MS; app.store.chalTs[1] = now() + HeartRules.CHALLENGE_REGEN_MS; app.openModal(HeartsModal("قلوبك")) }

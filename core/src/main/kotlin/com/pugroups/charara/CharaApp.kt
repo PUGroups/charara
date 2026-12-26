@@ -1,5 +1,6 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Notch
 import com.pugroups.charara.logic.Heritage
 import com.badlogic.gdx.ApplicationAdapter
 import com.badlogic.gdx.Gdx
@@ -125,6 +126,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         campaign = Campaign(data.levels)
         prefs = Gdx.app.getPreferences("qasr.v1")
         store = restored(prefs.getString("store", null))
+        notch = Notch.valid(prefs.getInteger("notch", Notch.AUTO))
         sfx.muted = store.mute
         if (Heritage.refundPalaces(store)) save()
         platform.heartReminder(0L)
@@ -133,10 +135,33 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     }
 
     override fun resize(width: Int, height: Int) {
-        if (width > 0 && height > 0) ui.resize(width, height)
+        if (width > 0 && height > 0) ui.resize(width, height, notchPx())
+    }
+
+    // ---------- the camera strip ----------
+    /** See [Notch]. */
+    var notch = Notch.AUTO
+        private set
+
+    fun setNotch(mode: Int) {
+        notch = Notch.valid(mode)
+        prefs.putInteger("notch", notch)
+        prefs.flush()
+        fitNotch()
+    }
+
+    fun stepNotch(by: Int) = setNotch(Notch.step(notch, by, Gdx.graphics.safeInsetTop, Gdx.graphics.height))
+
+    private fun notchPx(): Int = Notch.inset(notch, Gdx.graphics.safeInsetTop, Gdx.graphics.height)
+
+    /** Some phones tell where the camera is only after the first frames, so this is asked on every frame. */
+    private fun fitNotch() {
+        val px = notchPx()
+        if (px != ui.inset && Gdx.graphics.width > 0 && Gdx.graphics.height > 0) ui.resize(Gdx.graphics.width, Gdx.graphics.height, px)
     }
 
     override fun render() {
+        fitNotch()
         val dt = if (shots != null) 1f / 30f else minOf(Gdx.graphics.deltaTime, 0.05f)
         if (shots != null) shotMs += 132L
         if (::sfx.isInitialized) sfx.pump()
@@ -437,6 +462,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             MenuItem("ألبوم المعالم", "book", "#8a6a2a") { goAlbum() },
             MenuItem("الإحصاءات", "podium", "#4f6fc0") { go(StatsScreen(this)) },
             MenuItem("النسخ الاحتياطي", "save", "#3a9d78") { openModal(BackupModal()) },
+            MenuItem("نوتش الكاميرا", "notch", "#5a7d8c") { openModal(NotchModal()) },
             if (!trial) null else MenuItem("معاينة المناسبات", "gift", "#c0662a") {
                 peekSeason()
                 goMap()

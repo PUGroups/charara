@@ -1,6 +1,7 @@
 package com.pugroups.charara
 
 import com.badlogic.gdx.graphics.Color
+import com.pugroups.charara.logic.Notch
 
 /** A card above the game that takes all taps. */
 abstract class Modal {
@@ -241,6 +242,25 @@ class MenuModal(
             card.button(if (confirmExit && sureExit) "اضغط مرة أخرى للتأكيد" else exitLabel, icon = "map", grave = confirmExit && sureExit) { if (confirmExit && !sureExit) sureExit = true else onExit.invoke() }
         }
         card.button(if (sure) "اضغط مرة أخرى للتأكيد" else newLabel, icon = if (confirmNew && exitLabel == null) "trash" else "restart", grave = exitLabel == null || sure) { if (confirmNew && !sure) sure = true else onNew() }
+        card.draw(ui)
+    }
+}
+
+/** How much room to leave for the phone's camera. Every choice shows at once behind the card. */
+class NotchModal : Modal() {
+    override fun back(app: CharaApp) = app.homeMenu()
+    override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        val m = app.notch
+        val card = CardLayout(600f)
+        card.title(ui, "نوتش الكاميرا", 44f)
+        card.para(ui, "إذا غطّت الكاميرا العملات أو الأزرار، فأنزل الشاشة قليلًا.", 25f, Pal.MUTED)
+        card.space(6f)
+        card.button("تلقائي حسب هاتفك", m == Notch.AUTO, icon = if (m == Notch.AUTO) "check" else "") { app.setNotch(Notch.AUTO) }
+        card.button("ملء الشاشة كلها", m == Notch.FULL, icon = if (m == Notch.FULL) "check" else "") { app.setNotch(Notch.FULL) }
+        card.para(ui, if (m > 0) "ضبط يدوي: $m من ${Notch.MAX}" else "أو اضبطه بيدك:", 26f, if (m > 0) Pal.GOLD else Pal.INK)
+        card.buttons2("أنزل الشاشة", { app.stepNotch(1) }, "ارفع الشاشة", { app.stepNotch(-1) })
+        card.space(4f)
+        card.button("تم", icon = "check") { app.homeMenu() }
         card.draw(ui)
     }
 }
