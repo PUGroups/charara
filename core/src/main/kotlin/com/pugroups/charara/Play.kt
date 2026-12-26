@@ -41,6 +41,8 @@ interface GameHost {
     val placePrice: Int get() = 0
     /** A hint has just been paid for. */
     fun spentCoins(n: Int) {}
+    /** A hint was given, or something was bought: for the statistics. */
+    fun count(hint: Boolean) {}
 }
 
 /** What a game may ask of the screen that hosts it. */
@@ -71,7 +73,7 @@ class GameApi(val app: CharaApp, private val host: GameHost) {
             return false
         }
         if (!give()) return false
-        if (st.payCoins(price)) { app.save(); host.spentCoins(price) }
+        if (st.payCoins(price)) { host.count(false); app.save(); host.spentCoins(price) }
         return true
     }
 
@@ -109,6 +111,7 @@ class GameApi(val app: CharaApp, private val host: GameHost) {
             return false
         }
         if (!give()) return false
+        host.count(true)
         if (price > 0 && st.payCoins(price)) {
             app.save()
             host.spentCoins(price)
@@ -197,20 +200,32 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
 
     override fun onWin(stars: Int, note: String?) {
         if (challenge != null) { app.challengeWon(note); return }
+        app.store.stat(level.id).won++
         forget()
         app.finish(index, stars, note)
     }
     override fun onLose(note: String?) {
         if (challenge != null) { app.challengeLost(note); return }
+        app.store.stat(level.id).lost++
         keep(true)
         ended = true
         app.failed(index, note)
     }
 
-    fun forget() { ended = true; if (challenge == null) app.store.keep(level.id, emptyMap()) }
+    // ---------- how the level went ----------
+    private var played = 0f
+    override fun count(hint: Boolean) { if (challenge == null) app.store.stat(level.id).let { if (hint) it.hints++ else it.bought++ } }
+    private fun clockIn() {
+        if (challenge != null || played < 1f) return
+        app.store.stat(level.id).secs += played.toInt()
+        played -= played.toInt()
+    }
+
+    fun forget() { clockIn(); ended = true; if (challenge == null) app.store.keep(level.id, emptyMap()) }
 
     /** Keeps the progress in this level for the next time it is opened. False when this kind of level keeps none. */
     fun keep(lost: Boolean = false): Boolean {
+        if (!ended) clockIn()
         if (challenge != null || ended) return false
         val k = try { game?.keep(lost) } catch (e: Exception) { null } ?: return false
         app.store.keep(level.id, if (k.isEmpty()) k else k + ("mk" to Keep.mark(level, app.data)))
@@ -224,6 +239,15 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     override fun spentCoins(n: Int) { spentT = 2.6f; spentN = n }
 
     override fun show() {
+        makeGame()
+        // the lesson comes by itself once for each kind, and not to those who have won such a level
+        val t = level.type
+        if (app.scripted || t == LevelType.ATTIC || t.key in app.store.seen) return
+        app.store.seen.add(t.key)
+        if (app.data.levels.none { it.type == t && app.store.done(it.id) }) app.openModal(HowModal(t))
+    }
+
+    private fun makeGame() {
         val a = GameApi(app, this)
         api = a
         if (challenge != null) { game = challenge.make(a); return }
@@ -274,7 +298,11 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         }
         drawHeader(ui, g)
         drawSpent(ui, dt)
-        if (!touched && ui.enabled && ui.ptr.down && ui.ptr.downY > HEADER_H) touched = true
+        if (!touched && ui.enabled && ui.ptr.down && ui.ptr.downY > HEADER_H) {
+            touched = true
+            if (challenge == null) app.store.stat(level.id).tries++
+        }
+        if (touched && ui.enabled && !ended) played += dt
         introT += dt
         // the attic opens with its own story card, so the band would only cover it
         if (introT < INTRO_SEC && level.type != LevelType.ATTIC) banner(ui)

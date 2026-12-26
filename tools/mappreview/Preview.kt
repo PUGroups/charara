@@ -128,6 +128,7 @@ fun main(args: Array<String>) {
         "birds" -> birdsMain(args)
         "boards" -> boardsMain(args)
         "one" -> oneMain(args)
+        "how" -> howMain(args)
         else -> sheetMain(args)
     }
 }
@@ -275,4 +276,17 @@ private fun boardsMain(args: Array<String>) {
         ImageIO.write(sheet, "png", File(out, "${name}_sheet.png"))
         println("board $name done")
     }
+}
+
+/** `how <out dir> [seconds]`: the lessons of all kinds, four to a row, at that second of their loop. */
+private fun howMain(args: Array<String>) {
+    val out = File(args.getOrElse(1) { "/tmp/how" }); out.mkdirs()
+    val t = args.getOrElse(2) { "1.6" }.toFloat()
+    val n = com.pugroups.charara.MorePreviewApi.lessons()
+    val img = BufferedImage(4 * 540, (n.size + 3) / 4 * 320, BufferedImage.TYPE_INT_ARGB)
+    val g = graphics(img)
+    val p = AwtPainter(g, 9999f, t)
+    for (i in n.indices) com.pugroups.charara.MorePreviewApi.lesson(p, i, i % 4 * 540 + 270f, i / 4 * 320 + 160f, t)
+    for (k in 0..1) { g.color = java.awt.Color(0x8cbf5a); g.fillRect(k * 1080 + 1080, 5 * 320, 1080, 320); com.pugroups.charara.MorePreviewApi.season(p, k, 1080f + k * 540f, 1600f, 540f, t) }
+    g.dispose(); ImageIO.write(img, "png", File(out, "how_$t.png"))
 }

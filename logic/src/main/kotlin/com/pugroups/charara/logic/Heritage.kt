@@ -58,6 +58,14 @@ object Heritage {
 
     fun site(id: String): Site? = sites.firstOrNull { it.id == id }
 
+    // ---------- the album: a page for each country ----------
+    const val ALBUM_COINS = 3
+    const val ALBUM_STARS = 2
+    private val byCountry: Map<String, List<Site>> by lazy { sites.groupBy { it.id.substringBefore('.') } }
+    fun of(country: String): List<Site> = byCountry[country] ?: emptyList()
+    fun complete(store: Store, s: Site): Boolean = level(store, s) >= s.steps
+    fun complete(store: Store, country: String): Boolean = of(country).let { l -> l.isNotEmpty() && l.all { complete(store, it) } }
+
     private fun key(s: Site) = "h." + s.id
 
     /** Restoration stages done, or cards owned. */

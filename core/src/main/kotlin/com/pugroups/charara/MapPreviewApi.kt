@@ -27,3 +27,15 @@ object MapPreviewApi {
     fun birdNames(): List<String> = Birds.kinds.map { it.name }
     fun bird(p: Painter, kind: Int, x: Float, y: Float, dir: Float, s: Float, phase: Float) = Birds.draw(p, Birds.kinds[kind], x, y, dir, s, phase)
 }
+
+/** The same for the lessons and the season's pictures. */
+object MorePreviewApi {
+    fun lessons(): List<String> = LevelType.values().map { it.key }
+    fun lesson(p: Painter, i: Int, cx: Float, cy: Float, t: Float) = HowArt.draw(p, LevelType.values()[i], cx, cy, t)
+    fun season(p: Painter, k: Int, x: Float, y: Float, w: Float, t: Float) {
+        val kind = com.pugroups.charara.logic.Season.Kind.values()[k]
+        SeasonArt.garland(p, kind, x, w, y + 30f, t)
+        for (i in 0..3) SeasonArt.roadside(p, kind, x + 80f + i * 90f, y + 260f, i, t)
+        SeasonArt.sign(p, kind, x + 480f, y + 210f, 2f, t)
+    }
+}

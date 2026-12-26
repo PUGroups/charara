@@ -179,6 +179,29 @@ class ShotRunner(private val app: CharaApp, private val plan: ShotPlan) {
         step("kept_fail", 60) { (app.screen as PlayScreen).onLose("عشر لمسات خاطئة. ابحث بعينيك أولًا ثم المس.") }
         step("kept_fail_on", 160) { app.closeModal(); app.startLevel(firstOf(LevelType.HIDDEN)) }
         step("kept_menu", 10) { (app.screen as PlayScreen).let { app.pauseMenu(it.index, true, it.keep()) } }
+        // the lessons, the daily road, the album, the statistics and the seasons
+        for (k in listOf(LevelType.MATCH3, LevelType.PLANKS, LevelType.BUS, LevelType.WORDS)) step("how_" + k.key, 50) { app.closeModal(); app.openModal(HowModal(k)) }
+        step("daily_road", 30) { app.closeModal(); app.goMap(); app.store.dailyDay = localDay() - 1; app.store.dailyStreak = 3; app.openModal(DailyModal()) }
+        step("daily_taken", 30) { app.store.claimDaily(localDay(), now()) }
+        step("album_part", 40) { app.closeModal(); app.store.bonus += 3000; app.mapCountry = 0; val h = com.pugroups.charara.logic.Heritage; h.of("algeria").take(4).forEach { x -> repeat(3) { h.buy(app.store, x) } }; app.mapCountry = 1; app.goAlbum() }
+        step("album_full", 40) { val h = com.pugroups.charara.logic.Heritage; h.of("egypt").forEach { x -> repeat(3) { h.buy(app.store, x) } }; app.mapCountry = 2; app.goAlbum() }
+        step("album_grey", 40) { app.store.own.keys.removeAll { it.startsWith("h.palestine") }; app.mapCountry = d.countries.indexOfFirst { it.id == "palestine" }; app.goAlbum() }
+        step("album_card", 30) { app.openModal(HeritageModal("palestine.acre")) }
+        step("stats_hard", 30) {
+            app.closeModal()
+            for (i in 0 until 60) app.store.stat(d.levels[i * 7].id).apply { tries += 2 + i % 5; lost += i % 4; left += i % 3; hints += i % 6; bought += i % 2; won++; secs += 40 + i * 13 }
+            app.go(StatsScreen(app))
+        }
+        step("stats_kinds", 30) { (app.screen as StatsScreen).demoTab() }
+        step("ramadan_map", 40) { app.peekSeason(); app.mapCountry = 2; app.goMap() }
+        step("ramadan_levels", 30) { val s = app.season!!; for (k in 0 until 9) app.store.winSeason(s, k); app.openModal(SeasonModal(s)) }
+        step("ramadan_play", 90) { app.startSeason(app.season!!, 5) }
+        step("ramadan_won", 30) { app.challengeWon("") }
+        step("ramadan_menu", 20) { app.startSeason(app.season!!, 2); app.challengeMenu() }
+        step("fitr_map", 40) { app.peekSeason(); app.mapCountry = 1; app.goMap() }
+        step("fitr_levels", 30) { app.openModal(SeasonModal(app.season!!)) }
+        step("season_over", 20) { app.closeModal(); app.peekSeason(); app.peekSeason(); app.goMap() }
+        step("menu_full", 20) { app.homeMenu() }
         step("tall_tubes", 25) { app.closeModal(); val i = d.levels.indexOfFirst { it.type == LevelType.WATER && app.data.puzzles.water.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("tall_bolts", 25) { val i = d.levels.indexOfFirst { it.type == LevelType.NUTS && app.data.puzzles.nuts.getOrNull(it.ref)?.cap == 10 }; if (i >= 0) { unlockTo(i); app.startLevel(i) } }
         step("challenge_busy", 25) { app.store.chalTs[0] = now() + HeartRules.CHALLENGE_REGEN_MS; app.store.chalTs[1] = now() + HeartRules.CHALLENGE_REGEN_MS; app.openModal(HeartsModal("قلوبك")) }

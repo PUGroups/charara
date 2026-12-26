@@ -35,11 +35,18 @@ object HeartRules {
     const val CHALLENGE_REGEN_MS = 20L * 60_000L
 }
 
-/** The daily reward: more coins for every day in a row, up to the seventh. */
+/** One thing the daily reward gives: 'c' coins, 's' stars, 'h' hearts. */
+class Gift(val kind: Char, val amount: Int)
+
+/** The daily reward: a road of seven days that ends at a chest and starts again. A missed day goes back to its beginning. */
 object DailyRules {
     const val PUZZLE_COINS = 30
-    private val COINS = intArrayOf(5, 8, 10, 12, 15, 18, 25)
-    fun coins(streak: Int): Int = COINS[(streak - 1).coerceIn(0, COINS.size - 1)]
+    val WEEK: List<List<Gift>> = listOf(
+        listOf(Gift('c', 1)), listOf(Gift('c', 2)), listOf(Gift('s', 1)), listOf(Gift('c', 3)), listOf(Gift('h', 1)), listOf(Gift('s', 2)),
+        listOf(Gift('c', 3), Gift('s', 3), Gift('h', HeartRules.MAX))
+    )
+    /** The place of a streak on the road, 0..6. */
+    fun step(streak: Int): Int = (streak - 1).coerceAtLeast(0) % WEEK.size
 }
 
 /**

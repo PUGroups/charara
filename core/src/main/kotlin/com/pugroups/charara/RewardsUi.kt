@@ -2,6 +2,7 @@ package com.pugroups.charara
 
 import com.badlogic.gdx.Gdx
 import com.pugroups.charara.logic.DailyRules
+import com.pugroups.charara.logic.Gift
 import com.pugroups.charara.logic.HeartRules
 import com.pugroups.charara.logic.Rng
 import com.pugroups.charara.logic.SpinResult
@@ -251,18 +252,45 @@ internal fun localDay(now: Long = System.currentTimeMillis()): Int =
 
 /** The daily reward: coins that grow with the days played in a row. */
 class DailyModal : Modal() {
+    private var t = 0f
+    private fun words(g: Gift) = when (g.kind) { 'c' -> coinsAr(g.amount); 's' -> if (g.amount == 1) "نجمة" else if (g.amount == 2) "نجمتان" else "${g.amount} نجوم"; else -> if (g.amount >= HeartRules.MAX) "كل القلوب" else "قلب" }
+
+    private fun sign(ui: Ui, g: Gift, x: Float, y: Float, s: Float) = when (g.kind) {
+        'c' -> Kit.coin(UiPainter(ui), x, y, s)
+        's' -> ui.icon("star", x, y, s, Pal.hex("#ffd34e"))
+        else -> Kit.heart(UiPainter(ui), x, y, s, Pal.hex("#ee4f64"))
+    }
+
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
+        t += dt
         val st = app.store
         val day = localDay()
         val ready = st.dailyReady(day)
-        val streak = if (ready) st.nextStreak(day) else st.dailyStreak
-        val card = CardLayout(600f)
+        val step = DailyRules.step(if (ready) st.nextStreak(day) else st.dailyStreak)
+        val card = CardLayout(650f)
         card.title(ui, "المكافأة اليومية", 44f)
-        card.para(ui, "اليوم " + streak + " على التوالي", 28f, Pal.INK, Fonts.BOLD)
-        card.para(ui, if (ready) "مكافأتك: " + DailyRules.coins(streak) + " من العملات" else "أخذتَ مكافأة اليوم. عُد غدًا.", 26f, Pal.INK)
-        card.para(ui, "تزيد المكافأة كل يوم حتى اليوم السابع، وتبدأ من جديد إذا فاتك يوم.", 22f, Pal.MUTED)
+        /** One day of the road; the chest of the last day is as wide as the row. */
+        fun box(u: Ui, k: Int, x: Float, y: Float, w: Float, h: Float) {
+            val got = k < step || (k == step && !ready)
+            val now = k == step && ready
+            val g = if (now) 3f + 2f * sin(t * 5f) else 0f
+            if (now) u.glow(x + w / 2f, y + h / 2f, w * 0.8f, Pal.GOLD, 0.35f)
+            u.card(x - g, y - g, w + 2 * g, h + 2 * g, 20f, Pal.hex(if (got) "#24402c" else if (now) "#5a3d12" else "#33241a"), if (now) Pal.GOLD else Pal.hex(if (got) "#3fae70" else "#5a4530"), 3f)
+            u.text("اليوم " + (k + 1), x + w / 2f, y + 24f, 21f, if (now) Pal.GOLD else Pal.MUTED, Al.C, Fonts.MED)
+            val gifts = DailyRules.WEEK[k]
+            for ((i, gift) in gifts.withIndex()) {
+                val gx = x + w / 2f + (gifts.size - 1) * 88f - i * 176f
+                sign(u, gift, gx, y + 66f, 46f)
+                u.text(words(gift), gx, y + 112f, 21f, Pal.INK, Al.C, Fonts.MED)
+            }
+            if (got) { u.circle(x + 22f, y + 22f, 16f, Pal.hex("#3fae70")); Kit.check(UiPainter(u), x + 22f, y + 22f, 18f, Pal.WHITE) }
+        }
+        for (r in 0..1) card.custom(136f) { u, x, y, w -> val bw = (w - 24f) / 3f; for (c in 0..2) box(u, r * 3 + c, x + w - (c + 1) * bw - c * 12f, y, bw, 136f) }
+        card.custom(136f) { u, x, y, w -> box(u, 6, x, y, w, 136f) }
+        card.para(ui, if (ready) "عُد كل يوم حتى تصل إلى الصندوق. إذا فاتك يوم تبدأ من اليوم الأول." else "أخذتَ مكافأة اليوم. عُد غدًا.", 23f, Pal.MUTED)
         card.button("خذ المكافأة", true, ready, icon = "gift") {
-            if (st.claimDaily(day) > 0) { app.save(); app.sfx.wheelWin() }
+            val g = st.claimDaily(day, System.currentTimeMillis())
+            if (g.isNotEmpty()) { app.save(); app.sfx.wheelWin(); app.toast("ربحت: " + g.joinToString("، ") { words(it) } + ".", 3f) }
             app.closeModal()
         }
         val solved = st.puzzleSolved(day)
