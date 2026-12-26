@@ -51,13 +51,14 @@ class AlbumScreen(private val app: CharaApp, private var at: Int) : Screen {
             val y = gridTop + i / 2 * (ch + 14f)
             val level = Heritage.level(store, s)
             val done = level >= s.steps
+            val bright = done || s.mosque
             val dy = if (ui.held(x, y, cw, ch)) 3f else 0f
             ui.rrect(x, y + 6f, cw, ch, 24f, Pal.BLACK, 0.4f)
-            ui.card(x, y + dy, cw, ch, 24f, Pal.hex(if (done) "#fff3da" else "#cdbfa6"), if (done) Pal.GOLD else Pal.hex("#8a7450"), 4f)
+            ui.card(x, y + dy, cw, ch, 24f, Pal.hex(if (bright) "#fff3da" else "#cdbfa6"), if (done) Pal.GOLD else Pal.hex("#8a7450"), 4f)
             // the picture: sky, ground and the place itself, as large as fits
             val ph = ch - 84f
-            ui.gradV(x + 12f, y + dy + 14f, cw - 24f, ph * 0.8f, Pal.hex(if (done) "#8fd0ee" else "#aab4b6"), Pal.hex(if (done) "#e8f6fb" else "#d6d6cc"))
-            ui.rect(x + 12f, y + dy + 14f + ph * 0.8f, cw - 24f, ph * 0.2f, Pal.hex(if (done) "#e4cc92" else "#c0b496"))
+            ui.gradV(x + 12f, y + dy + 14f, cw - 24f, ph * 0.8f, Pal.hex(if (bright) "#8fd0ee" else "#aab4b6"), Pal.hex(if (bright) "#e8f6fb" else "#d6d6cc"))
+            ui.rect(x + 12f, y + dy + 14f + ph * 0.8f, cw - 24f, ph * 0.2f, Pal.hex(if (bright) "#e4cc92" else "#c0b496"))
             val b = LandmarkBounds.of(s.id)
             val k = min((cw - 48f) / (b[1] - b[0]), (ph - 26f) / (b[3] - b[2]))
             val bx = x + cw / 2f - (b[0] + b[1]) / 2f * k
