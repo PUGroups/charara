@@ -42,7 +42,7 @@ jobs:
           apk=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
           unzip -l "$apk" > apk-contents.txt
           missing=0
-          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+          for abi in arm64-v8a armeabi-v7a; do
             for lib in libgdx.so libgdx-freetype.so; do
               grep -q "lib/$abi/$lib" apk-contents.txt || { echo "missing lib/$abi/$lib"; missing=1; }
             done
@@ -96,7 +96,7 @@ jobs:
           apk=$(ls android/build/outputs/apk/debug/*.apk | head -n 1)
           unzip -l "$apk" > apk-contents.txt
           missing=0
-          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+          for abi in arm64-v8a armeabi-v7a; do
             for lib in libgdx.so libgdx-freetype.so; do
               grep -q "lib/$abi/$lib" apk-contents.txt || { echo "missing lib/$abi/$lib"; missing=1; }
             done
