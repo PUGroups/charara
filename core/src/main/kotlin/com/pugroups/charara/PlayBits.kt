@@ -148,6 +148,9 @@ internal class Mistakes(private val api: GameApi, private val max: Int, private 
         return false
     }
 
+    /** Goes on with the mistakes made before; there is always one more to make. */
+    fun resume(before: Int) { n = before.coerceIn(0, max - 1) }
+
     /** Call on every frame: the level is lost a moment after the last mistake, so that it can be seen. */
     fun tick(dt: Float) {
         if (left < 0f) return

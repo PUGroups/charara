@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.Trivia
 import com.pugroups.charara.logic.TriviaLevel
 import com.pugroups.charara.logic.TriviaState
@@ -59,6 +62,13 @@ class TriviaView(private val api: GameApi, private val cfg: TriviaLevel) : GameV
         if (stars < 3) parts.add("للنجوم الثلاث: لا تزد على خطأ أو تلميح واحد.")
         api.win(stars, parts.joinToString(" "))
     }
+
+    /** After a loss there are two mistakes to make again, but those made still count for the stars. */
+    override fun keep(lost: Boolean): Kept {
+        val k = Trivia.keep(st)
+        return if (k.isEmpty() || !lost) k else k + mapOf("w" to 0, "h" to st.mistakes())
+    }
+    override fun resume(j: J) { Trivia.resume(st, j); st.wrong = st.wrong.coerceIn(0, Trivia.WRONG_MAX - 1); count() }
 
     override fun hint(): Boolean {
         if (over || st.solved) return false

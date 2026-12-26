@@ -1,5 +1,9 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Trail
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.Rng
 import com.pugroups.charara.logic.TileCfg
@@ -37,6 +41,8 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
     /** Which picture each kind has. */
     private val pictures = Rng(cfg.seed + 2).shuffle(PICTURES.indices.toMutableList())
 
+    private val trail = Trail()
+
     init {
         api.title(api.level.name)
         api.enableHint(true)
@@ -45,7 +51,7 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
     private fun restart() {
         game = TrayGame(puzzle.tray)
         shelf.clear(); shelfX.clear(); takenAt.clear(); shookAt.clear(); backAt.clear(); past.clear(); bursts.clear(); bits.clear()
-        over = false; finishAt = -1f; hint = -1; undos = 1; shuffles = 0; startAt = t
+        over = false; finishAt = -1f; hint = -1; trail.clear(); undos = 1; shuffles = 0; startAt = t
         api.sfx.swap()
     }
 
@@ -55,6 +61,7 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
         if (gone == null) { shookAt[i] = t; api.sfx.jam(); return }
         val last = shelf.indexOfLast { game.kinds[it] == game.kinds[i] }
         shelf.add(if (last < 0) shelf.size else last + 1, i)
+        trail.add(game.keep())
         takenAt[i] = t
         backAt.remove(i)
         if (hint == i) hint = -1
@@ -70,6 +77,8 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
         shelf.remove(i as Any)
         backAt[i] = t to (shelfX.remove(i) ?: 360f)
         undos--
+        trail.cut(game.n - game.left)
+        trail.add(game.keep())
         api.sfx.swap()
     }
 
@@ -79,8 +88,21 @@ class TilesView(private val api: GameApi, private val cfg: TileCfg) : GameView()
     private fun shuffle(): Boolean {
         if (!game.shuffle(rng)) { api.toast("لا يمكن الخلط الآن."); return false }
         shuffles++; shuffledAt = t; hint = -1
+        trail.add(game.keep())
         api.sfx.swap()
         return true
+    }
+
+    override fun keep(lost: Boolean): Kept {
+        val k = from(trail, lost, hints, game::good)
+        return if (k.isEmpty()) k else k + mapOf("sh" to shuffles, "u" to if (lost) 1 else undos)
+    }
+    override fun resume(j: J) {
+        game.resume(j)
+        shelf.addAll(game.tray)
+        for (i in shelf) takenAt[i] = -10f
+        hints = j["hn"].int; shuffles = j["sh"].int; undos = j["u"].int.coerceIn(0, 1)
+        trail.add(game.keep())
     }
 
     override fun hint(): Boolean {

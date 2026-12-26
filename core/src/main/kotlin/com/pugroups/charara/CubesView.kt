@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.CubeCfg
 import com.pugroups.charara.logic.CubeDirs
@@ -79,6 +82,17 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
     private fun at(x: Int, y: Int, z: Int): Int {
         for (k in 0 until n) if (!game.gone[k]) { val c = puzzle.cubes[k]; if (c.x == x && c.y == y && c.z == z) return k }
         return -1
+    }
+
+    override fun keep(lost: Boolean): Kept =
+        if (game.won || (game.gone.none { it } && wrong.n == 0 && hints == 0)) emptyMap()
+        else mapOf("g" to Keep.bits(game.gone), "hn" to hints, "w" to if (lost) 0 else wrong.n)
+    override fun resume(j: J) {
+        Keep.bits(j["g"], game.gone)
+        require(!game.won)
+        for (i in 0 until n) if (game.gone[i]) goneAt[i] = -100f
+        hints = j["hn"].int
+        wrong.resume(j["w"].int)
     }
 
     override fun hint(): Boolean {

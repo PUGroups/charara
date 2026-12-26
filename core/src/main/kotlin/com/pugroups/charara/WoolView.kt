@@ -1,5 +1,9 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Trail
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.WoolCfg
 import com.pugroups.charara.logic.WoolGame
@@ -42,6 +46,8 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
     private var swingX = 0f; private var swingY = 0f
     private var lastX = 0f; private var lastY = 0f; private var dragged = false
 
+    private val trail = Trail()
+
     init {
         api.title(api.level.name)
         api.enableHint(true)
@@ -57,7 +63,7 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
         game = WoolGame(puzzle); shown = game.copy()
         move = null; next.clear(); hops = emptyList(); bits.clear()
         over = false; finishAt = -1f; hint = -1; startAt = t; spin = view(); swingX = 0f; swingY = 0f
-        cameAt.fill(t)
+        cameAt.fill(t); trail.clear()
         api.sfx.swap()
     }
 
@@ -74,6 +80,7 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
         }
         if (hint == part) hint = -1
         move = m; movedAt = t
+        trail.add(game.keep())
         api.sfx.swap()
     }
 
@@ -95,6 +102,14 @@ class WoolView(private val api: GameApi, private val cfg: WoolCfg) : GameView() 
         if (game.won) { over = true; finishAt = t + 0.9f; api.sfx.win() }
         else if (game.lost) { over = true; finishAt = t + 0.7f }
         else while (next.isNotEmpty() && move == null) { val p = next.removeAt(0); if (game.color(p) >= 0) tap(p) }
+    }
+
+    override fun keep(lost: Boolean): Kept = from(trail, lost, hints, game::good)
+    override fun resume(j: J) {
+        game.resume(j)
+        shown = game.copy()
+        hints = j["hn"].int
+        trail.add(game.keep())
     }
 
     override fun hint(): Boolean {

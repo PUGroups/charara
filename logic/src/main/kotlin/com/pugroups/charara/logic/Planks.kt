@@ -177,10 +177,29 @@ class PlankGame(val puzzle: PlankPuzzle) {
             moved[moved.entries.first { it.value == j }.key] = hole
         }
         settle()
+        made.add(j); made.add(hole)
         return true
     }
 
     val lost get() = !won && free <= 0
+
+    /** Every move so far: screw, hole, screw, hole... */
+    private val made = ArrayList<Int>()
+
+    /** The state to go on from later; null when it needs holes that were bought (or all is done). */
+    fun keep(): Kept? = if (won || moved.values.any { it < -puzzle.cfg.spare } || copy().also { it.spare = puzzle.cfg.spare }.lost) null
+        else mapOf("d" to made.size, "l" to made.toList())
+
+    fun resume(j: J) {
+        val list = Keep.ints(j["l"])
+        // it may have been played with more holes than there are now
+        spare = puzzle.cfg.spare + PlankCfg.MORE
+        for (i in 0 until list.size / 2) require(tap(list[2 * i], list[2 * i + 1]))
+        spare = puzzle.cfg.spare
+        require(!won && !lost)
+    }
+
+    fun good(k: Kept): Boolean = PlankGame(puzzle).also { it.resume(J(k)) }.solve(700) != null
 
     fun copy(): PlankGame {
         val g = PlankGame(puzzle)

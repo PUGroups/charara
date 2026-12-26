@@ -1,5 +1,9 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Trail
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.BandCfg
 import com.pugroups.charara.logic.BusCfg
 import com.pugroups.charara.logic.CubeCfg
@@ -149,6 +153,18 @@ abstract class GameView {
     open fun hint(): Boolean = false
     /** Seconds until the hint button works again (0 when ready). */
     open fun hintLeft(): Int = 0
+    /**
+     * What to go on from when the level is opened again: empty when nothing was done, null when this kind keeps nothing (few moves,
+     * or a clock). With `lost` the level was just lost: the state must be one that can still be won. Bought places are not kept.
+     */
+    open fun keep(lost: Boolean): Kept? = null
+    /** Goes on from what [keep] gave. Throws when it does not fit; the level then starts anew. */
+    open fun resume(j: J) {}
+    /** For the games with places: a state out of the trail, and how many hints were used. */
+    protected fun from(trail: Trail, lost: Boolean, hints: Int, good: (Kept) -> Boolean): Kept {
+        val k = if (lost) trail.best(good) else trail.last()
+        return if (k.isEmpty() || (k["d"] == 0 && hints == 0)) emptyMap() else k + ("hn" to hints)
+    }
     open fun dispose() {}
     /** Back key / back button: return true when the game used it (a sheet was closed, say). */
     open fun onBack(): Boolean = false
@@ -176,8 +192,30 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     /** The player has touched the level itself (not the header). */
     private var touched = false
 
-    override fun onWin(stars: Int, note: String?) { if (challenge != null) app.challengeWon(note) else app.finish(index, stars, note) }
-    override fun onLose(note: String?) { if (challenge != null) app.challengeLost(note) else app.failed(index, note) }
+    /** The level is over (or starts anew), so there is nothing more to keep. */
+    private var ended = false
+
+    override fun onWin(stars: Int, note: String?) {
+        if (challenge != null) { app.challengeWon(note); return }
+        forget()
+        app.finish(index, stars, note)
+    }
+    override fun onLose(note: String?) {
+        if (challenge != null) { app.challengeLost(note); return }
+        keep(true)
+        ended = true
+        app.failed(index, note)
+    }
+
+    fun forget() { ended = true; if (challenge == null) app.store.keep(level.id, emptyMap()) }
+
+    /** Keeps the progress in this level for the next time it is opened. False when this kind of level keeps none. */
+    fun keep(lost: Boolean = false): Boolean {
+        if (challenge != null || ended) return false
+        val k = try { game?.keep(lost) } catch (e: Exception) { null } ?: return false
+        app.store.keep(level.id, if (k.isEmpty()) k else k + ("mk" to Keep.mark(level, app.data)))
+        return true
+    }
     override fun changeTitle(t: String) { title = t }
     override fun changePill(t: String) { pill = t }
     override fun changeHint(on: Boolean) { hintOn = on }
@@ -188,7 +226,21 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     override fun show() {
         val a = GameApi(app, this)
         api = a
-        game = if (challenge != null) challenge.make(a) else makeGameView(a, level, app.data)
+        if (challenge != null) { game = challenge.make(a); return }
+        game = makeGameView(a, level, app.data)
+        val k = app.store.kept[level.id] ?: return
+        val g = game ?: return
+        try {
+            val j = J(k)
+            require(j["mk"].int == Keep.mark(level, app.data)) { "another board" }
+            g.resume(j)
+            a.toast("أكملتَ من حيث توقفت.", 2.4f)
+        } catch (e: Exception) {
+            // it was kept on a board that has changed since: the level starts anew
+            app.store.keep(level.id, emptyMap())
+            g.dispose()
+            game = makeGameView(a, level, app.data)
+        }
     }
 
     override fun hide() {
@@ -205,7 +257,7 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     private fun givesUp(): Boolean = challenge == null && level.type != LevelType.ATTIC && touched && introT > GIVE_UP_SEC
 
     override fun back(): Boolean {
-        if (game?.onBack() != true) { if (challenge != null) app.challengeMenu() else app.pauseMenu(index, givesUp()) }
+        if (game?.onBack() != true) { if (challenge != null) app.challengeMenu() else app.pauseMenu(index, givesUp(), keep()) }
         return true
     }
 

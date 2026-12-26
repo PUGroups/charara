@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.BlockHint
 import com.pugroups.charara.logic.BlockPlay
 import com.pugroups.charara.logic.BlocksCfg
@@ -47,11 +50,22 @@ class BlocksView(private val api: GameApi, private val cfg: BlocksCfg) : GameVie
     private fun fresh(): BlocksGame = BlocksGame(cfg.target, cfg.seed, cfg.prefill, cfg.par)
 
     private fun restart() {
-        game = fresh()
+        game = fresh(); log.clear()
         gone.clear(); popups.clear(); drag = -1; back = -1; hint = null; over = false; lost = false; finishAt = -1f
         for (r in 0 until 8) for (c in 0 until 8) placedAt[r][c] = -10f
         for (i in 0 until 3) appear[i] = t
         api.sfx.swap()
+    }
+
+    /** Every piece put down so far: slot, row, column. The same pieces come again in the same order. */
+    private val log = ArrayList<Int>()
+    /** A full board leads nowhere, so after a loss the level starts anew. */
+    override fun keep(lost: Boolean): Kept =
+        if (lost || game.won || game.over || log.isEmpty()) emptyMap() else mapOf("l" to log.toList(), "hn" to game.hints)
+    override fun resume(j: J) {
+        for (m in Keep.ints(j["l"]).chunked(3)) { require(game.place(m[0], m[1], m[2]) != null); log.addAll(m) }
+        require(!game.won && !game.over)
+        game.hints = j["hn"].int
     }
 
     override fun hint(): Boolean {
@@ -86,6 +100,7 @@ class BlocksView(private val api: GameApi, private val cfg: BlocksCfg) : GameVie
     private fun drop(slot: Int, r: Int, c: Int) {
         val piece: Piece? = game.tray[slot]
         val play: BlockPlay = game.place(slot, r, c) ?: return
+        log.add(slot); log.add(r); log.add(c)
         val g = lastGeo ?: return
         hint = null
         for (cell in play.clear.cells) gone.add(Gone(g.x0 + cell[1] * g.cs, g.y0 + cell[0] * g.cs, cell[2], t))

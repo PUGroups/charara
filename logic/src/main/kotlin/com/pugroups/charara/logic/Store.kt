@@ -50,6 +50,15 @@ class Store {
     var skyToday = 0
     /** A test switch (gear menu): every level and every story room of the palaces is open, so the far countries can be reached at once. */
     var openAll = false
+    /** The progress inside levels that were left before their end: level id -> what the game keeps (see [Keep]). The oldest go first. */
+    val kept = LinkedHashMap<String, Kept>()
+
+    fun keep(id: String, k: Kept) {
+        kept.remove(id)
+        if (k.isEmpty()) return
+        kept[id] = k
+        while (kept.size > MAX_KEPT) kept.remove(kept.keys.first())
+    }
 
     fun earned(): Int = lv.values.sumOf { it.s }
     fun owns(slotId: String): Boolean = own[slotId]?.isNotEmpty() == true
@@ -242,13 +251,14 @@ class Store {
                 "v" to VERSION, "lv" to lvm, "spent" to spent, "bonus" to bonus, "own" to own, "areas" to areas.toList(),
                 "pal" to palace, "room" to room, "mute" to mute,
                 "co" to coins, "hp" to hearts, "hts" to heartTs, "wl" to wheelLeft, "wts" to wheelTs,
-                "cts" to chalTs.toList(), "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll, "dd" to dailyDay, "ds" to dailyStreak, "pd" to puzzleDay
+                "cts" to chalTs.toList(), "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll, "dd" to dailyDay, "ds" to dailyStreak, "pd" to puzzleDay, "kp" to kept
             )
         )
     }
 
     companion object {
         const val VERSION = 2
+        const val MAX_KEPT = 40
 
         /** True when the text is a saved game (used before a backup replaces the progress). */
         fun isSave(text: String): Boolean = try {
@@ -292,6 +302,7 @@ class Store {
             s.dailyDay = o["dd"].int(-1)
             s.dailyStreak = maxOf(0, o["ds"].int(0))
             s.puzzleDay = o["pd"].int(-1)
+            for (k in o["kp"].keys) { val x = o["kp"][k]; if (x.raw is Map<*, *>) s.keep(k, x.keys.associateWith { x[it].raw }) }
             if (s.balance() < 0) s.spent = s.earned() + s.bonus   // a damaged save must not leave a negative balance
             return s
         }

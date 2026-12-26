@@ -1,5 +1,10 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.StackSolver
+import com.pugroups.charara.logic.Trail
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.StackCfg
 import com.pugroups.charara.logic.StackGen
 import com.pugroups.charara.logic.StackSort
@@ -33,6 +38,8 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
     private var stuckNow = false
     private var shake = -10f
     private val sparks = ArrayList<FloatArray>()      // x, y, vx, vy, life, colour
+
+    private val trail = Trail()
 
     init {
         api.title(api.level.name)
@@ -72,6 +79,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
 
     private fun landed(f: Fly) {
         st.move(f.a, f.b)
+        trail.add(st.keep(base))
         sel = -1
         stuckShown = false
         api.sfx.snap()
@@ -91,6 +99,17 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
             val ang = k * 0.45f
             sparks.add(floatArrayOf(cx, cy, kotlin.math.cos(ang) * (60f + (k % 3) * 40f), kotlin.math.sin(ang) * (60f + (k % 3) * 40f) - 80f, 0.8f, c.toFloat()))
         }
+    }
+
+    private val base = cfg.colors + cfg.empties
+    override fun keep(lost: Boolean): Kept {
+        val k = from(trail, lost, hints) { s -> StackSolver.solve(fresh().also { it.resume(J(s)) }, 8000) != null }
+        return if (k.isEmpty()) k else k + ("u" to if (lost) UNDOS else undos)
+    }
+    override fun resume(j: J) {
+        st.resume(j)
+        hints = j["hn"].int; undos = j["u"].int.coerceIn(0, UNDOS)
+        trail.add(st.keep(base))
     }
 
     override fun hint(): Boolean {
@@ -174,7 +193,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         val by = ui.h - barH
         ui.rect(-ui.ox, by - 8f, ui.w, barH + 8f, Pal.PANEL)
         ui.rect(-ui.ox, by - 8f, ui.w, 2f, Pal.LINE)
-        if (ui.button(16f, by + 14f, 176f, 80f, if (counts) "تراجع ($undos)" else "تراجع", false, st.canUndo && (undos > 0 || !counts) && fly == null && !over, icon = "undo")) { st.undo(); if (counts) undos--; sel = -1; stuckShown = false; api.sfx.swap() }
+        if (ui.button(16f, by + 14f, 176f, 80f, if (counts) "تراجع ($undos)" else "تراجع", false, st.canUndo && (undos > 0 || !counts) && fly == null && !over, icon = "undo")) { st.undo(); trail.cut(st.moves); trail.add(st.keep(base)); if (counts) undos--; sel = -1; stuckShown = false; api.sfx.swap() }
         val price = api.placePrice
         val most = if (price > 0) StackSort.MORE else 1
         val addLabel = if (single) "برغي إضافي" else "أنبوب إضافي"
@@ -182,7 +201,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
             fun add(): Boolean { st.addTube(); stuckShown = false; api.sfx.chime(); return true }
             if (price > 0) api.payFor(price, addLabel) { add() } else add()
         }
-        if (ui.button(528f, by + 14f, 176f, 80f, "من جديد", false, fly == null && !over, icon = "restart")) { st = fresh(); sel = -1; hints = 0; stuckShown = false; undos = UNDOS; looked = -1; api.sfx.swap() }
+        if (ui.button(528f, by + 14f, 176f, 80f, "من جديد", false, fly == null && !over, icon = "restart")) { st = fresh(); trail.clear(); sel = -1; hints = 0; stuckShown = false; undos = UNDOS; looked = -1; api.sfx.swap() }
     }
 
     private fun layersOf(i: Int, trim: Float = 0f, addC: Int = 0, add: Float = 0f): List<Layer> {

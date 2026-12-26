@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.ArrowBoard
 import com.pugroups.charara.logic.ArrowGen
@@ -77,6 +80,13 @@ class ArrowsView(private val api: GameApi, private val cfg: ArrowsCfg) : GameVie
             else -> {}
         }
     }
+
+    override fun keep(lost: Boolean): Kept {
+        val out = BooleanArray(game.board.arrows.size) { game.board.isGone(it) }
+        return if (game.won || (out.none { it } && game.mistakes == 0)) emptyMap()
+        else mapOf("g" to Keep.bits(out), "l" to if (lost) game.maxHearts else game.hearts, "w" to game.mistakes)
+    }
+    override fun resume(j: J) = game.resume(j["g"].str, j["l"].int, j["w"].int)
 
     override fun hint(): Boolean {
         if (over) return false

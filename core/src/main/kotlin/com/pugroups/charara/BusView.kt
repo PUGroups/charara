@@ -1,5 +1,9 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Trail
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.Bus
 import com.pugroups.charara.logic.BusCfg
@@ -41,6 +45,8 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     private var lotY = 0f
     private var slotY = 0f
 
+    private val trail = Trail()
+
     init {
         api.title(api.level.name)
         api.enableHint(true)
@@ -49,7 +55,7 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     private fun restart() {
         game = BusGame(puzzle)
         arriving.clear(); leaving.clear(); hops.clear()
-        over = false; lost = false; finishAt = -1f; hintId = -1; shuffle = 0f
+        over = false; lost = false; finishAt = -1f; hintId = -1; shuffle = 0f; trail.clear()
         api.sfx.swap()
     }
 
@@ -63,8 +69,16 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
             return
         }
         arriving.add(Drive(puzzle.buses[id], slot))
+        trail.add(game.keep())
         hintId = -1
         api.sfx.swap()
+    }
+
+    override fun keep(lost: Boolean): Kept = from(trail, lost, hints, game::good)
+    override fun resume(j: J) {
+        game.resume(j)
+        hints = j["hn"].int
+        trail.add(game.keep())
     }
 
     override fun hint(): Boolean {
@@ -101,6 +115,7 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
                 boardWait = BOARD
                 shuffle = 1f
                 hops.add(Hop(b.bus.color, b.slot, b.seat, b.bus.seats))
+                if (b.departed) trail.add(game.keep())
                 if (b.departed) { leaving.add(Drive(b.bus, b.slot, -0.5f)); api.sfx.chime() } else api.sfx.swap()
             } else if (game.won) {
                 over = true; finishAt = t + 1.1f; api.sfx.win()

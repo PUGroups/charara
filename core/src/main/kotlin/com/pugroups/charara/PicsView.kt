@@ -1,5 +1,8 @@
 package com.pugroups.charara
 
+import com.pugroups.charara.logic.Kept
+import com.pugroups.charara.logic.Keep
+import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.PicsBoard
 import com.pugroups.charara.logic.PicsCfg
 import kotlin.math.atan2
@@ -72,6 +75,16 @@ class PicsView(private val api: GameApi, private val cfg: PicsCfg) : GameView() 
                 if (board.done) { over = true; finishAt = t + 1.2f; api.sfx.win() }
             }
         }
+    }
+
+    override fun keep(lost: Boolean): Kept =
+        if (board.done || (board.foundCount() == 0 && board.wrong == 0 && board.hints == 0)) emptyMap()
+        else mapOf("f" to Keep.bits(board.found), "x" to board.wrong, "hn" to board.hints, "w" to if (lost) 0 else wrong.n)
+    override fun resume(j: J) {
+        Keep.bits(j["f"], board.found)
+        require(!board.done)
+        board.wrong = j["x"].int; board.hints = j["hn"].int
+        wrong.resume(j["w"].int)
     }
 
     override fun hint(): Boolean {

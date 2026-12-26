@@ -194,7 +194,8 @@ class ResultModal(
     }
 }
 
-class FailModal(private val level: Int, private val note: String) : Modal() {
+/** `kept`: the level can be gone on with from where it was. */
+class FailModal(private val level: Int, private val note: String, private val kept: Boolean = false) : Modal() {
     override fun back(app: CharaApp) { app.goMap() }
     override fun draw(app: CharaApp, ui: Ui, dt: Float) {
         val hearts = app.store.heartCount(System.currentTimeMillis())
@@ -203,8 +204,12 @@ class FailModal(private val level: Int, private val note: String) : Modal() {
         card.para(ui, note, 26f, Pal.MUTED)
         card.custom(66f) { u, x, y, w -> RewardsHud.heartsRow(u, x + w / 2f, y + 33f, hearts, 50f) }
         card.para(ui, if (hearts == 0) "نفدت قلوبك." else "خسرتَ قلبًا. بقي لك " + hearts + ".", 24f, Pal.INK)
+        if (kept) card.para(ui, "تقدّمك في هذه المرحلة محفوظ.", 24f, Pal.TEAL)
         card.space(2f)
-        if (hearts > 0) card.button("حاول مرة أخرى", true, icon = "restart") { app.startLevel(level) }
+        if (hearts > 0 && kept) {
+            card.button("أكمل من حيث وصلت", true, icon = "play") { app.startLevel(level) }
+            card.button("ابدأ من جديد", icon = "restart") { app.restartLevel(level) }
+        } else if (hearts > 0) card.button("حاول مرة أخرى", true, icon = "restart") { app.startLevel(level) }
         else card.button("اكسب قلبًا", true, icon = "heart") { app.openModal(HeartsModal("نفدت قلوبك", level)) }
         card.button("الخارطة", icon = "map") { app.goMap() }
         card.draw(ui)

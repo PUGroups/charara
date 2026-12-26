@@ -46,6 +46,11 @@ class ArrowBoard(val w: Int, val h: Int, val arrows: List<Arrow>) {
     /** Takes an arrow out when it is free. Returns true when it left. */
     fun exit(id: Int): Boolean {
         if (!canExit(id)) return false
+        remove(id)
+        return true
+    }
+
+    internal fun remove(id: Int): Boolean {
         gone[id] = true
         for (c in arrows[id].cells) owner[c] = -1
         left--
@@ -88,6 +93,15 @@ class ArrowsGame(val board: ArrowBoard, val maxHearts: Int = 3) {
     var taps: Int = 0
         private set
 
+    /** Goes on from a kept state: which arrows are out, the hearts and the mistakes so far. */
+    fun resume(out: String, left: Int, wrong: Int) {
+        val all = BooleanArray(board.arrows.size)
+        Keep.bits(J(out), all)
+        for (i in all.indices) if (all[i]) board.remove(i)
+        hearts = left.coerceIn(1, maxHearts); mistakes = maxOf(0, wrong)
+        require(!won)
+    }
+
     val won: Boolean get() = board.solved
     val lost: Boolean get() = hearts <= 0 && !board.solved
 
@@ -103,8 +117,8 @@ class ArrowsGame(val board: ArrowBoard, val maxHearts: Int = 3) {
     /** 3 stars with all hearts, 2 with two, else 1. */
     fun stars(): Int = when {
         !won -> 0
-        hearts >= maxHearts -> 3
-        hearts == maxHearts - 1 -> 2
+        mistakes == 0 -> 3
+        mistakes == 1 -> 2
         else -> 1
     }
 }

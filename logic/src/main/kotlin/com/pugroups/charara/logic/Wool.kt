@@ -93,10 +93,12 @@ class WoolGame(val puzzle: WoolPuzzle) {
         if (b < 0) {
             if (waiting.size >= pegs) return null
             peeled[part]++
+            done0.add(part)
             waiting.add(c)
             return WoolMove(part, c, -1, waiting.size - 1, emptyList())
         }
         peeled[part]++
+        done0.add(part)
         val peg = filled[b]
         filled[b]++
         return WoolMove(part, c, b, peg, settle())
@@ -129,6 +131,24 @@ class WoolGame(val puzzle: WoolPuzzle) {
 
     /** The fewest more pegs, up to `most`, with which the wool can still be sorted; 0 when that was not found. */
     fun rescue(most: Int): Int = (1..most).firstOrNull { n -> copy().also { it.pegs += n }.solve(1500) != null } ?: 0
+
+    /** The pieces that were unravelled, in order. */
+    private val done0 = ArrayList<Int>()
+
+    /** The state to go on from later; null when it only fits on pegs that were bought (or all is done). */
+    fun keep(): Kept? = if (won || waiting.size > WoolCfg.PEGS || copy().also { it.pegs = WoolCfg.PEGS }.lost) null
+        else mapOf("d" to done0.size, "l" to done0.toList())
+
+    fun resume(j: J) {
+        val list = Keep.ints(j["l"])
+        // it may have been played with more pegs than there are now
+        pegs = WoolCfg.PEGS + WoolCfg.MORE
+        for (p in list) require(p in peeled.indices && tap(p) != null)
+        pegs = WoolCfg.PEGS
+        require(!won && waiting.size <= pegs)
+    }
+
+    fun good(k: Kept): Boolean = WoolGame(puzzle).also { it.resume(J(k)) }.solve(1500) != null
 
     fun solve(limit: Int = 4000): List<Int>? {
         val seen = HashSet<String>()
