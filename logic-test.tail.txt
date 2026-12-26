@@ -1,0 +1,200 @@
+
+PlanksTest > everyPlankLevelCanBeCleared PASSED
+
+PlanksTest > aBoughtHoleSavesTheLevel PASSED
+
+PlanksTest > aScrewPutAwayCanBeMovedAgain PASSED
+
+PuzzlesTest > blocksScoreAndStreak PASSED
+
+PuzzlesTest > anyWayOfReadingAWordLeavesTheSayingFinishable PASSED
+
+PuzzlesTest > shikakuMostlyHasOneSolution PASSED
+
+PuzzlesTest > pictureSearchHidesEveryWord PASSED
+
+PuzzlesTest > dataPointsAtRealThings PASSED
+
+PuzzlesTest > theWholeCampaignIsInOrderAndUnlocksOneByOne PASSED
+
+PuzzlesTest > pictureSearchGridsAreTheSameEveryTime PASSED
+
+PuzzlesTest > fullLinesClear PASSED
+
+PuzzlesTest > pictureSearchLines PASSED
+
+PuzzlesTest > arrowMazesCanBeSolved PASSED
+
+PuzzlesTest > parIsReasonable PASSED
+
+PuzzlesTest > everySayingFillsItsGridAndHasOnlyOnePath PASSED
+
+PuzzlesTest > threeMistakesLoseTheLevel PASSED
+
+PuzzlesTest > aGreedyPlayerReachesTheGoalsOfTheLevels PASSED
+
+PuzzlesTest > arrowHeartsAndStars PASSED
+
+PuzzlesTest > shikakuNewBlockTakesThePlaceOfTheOneItOverlaps PASSED
+
+PuzzlesTest > shikakuChecksBlocks PASSED
+
+PuzzlesTest > theTestSwitchOpensEveryLevelAndIsSaved PASSED
+
+PuzzlesTest > shikakuIsMadeFromARealCut PASSED
+
+PuzzlesTest > everyShapeHasItsCellsInsideItsBox PASSED
+
+PuzzlesTest > shikakuHintIsASolutionBlock PASSED
+
+PuzzlesTest > theTrayAlwaysStartsPlayable PASSED
+
+PuzzlesTest > sayingWordsMayBeSwipedBackwards PASSED
+
+PuzzlesTest > aRowAndAColumnClearTogether PASSED
+
+PuzzlesTest > aWrongSwipeCostsNothingButIsCounted PASSED
+
+RewardsTest > heartsStartFull PASSED
+
+RewardsTest > losingAHeartStartsTheClock PASSED
+
+RewardsTest > aWonLevelPaysMoreForMoreStars PASSED
+
+RewardsTest > prizesAreGiven PASSED
+
+RewardsTest > aSecondLossDoesNotRestartTheClock PASSED
+
+RewardsTest > payingTakesCoinsOnlyWhenTheyAreThere PASSED
+
+RewardsTest > skyCooldownBlocksQuickSecondStar PASSED
+
+RewardsTest > skyStarsAreRareAndLimited PASSED
+
+RewardsTest > gainHeartsIsCapped PASSED
+
+RewardsTest > aClockPutBackStartsTheWaitAgain PASSED
+
+RewardsTest > heartsComeBackOneByOne PASSED
+
+RewardsTest > threeSpinsInAHalfHour PASSED
+
+RewardsTest > aDamagedSaveIsHarmless PASSED
+
+RewardsTest > starsOfAllKindsPayForAreas PASSED
+
+RewardsTest > coinsSurviveTheSaveAndOldSavesGetTheStart PASSED
+
+RewardsTest > coinsOnTheWheelAreTwoThreeAndFive PASSED
+
+RewardsTest > addedLevelsBehindThePlayerDoNotCallHimBack PASSED
+
+RewardsTest > countriesAreChapters PASSED
+
+RewardsTest > newPlayersStartWithCoins PASSED
+
+RewardsTest > theDailyPuzzlePaysOnceAndSavesAreChecked PASSED
+
+RewardsTest > pickFollowsTheWeights PASSED
+
+RewardsTest > theDailyRewardIsARoadOfSevenDays PASSED
+
+RewardsTest > skyStarsComeBackTheNextDay PASSED
+
+RewardsTest > aSaveKeepsEverything PASSED
+
+RewardsTest > theHeartChallengeHasTwoPlaysRechargedOneAfterTheOther PASSED
+
+RewardsTest > wheelWeightsAddUp PASSED
+
+RewardsTest > anOldSaveStillLoads PASSED
+
+RingsTest > aRodStopsWhereItHitsARing PASSED
+
+RingsTest > aRodPassesThroughAGapThatFacesIt PASSED
+
+RingsTest > aRingTurnsFreelyBothWaysAndStaysWhereItIsLeft PASSED
+
+RingsTest > everyRingLevelCanBeClearedDegreeByDegree PASSED
+
+RingsTest > theClipIsOutOnlyWhenTheRingIsLetGoWithItInTheGap PASSED
+
+RingsTest > aRingThatHoldsAnotherDoesNotTurn PASSED
+
+RopesTest > aHookOpensFromTheEndThatLiesOnTop PASSED
+
+RopesTest > aRopeUnderneathWrapsRoundTheOther PASSED
+
+RopesTest > turnsAndCrossingsAgree PASSED
+
+RopesTest > everyTangleCanBeUndone PASSED
+
+SeasonTest > contentIsSound PASSED
+
+SeasonTest > daysAgreeWithTheCalendar PASSED
+
+SeasonTest > levelsExistAndDiffer PASSED
+
+SeasonTest > seasonsPayOnce PASSED
+
+SeasonTest > albumHasAPageForEveryCountryAndPaysOnce PASSED
+
+SeasonTest > aLevelOpensEveryDay PASSED
+
+SeasonTest > statsAddUpAndAreSaved PASSED
+
+StackSortTest > waterStopsWhenTheTargetIsAlmostFull PASSED
+
+StackSortTest > generatedPuzzlesAreMixedAndSolvable PASSED
+
+StackSortTest > solvedMeansEveryTubeIsEmptyOrFullOfOneColour PASSED
+
+StackSortTest > theSameSeedMakesTheSamePuzzle PASSED
+
+StackSortTest > nutsMoveOneAtATime PASSED
+
+StackSortTest > undoPutsEverythingBack PASSED
+
+StackSortTest > waterPoursTheWholeTopRunAsFarAsThereIsRoom PASSED
+
+StackSortTest > aDeadEndIsSeenAndABoughtTubeSavesIt PASSED
+
+StackSortTest > everyColourHasExactlyCapUnits PASSED
+
+StackSortTest > anExtraTubeHelpsAndIsCounted PASSED
+
+StackSortTest > hintGivesALegalMoveThatKeepsTheGameSolvable PASSED
+
+TriviaTest > everyContestLevelIsSound PASSED
+
+TriviaTest > theRightAnswerIsNotAlwaysInTheSamePlace PASSED
+
+TriviaTest > mistakesAndHintsCostStars PASSED
+
+TriviaTest > aHintAfterAWrongTouchCrossesOnlyOneOption PASSED
+
+TriviaTest > theLevelIsNotDoneBeforeTheLastAnswer PASSED
+
+TriviaTest > theSecondWrongAnswerLosesTheContestAndHintsDoNot PASSED
+
+TriviaTest > aHintCrossesTwoWrongOptionsOutButNeverLeavesOnlyTheRightOne PASSED
+
+TriviaTest > everyLevelOfTheCampaignThatIsAContestPointsAtOne PASSED
+
+TriviaTest > theOrderOfTheOptionsIsAlwaysTheSameForTheSameQuestion PASSED
+
+TriviaTest > theCheckCatchesBadQuestions PASSED
+
+TriviaTest > aWrongTouchCrossesTheOptionOutAndTheRightOneEndsTheQuestion PASSED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798318701047.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/charara/charara/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.13/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 6m 49s
+5 actionable tasks: 5 executed

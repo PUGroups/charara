@@ -1,0 +1,200 @@
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 1 100)
++ kill -0 3870
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 1 100)
++ kill -0 3870
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 1 100)
++ kill -0 3870
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 1 100)
++ kill -0 3870
+++ tr -d '\r'
+++ adb shell getprop sys.boot_completed
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 1 100)
++ kill -0 3870
+++ tr -d '\r'
+++ adb shell getprop sys.boot_completed
++ '[' '' = 1 ']'
++ sleep 3
++ for i in $(seq 1 100)
++ kill -0 3870
+++ adb shell getprop sys.boot_completed
+++ tr -d '\r'
++ '[' 1 = 1 ']'
++ up=1
++ break
++ echo 'booted=1 after 26'
+booted=1 after 26
++ tail -25 /tmp/emu-t16.txt
+INFO         |   androidboot.qemu.skin=1080x2400
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=0e65503c1130973d10b38ccd0b42e95ab1aefbb25871d4214d896c339e128f52
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6848
+INFO         |   androidboot.veritymode=enforcing
+WARNING: cannnot unmap ptr 0x7f7edc801000 as it is in the protected range from 0x7f7e1c800000 to 0x7f7edca00000
+INFO         | Monitoring duration of emulator setup.
+WARNING      | The emulator now requires a signed jwt token for gRPC access! Use the -grpc flag if you really want an open unprotected grpc port
+INFO         | Using security allow list from: /usr/local/lib/android/sdk/emulator/lib/emulator_access.json
+INFO         | The active JSON Web Key Sets can be found here: /run/user/1001/avd/running/3870/jwks/f16e25e7-393f-4a37-9158-93e25f801466/active.jwk
+INFO         | Scanning /run/user/1001/avd/running/3870/jwks/f16e25e7-393f-4a37-9158-93e25f801466 for jwk keys.
+INFO         | Started GRPC server at 127.0.0.1:8554, security: Local, auth: +token
+INFO         | Advertising in: /run/user/1001/avd/running/pid_3870.ini
+INFO         | Activated packet streamer for uwb emulation
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Successfully initialized netsim WiFi
+INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2400
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
+WARNING      | Failed to process .ini file /home/runner/.android/emu-update-last-check.ini for reading.
++ '[' 1 = 1 ']'
++ '[' 1 = 0 ']'
++ echo 'RESULT booted=1 image=system-images;android-36;google_apis_ps16k;x86_64'
+RESULT booted=1 image=system-images;android-36;google_apis_ps16k;x86_64
++ '[' 1 = 1 ']'
++ sleep 15
++ P=com.pugroups.charara
+++ adb shell getprop ro.build.version.sdk
+++ adb shell getconf PAGE_SIZE
++ echo 'RESULT sdk=36 page=16384'
+RESULT sdk=36 page=16384
++ adb shell cmd overlay enable com.android.internal.display.cutout.emulation.hole
+++ adb install -r android/build/outputs/apk/release/android-release.apk
+++ tail -1
++ echo 'RESULT install Success'
+RESULT install Success
++ adb shell pm grant com.pugroups.charara android.permission.POST_NOTIFICATIONS
++ adb logcat -c
++ adb shell settings put secure immersive_mode_confirmations confirmed
++ adb shell am start -W -n com.pugroups.charara/com.pugroups.charara.android.AndroidLauncher
+Starting: Intent { cmp=com.pugroups.charara/.android.AndroidLauncher }
+Status: ok
+LaunchState: COLD
+Activity: com.pugroups.charara/.android.AndroidLauncher
+TotalTime: 4868
+WaitTime: 4897
+Complete
++ sleep 35
++ shot 1_open
++ adb exec-out screencap -p
+++ adb shell pidof com.pugroups.charara
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ echo 'RESULT 1_open pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}'
+RESULT 1_open pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}
++ adb shell input tap 540 1530
++ sleep 8
++ shot 2_start
++ adb exec-out screencap -p
+++ adb shell pidof com.pugroups.charara
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ echo 'RESULT 2_start pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}'
+RESULT 2_start pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}
++ adb shell input tap 540 1573
++ sleep 5
++ shot 3_level
++ adb exec-out screencap -p
+++ adb shell pidof com.pugroups.charara
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ echo 'RESULT 3_level pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}'
+RESULT 3_level pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}
++ adb shell input keyevent KEYCODE_BACK
++ sleep 4
++ shot 4_backkey
++ adb exec-out screencap -p
+++ adb shell pidof com.pugroups.charara
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ echo 'RESULT 4_backkey pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}'
+RESULT 4_backkey pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}
++ adb shell input keyevent KEYCODE_BACK
++ sleep 4
++ shot 5_backkey_again
++ adb exec-out screencap -p
+++ adb shell pidof com.pugroups.charara
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ echo 'RESULT 5_backkey_again pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}'
+RESULT 5_backkey_again pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}
++ adb shell input keyevent KEYCODE_HOME
++ sleep 5
++ adb shell am start -W -n com.pugroups.charara/com.pugroups.charara.android.AndroidLauncher
+Starting: Intent { cmp=com.pugroups.charara/.android.AndroidLauncher }
+Warning: Activity not started, its current task has been brought to the front
+Status: ok
+LaunchState: HOT
+Activity: com.pugroups.charara/.android.AndroidLauncher
+TotalTime: 1141
+WaitTime: 1147
+Complete
++ sleep 8
++ shot 6_return
++ adb exec-out screencap -p
+++ adb shell pidof com.pugroups.charara
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ echo 'RESULT 6_return pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}'
+RESULT 6_return pid=2623 front=    topResumedActivity=ActivityRecord{73798539 u0 com.pugroups.charara/.android.AndroidLauncher t7}
++ adb shell am force-stop com.pugroups.charara
++ adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
++ sleep 8
++ adb shell am start -W -n com.pugroups.charara/com.pugroups.charara.android.AndroidLauncher
+Starting: Intent { cmp=com.pugroups.charara/.android.AndroidLauncher }
+Status: ok
+LaunchState: COLD
+Activity: com.pugroups.charara/.android.AndroidLauncher
+TotalTime: 1997
+WaitTime: 2009
+Complete
++ sleep 25
++ adb shell input tap 540 1530
++ sleep 8
++ adb shell input tap 540 1573
++ sleep 5
++ shot 7_level2
++ adb exec-out screencap -p
+++ adb shell pidof com.pugroups.charara
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ echo 'RESULT 7_level2 pid=4978 front=    topResumedActivity=ActivityRecord{197817453 u0 com.pugroups.charara/.android.AndroidLauncher t8}'
+RESULT 7_level2 pid=4978 front=    topResumedActivity=ActivityRecord{197817453 u0 com.pugroups.charara/.android.AndroidLauncher t8}
++ adb shell input swipe 1 1200 600 1200 150
++ sleep 4
++ shot 8_backswipe
++ adb exec-out screencap -p
+++ adb shell pidof com.pugroups.charara
+++ adb shell dumpsys activity activities
+++ grep -m1 -i ResumedActivity
++ echo 'RESULT 8_backswipe pid=4978 front=    topResumedActivity=ActivityRecord{197817453 u0 com.pugroups.charara/.android.AndroidLauncher t8}'
+RESULT 8_backswipe pid=4978 front=    topResumedActivity=ActivityRecord{197817453 u0 com.pugroups.charara/.android.AndroidLauncher t8}
++ adb logcat -d
++ grep -iE 'FATAL|AndroidRuntime|libgdx|charara|16 ?kb|page size|dlopen' /tmp/lc.txt
++ tail -200
+++ grep -c 'FATAL EXCEPTION\|Fatal signal' /tmp/lc.txt
++ echo 'RESULT crashes=0'
+RESULT crashes=0
++ adb emu kill
+OK: killing emulator, bye bye
+OK

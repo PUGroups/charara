@@ -1,0 +1,21 @@
+BUILD SUCCESSFUL in 1m 37s
+w: size -rw-r--r-- 1 runner runner 12755707 Dec 26 21:06 android/build/outputs/apk/debug/android-debug.apk
+w: size -rw-r--r-- 1 runner runner 11352427 Dec 26 21:07 android/build/outputs/apk/release/android-release.apk
+w: size -rw-r--r-- 1 runner runner 11135240 Dec 26 21:07 android/build/outputs/bundle/release/android-release.aab
+w: aab 	 SHA256 588F925349A7BD631FEC9C3AF5A6634946231B3DAE5EFBFC54777D080EFF0E74
+w: 16k ok  android/build/outputs/apk/debug/android-debug.apk lib/arm64-v8a/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/debug/android-debug.apk lib/arm64-v8a/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/debug/android-debug.apk lib/x86_64/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/debug/android-debug.apk lib/x86_64/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/release/android-release.apk lib/arm64-v8a/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/release/android-release.apk lib/arm64-v8a/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/release/android-release.apk lib/x86_64/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/release/android-release.apk lib/x86_64/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/bundle/release/android-release.aab base/lib/arm64-v8a/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/bundle/release/android-release.aab base/lib/arm64-v8a/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/bundle/release/android-release.aab base/lib/x86_64/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/bundle/release/android-release.aab base/lib/x86_64/libgdx.so [16384, 16384, 16384]
+w: debug debuggable=1
+w: debug V2 Signer: certificate SHA-256 digest: e0abb8898dc7deeef1a0b8e9a4f0a9af3296e6e42ab7744f056a3fcc905fe76c
+w: release debuggable=0
+w: release V2 Signer: certificate SHA-256 digest: 588f925349a7bd631fec9c3af5a6634946231b3dae5efbfc54777d080eff0e74

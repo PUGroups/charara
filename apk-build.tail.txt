@@ -1,0 +1,95 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.13/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :logic:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:processResources NO-SOURCE
+> Task :logic:compileKotlin UP-TO-DATE
+> Task :logic:compileJava NO-SOURCE
+> Task :logic:processResources NO-SOURCE
+> Task :logic:classes UP-TO-DATE
+> Task :logic:jar UP-TO-DATE
+> Task :android:preBuild UP-TO-DATE
+> Task :android:preDebugBuild UP-TO-DATE
+> Task :android:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :android:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :android:checkDebugAarMetadata
+> Task :android:processDebugNavigationResources
+> Task :android:generateDebugResValues
+> Task :android:compileDebugNavigationResources
+> Task :android:mapDebugSourceSetPaths
+> Task :android:generateDebugResources
+> Task :android:packageDebugResources
+> Task :android:parseDebugLocalResources
+> Task :android:createDebugCompatibleScreenManifests
+> Task :android:extractDeepLinksDebug
+> Task :android:mergeDebugResources
+> Task :android:processDebugMainManifest
+> Task :android:processDebugManifest
+> Task :android:processDebugManifestForPackage
+> Task :android:javaPreCompileDebug
+> Task :android:mergeDebugShaders
+> Task :android:compileDebugShaders NO-SOURCE
+> Task :android:generateDebugAssets UP-TO-DATE
+> Task :android:mergeDebugAssets
+> Task :android:processDebugResources
+> Task :android:compressDebugAssets
+> Task :android:desugarDebugFileDependencies
+> Task :android:checkDebugDuplicateClasses
+> Task :android:copyAndroidNatives
+> Task :core:compileKotlin
+> Task :android:mergeExtDexDebug
+> Task :android:mergeDebugJniLibFolders
+> Task :android:validateSigningDebug
+> Task :android:writeDebugAppMetadata
+> Task :android:writeDebugSigningConfigVersions
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar
+> Task :android:mergeDebugNativeLibs
+
+> Task :android:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libgdx-freetype.so, libgdx.so. Run with --info option to learn more.
+
+> Task :android:compileDebugKotlin
+> Task :android:compileDebugJavaWithJavac NO-SOURCE
+> Task :android:dexBuilderDebug
+> Task :android:processDebugJavaRes
+> Task :android:mergeProjectDexDebug
+> Task :android:mergeDebugJavaResource
+> Task :android:mergeDebugGlobalSynthetics
+> Task :android:mergeLibDexDebug
+> Task :android:packageDebug
+> Task :android:createDebugApkListingFileRedirect
+> Task :android:assembleDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1798319106651.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/charara/charara/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.13/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1m 37s
+42 actionable tasks: 40 executed, 2 up-to-date
+w: size -rw-r--r-- 1 runner runner 12755707 Dec 26 21:06 android/build/outputs/apk/debug/android-debug.apk
+w: size -rw-r--r-- 1 runner runner 11352427 Dec 26 21:07 android/build/outputs/apk/release/android-release.apk
+w: size -rw-r--r-- 1 runner runner 11135240 Dec 26 21:07 android/build/outputs/bundle/release/android-release.aab
+w: aab 	 SHA256 588F925349A7BD631FEC9C3AF5A6634946231B3DAE5EFBFC54777D080EFF0E74
+w: 16k ok  android/build/outputs/apk/debug/android-debug.apk lib/arm64-v8a/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/debug/android-debug.apk lib/arm64-v8a/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/debug/android-debug.apk lib/x86_64/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/debug/android-debug.apk lib/x86_64/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/release/android-release.apk lib/arm64-v8a/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/release/android-release.apk lib/arm64-v8a/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/release/android-release.apk lib/x86_64/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/apk/release/android-release.apk lib/x86_64/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/bundle/release/android-release.aab base/lib/arm64-v8a/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/bundle/release/android-release.aab base/lib/arm64-v8a/libgdx.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/bundle/release/android-release.aab base/lib/x86_64/libgdx-freetype.so [16384, 16384, 16384]
+w: 16k ok  android/build/outputs/bundle/release/android-release.aab base/lib/x86_64/libgdx.so [16384, 16384, 16384]
+w: debug debuggable=1
+w: debug V2 Signer: certificate SHA-256 digest: e0abb8898dc7deeef1a0b8e9a4f0a9af3296e6e42ab7744f056a3fcc905fe76c
+w: release debuggable=0
+w: release V2 Signer: certificate SHA-256 digest: 588f925349a7bd631fec9c3af5a6634946231b3dae5efbfc54777d080eff0e74
