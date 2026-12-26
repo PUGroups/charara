@@ -79,7 +79,7 @@ class WordsView(private val api: GameApi, private val cfg: WordsLevel) : GameVie
         count()
         when (Words.WRONG_MAX - st.wrong) {
             0 -> { over = true; wheel.locked = true; lostAt = t }
-            1 -> api.toast("ركّز! الخطأ التالي يُفقدك قلبًا.", 2.6f)
+            1 -> api.toast("ركّز! الخطأ التالي " + (if (api.level.id == "C") "ينهي المحاولة." else "يُفقدك قلبًا."), 2.6f)
             2 -> api.toast("ركّز! بقيت لك محاولتان.", 2.2f)
             else -> api.toast("ركّز! بقيت لك ${Words.WRONG_MAX - st.wrong} محاولات.", 2.2f)
         }

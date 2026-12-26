@@ -6,6 +6,7 @@ import com.pugroups.charara.logic.Heritage
 import com.badlogic.gdx.graphics.Color
 import com.pugroups.charara.logic.CoinRules
 import com.pugroups.charara.logic.Rng
+import com.pugroups.charara.logic.Season
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -186,7 +187,10 @@ class MapScreen(private val app: CharaApp) : Screen {
         val tapCoins = steady && ui.tapped(coinBox[0], coinBox[1], coinBox[2], coinBox[3])
         val tapWheel = steady && ui.tapped(wheelBox[0], wheelBox[1], wheelBox[2], wheelBox[3])
         val tapFriends = steady && ui.tapped(FRIEND_CX - 46f, FRIEND_CY - 46f, 92f, 130f)
-        val hudTap = tapGear || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapCoins || tapWheel || tapFriends
+        val season = app.season
+        val tapAlbum = steady && ui.tapped(ALBUM_CX - 46f, WHEEL_CY - 46f, 92f, 124f)
+        val tapSeason = steady && season != null && ui.tapped(ALBUM_CX - 46f, FRIEND_CY - 46f, 92f, 124f)
+        val hudTap = tapAlbum || tapSeason || tapGear || tapLoc || tapPrev || tapNext || tapPill || tapHeart || tapCoins || tapWheel || tapFriends
 
         // the levels first, then the sky
         if (steady && !hudTap && ui.enabled && p.tap) {
@@ -231,9 +235,11 @@ class MapScreen(private val app: CharaApp) : Screen {
         if (tapHeart) { app.sfx.tick(); app.openModal(HeartsModal("قلوبك")) }
         if (tapCoins) {
             app.sfx.tick()
-            app.toast("العملات تُكسب بالفوز في المراحل (من 12 إلى 20)، والتلميح الواحد يكلّف " + coinsAr(CoinRules.HINT) + ".", 3.6f)
+            app.toast("العملات تُكسب بالفوز في المراحل (من عملة إلى 3)، والتلميح الواحد يكلّف " + coinsAr(CoinRules.HINT) + ".", 3.6f)
         }
         if (tapWheel) { app.sfx.tick(); app.openModal(WheelModal()) }
+        if (tapAlbum) { app.sfx.tick(); app.goAlbum() }
+        if (tapSeason) { app.sfx.tick(); app.openModal(SeasonModal(season)) }
         if (tapFriends) { app.sfx.tick(); app.goParty() }
         if (tapLoc) {
             app.sfx.tick()
@@ -281,6 +287,13 @@ class MapScreen(private val app: CharaApp) : Screen {
         v.sky.drawClouds(pp)
         hourOfDay(ui, v, ox)
         badges(ui, v, ox)
+        app.season?.let { s ->
+            // on the side of the road that has more room
+            for (i in 1 until v.n step 2) {
+                val nx = v.L.nodes[i][0]; val y = v.L.nodes[i][1]
+                if (y - v.sc.offset in -40f..ui.h + 120f) SeasonArt.roadside(pp, s.kind, if (nx < CountryLayout.W / 2f) nx + 92f else nx - 92f, y + 34f, i, nightTime)
+            }
+        }
         MapNodes.draw(pp, v.L, v.st)
         v.sky.drawFront(pp)
         pp.ox = 0f
@@ -383,6 +396,7 @@ class MapScreen(private val app: CharaApp) : Screen {
         // a soft shade at the top and the bottom so that the buttons read on any picture
         ui.gradV(-ui.ox, 0f, ui.w, 150f, SHADE_TOP, SHADE_NONE)
         ui.gradV(-ui.ox, ui.h - 150f, ui.w, 150f, SHADE_NONE, SHADE_TOP)
+        app.season?.let { SeasonArt.garland(UiPainter(ui), it.kind, -ui.ox, ui.w, 98f, nightTime) }
         gear(ui, gear[0] + gear[2] / 2f, gear[1] + gear[3] / 2f, 36f, ui.held(gear[0], gear[1], gear[2], gear[3]))
 
         // the stars to spend (a star still flying is not counted yet)
@@ -403,6 +417,13 @@ class MapScreen(private val app: CharaApp) : Screen {
         RewardsHud.drawCoins(app, ui, HEART_X + RewardsHud.heartsW(app) + 10f, HEART_Y)
         RewardsHud.drawWheel(app, ui, WHEEL_CX, WHEEL_CY)
         PartyArt.button(ui, FRIEND_CX, FRIEND_CY, ui.held(FRIEND_CX - 46f, FRIEND_CY - 46f, 92f, 130f))
+
+        val pay = app.data.countries.any { it.theme !in app.store.album && Heritage.complete(app.store, it.theme) }
+        mapButton(ui, ALBUM_CX, WHEEL_CY, "الألبوم", "#7d3f2a", ui.held(ALBUM_CX - 46f, WHEEL_CY - 46f, 92f, 124f), pay) { y -> BtnIcons.draw(ui, "book", ALBUM_CX, y, 38f, Pal.hex("#fff0d2"), Pal.hex("#7d3f2a")) }
+        app.season?.let { s ->
+            val left = s.open(localDay()) > app.store.seasonDone(s).count { it }
+            mapButton(ui, ALBUM_CX, FRIEND_CY, if (s.kind == Season.Kind.RAMADAN) "رمضان" else "العيد", "#24407a", ui.held(ALBUM_CX - 46f, FRIEND_CY - 46f, 92f, 124f), left) { y -> SeasonArt.sign(UiPainter(ui), s.kind, ALBUM_CX, y, 0.95f, nightTime) }
+        }
 
         pager(ui, v, pill, prev, next, nC)
 
@@ -464,6 +485,7 @@ class MapScreen(private val app: CharaApp) : Screen {
     private val WHEEL_CX = Ui.DW - 16f - 42f
     private val WHEEL_CY = 152f
     private val FRIEND_CX = WHEEL_CX
+    private val ALBUM_CX = 58f
     private val FRIEND_CY = 292f
 
     private val SHADE_TOP = Color(0.04f, 0.30f, 0.40f, 0.55f)

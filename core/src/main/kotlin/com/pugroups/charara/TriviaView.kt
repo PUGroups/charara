@@ -41,7 +41,7 @@ class TriviaView(private val api: GameApi, private val cfg: TriviaLevel) : GameV
                 api.sfx.wrong()
                 badAt[place] = t
                 count()
-                if (Trivia.lost(st)) { over = true; lostAt = t } else api.toast("انتبه: خطأ آخر وتخسر قلبًا.", 2.4f)
+                if (Trivia.lost(st)) { over = true; lostAt = t } else api.toast(if (api.level.id == "C") "انتبه: خطأ آخر ينهي المحاولة." else "انتبه: خطأ آخر وتخسر قلبًا.", 2.4f)
             }
         }
     }

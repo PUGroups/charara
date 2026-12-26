@@ -53,6 +53,16 @@ class Store {
     /** The progress inside levels that were left before their end: level id -> what the game keeps (see [Keep]). The oldest go first. */
     val kept = LinkedHashMap<String, Kept>()
 
+    /** The kinds of game whose short lesson was seen (or that were played before there were lessons). */
+    val seen = LinkedHashSet<String>()
+    /** How each level went (see [LevelStat]). */
+    val stats = LinkedHashMap<String, LevelStat>()
+    fun stat(id: String): LevelStat = stats.getOrPut(id) { LevelStat() }
+    /** Countries whose album page was completed and paid. */
+    val album = LinkedHashSet<String>()
+    /** Season id -> a 1 for each of its levels that was won. */
+    val season = LinkedHashMap<String, String>()
+
     fun keep(id: String, k: Kept) {
         kept.remove(id)
         if (k.isEmpty()) return
@@ -203,14 +213,40 @@ class Store {
     /** The streak that taking the reward on `day` would make: one missed day starts again from 1. */
     fun nextStreak(day: Int): Int = if (day == dailyDay + 1) dailyStreak + 1 else 1
 
-    /** Takes today's reward and returns the coins given; 0 when it was already taken. */
-    fun claimDaily(day: Int): Int {
-        if (!dailyReady(day)) return 0
+    /** Takes today's reward and returns what was given; empty when it was already taken. */
+    fun claimDaily(day: Int, now: Long): List<Gift> {
+        if (!dailyReady(day)) return emptyList()
         dailyStreak = nextStreak(day)
         dailyDay = day
-        val n = DailyRules.coins(dailyStreak)
-        gainCoins(n)
-        return n
+        val gifts = DailyRules.WEEK[DailyRules.step(dailyStreak)]
+        for (g in gifts) when (g.kind) { 'c' -> gainCoins(g.amount); 's' -> bonus += g.amount; 'h' -> gainHearts(g.amount, now) }
+        return gifts
+    }
+
+    // ---------- the album ----------
+    /** Every place of a country is restored or told: pays once. */
+    fun claimAlbum(country: String): Boolean {
+        if (country in album || !Heritage.complete(this, country)) return false
+        album.add(country)
+        gainCoins(Heritage.ALBUM_COINS)
+        bonus += Heritage.ALBUM_STARS
+        return true
+    }
+
+    // ---------- the seasons ----------
+    fun seasonDone(s: Season): BooleanArray = (season[s.id] ?: "").let { t -> BooleanArray(s.kind.levels) { t.getOrNull(it) == '1' } }
+
+    /** A level of a season was won: pays the first time. Returns the stars given, 0 when it was won before. */
+    fun winSeason(s: Season, k: Int): Int {
+        val d = seasonDone(s)
+        if (k !in d.indices || d[k]) return 0
+        d[k] = true
+        season[s.id] = Keep.bits(d)
+        while (season.size > 6) season.remove(season.keys.first())
+        val stars = Season.STARS + (if (d.all { it }) Season.ALL_STARS else 0)
+        bonus += stars
+        gainCoins(Season.COINS)
+        return stars
     }
 
     // ---------- the daily puzzle and the heart-challenge timer ----------
@@ -251,7 +287,8 @@ class Store {
                 "v" to VERSION, "lv" to lvm, "spent" to spent, "bonus" to bonus, "own" to own, "areas" to areas.toList(),
                 "pal" to palace, "room" to room, "mute" to mute,
                 "co" to coins, "hp" to hearts, "hts" to heartTs, "wl" to wheelLeft, "wts" to wheelTs,
-                "cts" to chalTs.toList(), "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll, "dd" to dailyDay, "ds" to dailyStreak, "pd" to puzzleDay, "kp" to kept
+                "cts" to chalTs.toList(), "sts" to skyTs, "sd" to skyDay, "st" to skyToday, "oa" to openAll, "dd" to dailyDay, "ds" to dailyStreak, "pd" to puzzleDay, "kp" to kept,
+                "hw" to seen.toList(), "sc" to stats.mapValues { it.value.text() }, "ab" to album.toList(), "ev" to season
             )
         )
     }
@@ -302,6 +339,10 @@ class Store {
             s.dailyDay = o["dd"].int(-1)
             s.dailyStreak = maxOf(0, o["ds"].int(0))
             s.puzzleDay = o["pd"].int(-1)
+            for (x in o["hw"].list) (x.raw as? String)?.let { s.seen.add(it) }
+            for (k in o["sc"].keys) (o["sc"][k].raw as? String)?.let { t -> LevelStat.parse(t)?.let { s.stats[k] = it } }
+            for (x in o["ab"].list) (x.raw as? String)?.let { s.album.add(it) }
+            for (k in o["ev"].keys) (o["ev"][k].raw as? String)?.let { s.season[k] = it }
             for (k in o["kp"].keys) { val x = o["kp"][k]; if (x.raw is Map<*, *>) s.keep(k, x.keys.associateWith { x[it].raw }) }
             if (s.balance() < 0) s.spent = s.earned() + s.bonus   // a damaged save must not leave a negative balance
             return s

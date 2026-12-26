@@ -223,15 +223,18 @@ class RewardsTest {
     }
 
     // ---------- the daily reward ----------
-    @Test fun theDailyRewardGrowsAndStartsAgain() {
+    @Test fun theDailyRewardIsARoadOfSevenDays() {
         val s = Store()
-        val start = s.coins
-        assertEquals(5, s.claimDaily(100))
-        assertEquals(0, s.claimDaily(100))
-        assertEquals(8, s.claimDaily(101))
-        assertEquals(start + 13, s.coins)
-        assertEquals(5, s.claimDaily(103))   // a missed day starts again
-        assertEquals(0, Store.restore(s.toJson()).claimDaily(103))
+        s.hearts = 1
+        val coins = s.coins
+        for (d in 0 until 7) assertTrue(s.claimDaily(100 + d, d * 1000L).isNotEmpty())
+        assertTrue(s.claimDaily(106, 7000L).isEmpty())
+        assertEquals(coins + 1 + 2 + 3 + 3, s.coins)
+        assertEquals(1 + 2 + 3, s.bonus)
+        assertEquals(HeartRules.MAX, s.hearts)
+        assertEquals(0, DailyRules.step(s.nextStreak(107)))      // the eighth day starts the road again
+        assertEquals(1, s.nextStreak(108))                       // and so does a missed day
+        assertTrue(Store.restore(s.toJson()).claimDaily(106, 0L).isEmpty())
     }
 
     @Test fun theDailyPuzzlePaysOnceAndSavesAreChecked() {
