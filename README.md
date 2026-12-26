@@ -83,7 +83,7 @@
 ./gradlew :android:assembleDebug      # الناتج: android/build/outputs/apk/debug/*.apk
 ```
 
-الإصدارات: Gradle 8.10.2، وAndroid Gradle Plugin 8.7.3، وكوتلن 2.0.21، وlibGDX 1.12.1، وminSdk 21، وtargetSdk 34، ومعرّف التطبيق `com.pugroups.charara`.
+الإصدارات: Gradle 8.13، وAndroid Gradle Plugin 8.13.2، وكوتلن 2.0.21، وlibGDX 1.14.2، وminSdk 21، وtargetSdk 36، ومعرّف التطبيق `com.pugroups.charara` (ونسخة التجربة `com.pugroups.charara.trial`).
 
 ## الاختبارات
 

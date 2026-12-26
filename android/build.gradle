@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace 'com.pugroups.charara'
-    compileSdk 34
+    compileSdk 36
 
     sourceSets {
         main {
@@ -14,6 +14,9 @@ android {
             res.srcDirs = ['res']
             assets.srcDirs = ['../assets']
             jniLibs.srcDirs = ['libs']
+        }
+        debug {
+            res.srcDirs = ['res-debug']
         }
     }
 
@@ -26,7 +29,8 @@ android {
     defaultConfig {
         applicationId 'com.pugroups.charara'
         minSdk 21
-        targetSdk 34
+        // Google Play takes new apps only when they target Android 16 (36) or newer.
+        targetSdk 36
         versionCode = Integer.parseInt((project.findProperty('appVersionCode') ?: '1').toString())
         versionName = (project.findProperty('appVersionName') ?: '1.0').toString()
     }
@@ -54,6 +58,10 @@ android {
     }
 
     buildTypes {
+        // The trial APK installs next to the released game, so trying it never touches the player's saved progress.
+        debug {
+            applicationIdSuffix '.trial'
+        }
         release {
             minifyEnabled false
             signingConfig = (System.getenv('RELEASE_KEYSTORE') != null ? signingConfigs.release : signingConfigs.debug)
