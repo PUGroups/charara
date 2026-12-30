@@ -82,124 +82,20 @@ class AtticData(
     val board: GearBoard, val riddles: List<Riddle>
 )
 
-// ---------- the palace ----------
-/**
- * One piece of geometry (metres, y up, +z towards the viewer): a box, a cylinder (r = top, bottom radius) or a sphere.
- * `t` marks a piece of wall that is only drawn while its room is open ("tall") or closed ("low"); `seg` is the number of segments (0 = the default).
- */
-class Part(
-    val sh: String, val s: FloatArray, val r: FloatArray, val h: Float, val seg: Int,
-    val p: FloatArray, val ro: FloatArray?, val c: String, val m: String, val cut: Boolean, val t: String?
-)
-
-class Light(val p: FloatArray, val c: String, val i: Float, val d: Float)
-
-/** One look of a place. `fields` keeps the colours the web version used, for swatches. */
-class Variant(val id: String, val name: String, val fields: Map<String, Any?>, val parts: List<Part>, val lights: List<Light>) {
-    fun colour(vararg keys: String): String? {
-        for (k in keys) {
-            val v = fields[k]
-            if (v is String && v.startsWith("#")) return v
-        }
-        return null
-    }
-}
-
-/**
- * A place in a room that can be furnished. `tall` = it hangs on a wall (only drawn while the room is open), `base` = the look it has before
- * anything is bought (walls and windows are part of the room anyway), `mk` = where the gold marker floats, if not above the place itself.
- */
-class Slot(
-    val id: String, val name: String, val type: String, val x: Double, val z: Double, val rot: Double,
-    val y: Double?, val cost: Int, val variants: List<Variant>, val tall: Boolean, val base: Variant?, val mk: FloatArray?
-)
-
-class Floor(val a: String, val b: String, val c: String, val pat: String)
-
-/**
- * A room of a palace: it stands at `origin` (x, z) in the garden; `shell` = floor body, plinth and trim.
- * A story room opens when the player has finished `unlock` (a fraction, 0..1) of the levels of the palace's country;
- * an `area` is bought for `price` stars instead.
- */
-class Room(
-    val id: String, val name: String, val sub: String, val outdoor: Boolean, val wallH: Double?,
-    val wall: String, val band: String, val trim: String, val sky: String, val floor: Floor,
-    val origin: FloatArray, val shell: List<Part>, val slots: List<Slot>,
-    val area: Boolean = false, val price: Int = 0, val unlock: Double = 0.0,
-    /** The radius of the rounded corners of the floor; 0 = square. */
-    val round: Float = 0f
-) {
-    /** The place of this kind (walls, floor, shape), if the room has one. */
-    fun slotOfType(type: String): Slot? = slots.firstOrNull { it.type == type }
-}
-
-/** The garden around a palace: lawn, a rectangular terrace (x -terraceX..terraceX, z terraceZ0..terraceZ1), sky and light. */
-class World(
-    val lawnY: Float, val lawnR: Float, val lawnA: String, val lawnB: String, val lawnStripe: Float,
-    val terraceX: Float, val terraceZ0: Float, val terraceZ1: Float, val terraceY: Float, val terraceH: Float,
-    val terraceA: String, val terraceB: String, val terraceC: String, val terracePat: String,
-    val skyTop: String, val skyHorizon: String, val lightSky: String, val lightGround: String, val lightSun: String
-)
-
-/** What the game knows about a place before the geometry of its palace is loaded. */
-class SlotInfo(val id: String, val name: String, val type: String, val cost: Int)
-
-/** A room as listed in the palace index (small, read at start). See [Room] for `area`, `price` and `unlock`. */
-class RoomInfo(
-    val id: String, val name: String, val sub: String, val outdoor: Boolean, val area: Boolean, val price: Int, val unlock: Double,
-    val slots: List<SlotInfo>
-)
-
-/** One palace per country: its rooms in the index, its geometry in [Palace]. */
-class PalaceInfo(val id: String, val name: String, val sub: String, val country: String, val rooms: List<RoomInfo>) {
-    /** The key under which the purchase of an area of this palace is kept in the [Store]. */
-    fun areaKey(r: RoomInfo): String = id + "." + r.id
-    val slotCount: Int get() = rooms.sumOf { it.slots.size }
-}
-
-/** A palace with all its geometry: loaded when the player first looks at it. */
-class Palace(val info: PalaceInfo, val world: World, val garden: List<Part>, val rooms: List<Room>)
-
 /** Everything the game reads from its data files. */
 class GameData(
     val levels: List<Level>, val countries: List<Country>, val typeLabels: Map<LevelType, String>,
     val match: List<MatchCfg>, val words: List<WordsLevel>, val quiz: List<QuizLevel>,
-    val things: Map<String, Thing>, val hidden: List<HiddenScene>, val attic: AtticData, val palaces: List<PalaceInfo>,
-    val puzzles: Puzzles, val trivia: List<TriviaLevel>, private val read: (String) -> String
+    val things: Map<String, Thing>, val hidden: List<HiddenScene>, val attic: AtticData,
+    val puzzles: Puzzles, val trivia: List<TriviaLevel>
 ) {
     val chapters: Int get() = maxOf(countries.size, (levels.maxOfOrNull { it.ch } ?: -1) + 1)
-
-    private val loaded = HashMap<String, Palace>()
-
-    /** The palace of a country (by the country's id), or null. */
-    fun palaceOf(country: String): PalaceInfo? = palaces.firstOrNull { it.country == country }
-
-    /** The chapter (index of the country) whose levels open the palace. */
-    fun chapterOf(p: PalaceInfo): Int = countries.indexOfFirst { it.id == p.country }
-
-    fun palaceInfo(id: String): PalaceInfo? = palaces.firstOrNull { it.id == id }
-
-    /** The palace with its geometry; the first call reads its file, later calls return the same object. */
-    fun palace(id: String): Palace {
-        loaded[id]?.let { return it }
-        val info = palaceInfo(id) ?: throw IllegalArgumentException("no palace " + id)
-        return parsePalace(info, read("palaces/" + id)).also { loaded[id] = it }
-    }
-
-    /** Lets go of the geometry of every palace but one (the others are read again when needed). */
-    fun keepOnly(id: String) { loaded.keys.retainAll(setOf(id)) }
 
     /** The levels of one country, as indexes into [levels] (they are stored one country after the other). */
     fun levelsOf(country: Int): IntRange {
         val a = levels.indexOfFirst { it.ch == country }
         if (a < 0) return IntRange.EMPTY
         return a..levels.indexOfLast { it.ch == country }
-    }
-
-    /** The summary of a place of any palace. */
-    fun slotInfo(id: String): SlotInfo? {
-        for (p in palaces) for (r in p.rooms) for (s in r.slots) if (s.id == id) return s
-        return null
     }
 
     companion object {
@@ -209,7 +105,7 @@ class GameData(
             m["goals"].list.map { g -> Goal(g["t"].str, g["k"].int(0), g["n"].int(0)) }
         )
 
-        /** `read("levels")` must return the text of data/levels.json, and so on for match, words, quiz, trivia, hidden, attic, puzzles, palaces/index; a palace is read later, as `read("palaces/andalus")`. */
+        /** `read("levels")` must return the text of data/levels.json, and so on for match, words, quiz, trivia, hidden, attic and puzzles. */
         fun load(read: (String) -> String): GameData {
             val lv = J(Json.parse(read("levels")))
             val labels = LinkedHashMap<LevelType, String>()
@@ -273,70 +169,7 @@ class GameData(
             val trivia = J(Json.parse(read("trivia"))).list.map { l ->
                 TriviaLevel(l["name"].str, l["topic"].str, l["qs"].list.map { q -> TriviaQ(q["q"].str, q["o"].strings(), q["n"].str) })
             }
-            return GameData(levels, countries, labels, match, words, quiz, things, hidden, attic, parseIndex(read("palaces/index")), puzzles, trivia, read)
-        }
-
-        /** data/palaces/index.json: the palaces, their rooms and the cost of every place. */
-        fun parseIndex(text: String): List<PalaceInfo> = J(Json.parse(text))["palaces"].list.map { p ->
-            PalaceInfo(
-                p["id"].str, p["name"].str, p["sub"].str(""), p["country"].str,
-                p["rooms"].list.map { r ->
-                    RoomInfo(
-                        r["id"].str, r["name"].str, r["sub"].str(""), r["outdoor"].bool(false), r["area"].bool(false), r["price"].int(0), r["unlock"].dbl(0.0),
-                        r["slots"].list.map { s -> SlotInfo(s["id"].str, s["name"].str, s["type"].str, s["cost"].int) }
-                    )
-                }
-            )
-        }
-
-        private fun floats(j: J): FloatArray = j.list.map { it.dbl.toFloat() }.toFloatArray()
-
-        private fun part(p: J) = Part(
-            p["sh"].str, if (p.has("s")) floats(p["s"]) else FloatArray(0), if (p["r"].raw is Number) floatArrayOf(p["r"].dbl.toFloat()) else if (p.has("r")) floats(p["r"]) else FloatArray(0),
-            p["h"].dbl(0.0).toFloat(), p["seg"].int(0),
-            floats(p["p"]), if (p.has("ro")) floats(p["ro"]) else null,
-            p["c"].str, p["m"].str("matte"), p["cut"].int(0) != 0, if (p.has("t")) p["t"].str else null
-        )
-
-        private fun look(v: J): Variant {
-            @Suppress("UNCHECKED_CAST")
-            val fields = (v["fields"].raw as? Map<String, Any?>) ?: emptyMap()
-            return Variant(
-                v["id"].str, v["name"].str, fields, v["parts"].list.map { part(it) },
-                v["lights"].list.map { l -> Light(floats(l["p"]), l["c"].str, l["i"].dbl.toFloat(), l["d"].dbl.toFloat()) }
-            )
-        }
-
-        /** data/palaces/<id>.json: the finished geometry of one palace. */
-        fun parsePalace(info: PalaceInfo, text: String): Palace {
-            val pj = J(Json.parse(text))
-            val rooms = pj["rooms"].list.map { r ->
-                Room(
-                    r["id"].str, r["name"].str, r["sub"].str(""), r["outdoor"].bool(false),
-                    if (r.has("wallH")) r["wallH"].dbl else null,
-                    r["wall"].str, r["band"].str, r["trim"].str, r["sky"].str,
-                    Floor(r["floor"]["a"].str, r["floor"]["b"].str, r["floor"]["c"].str, r["floor"]["pat"].str),
-                    floats(r["origin"]), r["shell"].list.map { part(it) },
-                    r["slots"].list.map { s ->
-                        Slot(
-                            s["id"].str, s["name"].str, s["type"].str, s["pos"][0].dbl, s["pos"][1].dbl, s["rot"].dbl(0.0),
-                            if (s.has("y")) s["y"].dbl else null, s["cost"].int,
-                            s["variants"].list.map { look(it) }, s["tall"].bool(false),
-                            if (s.has("base")) look(s["base"]) else null, if (s.has("mk")) floats(s["mk"]) else null
-                        )
-                    },
-                    r["area"].bool(false), r["price"].int(0), r["unlock"].dbl(0.0), r["round"].dbl(0.0).toFloat()
-                )
-            }
-            val wj = pj["world"]
-            val tj = wj["terrace"]
-            val world = World(
-                wj["lawn"]["y"].dbl.toFloat(), wj["lawn"]["r"].dbl.toFloat(), wj["lawn"]["a"].str, wj["lawn"]["b"].str, wj["lawn"]["stripe"].dbl.toFloat(),
-                tj["x"].dbl.toFloat(), tj["z0"].dbl.toFloat(), tj["z1"].dbl.toFloat(), tj["y"].dbl.toFloat(), tj["h"].dbl.toFloat(),
-                tj["a"].str, tj["b"].str, tj["c"].str, tj["pat"].str("diamond"),
-                wj["sky"]["top"].str, wj["sky"]["horizon"].str, wj["light"]["sky"].str, wj["light"]["ground"].str, wj["light"]["sun"].str
-            )
-            return Palace(info, world, pj["garden"].list.map { part(it) }, rooms)
+            return GameData(levels, countries, labels, match, words, quiz, things, hidden, attic, puzzles, trivia)
         }
     }
 }

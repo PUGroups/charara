@@ -378,8 +378,6 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
 
     fun toast(text: String, sec: Float = 2.6f) { toastText = text; toastLeft = sec }
 
-    /** True while a toast is on screen. */
-    val toasting: Boolean get() = toastLeft > 0f
 
     private fun drawToast(dt: Float) {
         if (toastLeft <= 0f) return
@@ -477,8 +475,6 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     }
 
     fun typeLabel(t: LevelType): String = data.typeLabels[t] ?: ""
-
-    fun levelLabel(lv: Level): String = typeLabel(lv.type)
 
     override fun dispose() {
         if (::store.isInitialized) save()

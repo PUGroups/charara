@@ -78,7 +78,6 @@ internal class CountryLayout(val th: Theme, val n: Int) {
     /** The middle line of the river at x (only when the map has one). */
     fun riverY(x: Float): Float = riverY0 + (th.river?.amp ?: 0f) * sin(x * 0.011f + (th.river?.phase ?: 0f))
 
-    val hasRiver get() = th.river != null
 
     // ---------- the road ----------
     private fun route() {

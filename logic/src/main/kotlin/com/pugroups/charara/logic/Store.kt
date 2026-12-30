@@ -1,15 +1,11 @@
 package com.pugroups.charara.logic
 
-import kotlin.math.ceil
 
 /** Best result of one level: stars 0..3 and how many times it was played. */
 class Progress(var s: Int, var n: Int)
 
 /** What recording a finished level did. */
 class Recorded(val gain: Int, val first: Boolean)
-
-/** What buying (or changing the look of) a place did. */
-class BuyResult(val ok: Boolean, val free: Boolean = false, val reason: String? = null, val need: Int = 0)
 
 /**
  * Everything the player has: stars, furniture, hearts, the lucky wheel. One plain object. Stars from levels are earned only by
@@ -72,7 +68,6 @@ class Store {
 
     fun earned(): Int = lv.values.sumOf { it.s }
     fun owns(slotId: String): Boolean = own[slotId]?.isNotEmpty() == true
-    fun ownsArea(id: String): Boolean = id in areas
     fun balance(): Int = earned() + bonus - spent
     fun stars(id: String): Int = lv[id]?.s ?: 0
     fun done(id: String): Boolean = stars(id) > 0
@@ -86,36 +81,6 @@ class Store {
         p.s = maxOf(p.s, st)
         return Recorded(gain, p.n == 1)
     }
-
-    /** The first purchase of a place pays; later changes of look are free. */
-    fun buy(slot: Slot, variantId: String): BuyResult {
-        if (slot.variants.none { it.id == variantId }) return BuyResult(false, reason = "variant")
-        if (owns(slot.id)) {
-            own[slot.id] = variantId
-            return BuyResult(true, free = true)
-        }
-        val b = balance()
-        if (b < slot.cost) return BuyResult(false, reason = "stars", need = slot.cost - b)
-        spent += slot.cost
-        own[slot.id] = variantId
-        return BuyResult(true)
-    }
-
-    /** Buying an area (a room or a garden plot) is paid once. */
-    fun buyArea(id: String, price: Int): BuyResult {
-        if (id in areas) return BuyResult(true, free = true)
-        val b = balance()
-        if (b < price) return BuyResult(false, reason = "stars", need = price - b)
-        spent += price
-        areas.add(id)
-        return BuyResult(true)
-    }
-
-    /** How many places of the room are furnished, and how many there are. */
-    fun roomProgress(room: RoomInfo): Pair<Int, Int> = Pair(room.slots.count { owns(it.id) }, room.slots.size)
-
-    /** The same for a whole palace. */
-    fun palaceProgress(p: PalaceInfo): Pair<Int, Int> = Pair(p.rooms.sumOf { r -> r.slots.count { owns(it.id) } }, p.slotCount)
 
     // ---------- hearts ----------
     /** Brings the heart count up to date: one heart per [HeartRules.REGEN_MS] since the clock started. */
@@ -401,19 +366,6 @@ class Campaign(private val levels: List<Level>) {
 
     /** How many levels of the chapter have a star. */
     fun chapterDone(store: Store, ch: Int): Int = levels.count { it.ch == ch && store.done(it.id) }
-
-    /** How many finished levels of its country a story room asks for (`unlock` is a fraction of the chapter). */
-    fun levelsNeeded(ch: Int, unlock: Double): Int = if (unlock <= 0.0) 0 else minOf(chapterSize(ch), ceil(unlock * chapterSize(ch) - 1e-9).toInt())
-
-    /**
-     * Is a room of the palace of chapter `ch` open? A story room opens with the levels of the country (`unlock` = the fraction of them that must be
-     * finished, 0 = the palace itself); an area opens when it has been bought (`bought`) and the palace is reached.
-     */
-    fun roomOpen(store: Store, ch: Int, room: RoomInfo, bought: Boolean): Boolean {
-        if (!roomOpen(store, ch)) return false
-        if (room.area) return bought
-        return store.openAll || chapterDone(store, ch) >= levelsNeeded(ch, room.unlock)
-    }
 
     fun totalStars(): Int = levels.size * 3
 }

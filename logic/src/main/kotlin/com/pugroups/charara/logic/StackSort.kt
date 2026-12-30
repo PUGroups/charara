@@ -23,7 +23,6 @@ class StackSort(val cap: Int, val single: Boolean, start: List<List<Int>>) {
     val count: Int get() = tubes.size
     val moves: Int get() = before + history.size
     val canUndo: Boolean get() = history.isNotEmpty()
-    val lastMove: Move? get() = history.lastOrNull()
 
     fun cells(i: Int): List<Int> = tubes[i]
     fun top(i: Int): Int = tubes[i].lastOrNull() ?: 0

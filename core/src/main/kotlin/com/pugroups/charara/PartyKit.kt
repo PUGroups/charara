@@ -218,8 +218,6 @@ internal object PK {
         }
     }
 
-    /** Ordinal words for the places on the end screen. */
-    val PLACES = listOf("الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن")
 
     /** What each award is called, and what it says. */
     fun awardTitle(key: String): String = PartyAwards.TITLES[key] ?: key

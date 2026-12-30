@@ -138,6 +138,13 @@ class NewGamesTest {
             assertTrue(l.take(7).average() < l.drop(7).take(8).average() && l.drop(7).take(8).average() < l.drop(15).average(), "$l")
             assertTrue(l.all { it <= 65 }, "none is hopeless: $l")
         }
+        // on the journey the boards lie from easy to hard: no country is a clear step back from the one before it
+        val d = Cases.data
+        for ((type, lost) in listOf(LevelType.BANDS to bands, LevelType.TILES to tiles, LevelType.WOOL to wool)) {
+            val way = (0 until d.chapters).map { ch -> d.levels.filter { it.ch == ch && it.type == type }.map { lost[it.ref] }.average() }
+            assertTrue(way.zipWithNext().all { (a, b) -> b >= a - 4 }, "$type steps back: $way")
+            assertTrue(way.last() >= way.first() + 25, "$type hardly grows: $way")
+        }
     }
 }
 

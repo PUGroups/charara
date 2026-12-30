@@ -8,7 +8,6 @@ internal object LandmarksSham {
     private val LS_SH = Color.valueOf("#c3b595")
     private val PAL = Color.valueOf("#ecd3a8")
     private val PAL_SH = Color.valueOf("#cdb084")
-    private val ROSE = Color.valueOf("#e6b9a0")
 
     /** The sea castle of Sidon: a fort on a rock in the harbour, joined to the shore by a causeway on arches. */
     fun seaCastle(p: Painter, bx: Float, by: Float) {

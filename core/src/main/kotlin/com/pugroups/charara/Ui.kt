@@ -13,7 +13,6 @@ import com.badlogic.gdx.graphics.g2d.NinePatch
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.graphics.glutils.FrameBuffer
-import com.badlogic.gdx.graphics.glutils.HdpiUtils
 import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Vector2
@@ -185,37 +184,6 @@ class Ui : InputAdapter(), Disposable {
         }
     }
 
-    /**
-     * Runs `draw` with GL set up for 3D inside a rectangle of the design column (depth test, back faces culled, drawing clipped to
-     * the rectangle). The 2D batch is paused meanwhile and restored afterwards.
-     */
-    fun scene3d(x: Float, y: Float, wd: Float, ht: Float, draw: () -> Unit) {
-        batch.end()
-        val k = viewport.screenWidth / w
-        val px = Math.round(viewport.screenX + (ox + x) * k)
-        val py = Math.round(viewport.screenY + (h - y - ht) * k)
-        val pw = Math.max(1, Math.round(wd * k))
-        val ph = Math.max(1, Math.round(ht * k))
-        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST)
-        HdpiUtils.glScissor(px, py, pw, ph)
-        Gdx.gl.glClear(GL20.GL_DEPTH_BUFFER_BIT)
-        HdpiUtils.glViewport(px, py, pw, ph)
-        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST)
-        Gdx.gl.glDepthFunc(GL20.GL_LEQUAL)
-        Gdx.gl.glEnable(GL20.GL_CULL_FACE)
-        Gdx.gl.glCullFace(GL20.GL_BACK)
-        try {
-            draw()
-        } finally {
-            Gdx.gl.glDisable(GL20.GL_CULL_FACE)
-            Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
-            Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
-            viewport.apply()
-            batch.projectionMatrix = camera.combined
-            batch.begin()
-        }
-    }
-
     fun end() {
         batch.end()
         val p = ptr
@@ -377,10 +345,6 @@ class Ui : InputAdapter(), Disposable {
 
     /** A white icon tinted with `c`, centred at (cx, cy). */
     fun icon(name: String, cx: Float, cy: Float, size: Float, c: Color = Pal.GOLD, a: Float = 1f) = sprite("icon_$name", cx, cy, size, size, 0f, c, a)
-
-    fun region(r: TextureRegion, x: Float, y: Float, wd: Float, ht: Float, c: Color = Pal.WHITE, a: Float = 1f) {
-        col(c, a); batch.draw(r, ox + x, h - y - ht, wd, ht)
-    }
 
     /**
      * A whole picture (or the part of it between (u, v) and (u2, v2), where v = 0 is the TOP row of the file), upright.

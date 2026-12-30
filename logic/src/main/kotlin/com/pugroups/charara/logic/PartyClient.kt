@@ -113,7 +113,6 @@ class PartyClient(val name: String, val verify: String, val stamp: String) {
     /** In a tie-breaking round only the tied players answer; everybody else watches. */
     val spectating: Boolean get() = round?.sudden == true && myId !in sudden
     fun info(id: Int): PInfo? = players.firstOrNull { it.id == id }
-    fun standings(): List<PInfo> = players.sortedWith(compareByDescending<PInfo> { it.score }.thenBy { it.id })
 
     /** The lines to send to the owner's phone since the last call. */
     fun takeOut(): List<String> {

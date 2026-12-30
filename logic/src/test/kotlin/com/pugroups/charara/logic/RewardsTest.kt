@@ -342,7 +342,7 @@ class RewardsTest {
         val back = Store.restore(s.toJson())
         assertEquals(s.toJson(), back.toJson())
         assertEquals(s.balance(), back.balance())
-        assertTrue(back.ownsArea("andalus:library"))
+        assertTrue("andalus:library" in back.areas)
         assertEquals(3, back.stars("a"))
         assertEquals(s.heartCount(t0 + 10), back.heartCount(t0 + 10))
         assertEquals(s.wheelSpins(t0 + 100), back.wheelSpins(t0 + 100))
@@ -375,28 +375,7 @@ class RewardsTest {
         }
     }
 
-    // ---------- areas and the balance ----------
-    @Test fun starsOfAllKindsPayForAreas() {
-        val s = Store()
-        s.record("a", 3)
-        s.bonus = 2
-        assertEquals(5, s.balance())
-        val r = s.buyArea("x:hall", 4)
-        assertTrue(r.ok); assertFalse(r.free)
-        assertEquals(1, s.balance())
-        assertTrue(s.ownsArea("x:hall"))
-        val again = s.buyArea("x:hall", 4)
-        assertTrue(again.ok); assertTrue(again.free)
-        assertEquals(1, s.balance())
-        val no = s.buyArea("x:big", 9)
-        assertFalse(no.ok)
-        assertEquals("stars", no.reason)
-        assertEquals(8, no.need)
-        assertFalse(s.ownsArea("x:big"))
-        assertEquals(1, s.balance())
-    }
-
-    // ---------- the campaign by country ----------
+    // ---------- the countries ----------
     @Test fun countriesAreChapters() {
         val levels = listOf(
             Level("a1", 0, LevelType.MATCH3, 0, "1"), Level("a2", 0, LevelType.WORDS, 0, "2"), Level("a3", 0, LevelType.RIDDLE, 0, "3"),

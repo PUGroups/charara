@@ -101,7 +101,7 @@
 | `core` | libGDX: الواجهة والشاشات (خريطة، لعب) ولعبة كل نوع، وخريطة كل دولة `CountryLayout` و`CountryArt` |
 | `android` | غلاف الأندرويد (`AndroidLauncher`) والبيان والأيقونة |
 | `desktop` | مشغّل LWJGL3 للتجربة على الحاسوب، وخيار `--shots` للقطات الشاشة |
-| `assets` | الأطلس والصور الكبيرة `art/`، والبيانات `data/` (المراحل وكل نوع، و`trivia.json` للمسابقات، و`palaces/index.json` بقية بيانات القصور القديمة)، وخط Tajawal، والمؤثرات `sfx/` |
+| `assets` | الأطلس والصور الكبيرة `art/`، والبيانات `data/` (المراحل وكل نوع، و`trivia.json` للمسابقات)، وخط Tajawal، والمؤثرات `sfx/` |
 | `tools` | أدوات التطوير (انظر أدناه) |
 
 الشرح التفصيلي في [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -119,6 +119,8 @@
 | أنابيب أو صواميل أو مستطيلات أو أسهم أو مكعبات أو صور أو حكم | `python3 tools/make-puzzles.py` (قوائم الإعدادات بالبذور، وترتيب مراحل كل دولة في `NEW` و`EXTRA`) |
 | أسئلة تحدّي الأصدقاء | `python3 tools/make-party.py` (يقرأ `tools/party/bank-*.txt` ويكتب `assets/data/party.json`) |
 | أيقونة التطبيق | `python3 tools/make-icon.py` |
+| ترتيب الصعوبة بعد أي تغيير في اللوحات | `tools/world/Measure.kt` (لاعب آلي يقيس كل لوحة ويضبط حركات الجواهر) ثم `python3 tools/world/order.py` |
+| صور أصغر حجمًا | `python3 tools/shrink-art.py` بعد تغيير أي صورة |
 | مؤثرات صوتية جديدة | `python3 tools/make-sfx.py` |
 
 بعد أي تغيير شغّل `./gradlew :logic:test`. معرّفات المراحل (`L1..L32` ثم `N1..N96` للدول الأربع الأولى، ثم بمقدّمة كل دولة: `GZ` و`PS` ...) لا تتغيّر أبدًا حتى لا يضيع تقدّم من لعب. لنوع مراحل جديد: أضف قيمة إلى `LevelType` وقواعده في `logic` وشاشته (`GameView`) في `core` وسجّلها في `Play.kt`.

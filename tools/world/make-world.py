@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the long journey: 24 countries and 2000 levels. The last step of the data pipeline (after tools/make-boards.py); safe to run again.
+"""Makes the long journey: 24 countries and 2000 levels. Runs after tools/make-boards.py; safe to run again. Then run order.py, which puts the boards in order from easy to hard.
 
 What the steps before it made is kept: the ids of those levels never change, so saved games keep their stars. The levels added here have
 ids that start with X. tuned.json (the boards, chosen by Tune.kt) and seeds.json (chosen by Seeds.kt) lie beside this file.
@@ -14,6 +14,7 @@ DATA = os.path.join(ROOT, "assets", "data")
 sys.path.insert(0, HERE)
 import content as C
 import plan as P
+import order
 
 # what the earlier steps leave in each file
 KEEP = {"match": 53, "quiz": 31, "scenes": 22, "words": 37, "water": 19, "nuts": 14, "rects": 26, "arrows": 25, "blocks": 18, "pics": 21, "proverbs": 29}
@@ -131,6 +132,7 @@ def main():
         tuned["match3"][int(k)]["moves"] = n
     lv, match, quiz, hidden, puz, words = load("levels"), load("match"), load("quiz"), load("hidden"), load("puzzles"), load("words")
     trivia = load("trivia")
+    order.restore(lv["levels"])
     match, quiz = match[:KEEP["match"]], quiz[:KEEP["quiz"]]
     scenes = hidden["scenes"][:KEEP["scenes"]]
     for k in ("water", "nuts", "rects", "arrows", "blocks", "pics", "proverbs"):
