@@ -207,7 +207,7 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         for (i in shown.indices) shown[i] += (game.turned[i] - shown[i]) * minOf(1f, dt * 28f)
 
         val m = Matrix4()
-        s.draw(g.base, m.idt(), Pal.WHITE)
+        s.draw(g.base, m.idt(), Pal.WHITE, shadow = false, flat = true)
         for (r in puzzle.rings) if (game.present(r.id)) {
             val since = t - bumpAt
             // one that holds others rattles

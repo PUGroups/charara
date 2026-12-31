@@ -186,7 +186,7 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
         paint(Pal.hex("#e2d6be")).surface(0.2f).box(360f, -(100f - 200f) / 1f, -5f, 1700f, 400f, 12f, 0f, 3f, 2)
         paint(Pal.hex("#cbbd9f")).surface(0.2f); for (i in -4..20) rect(i * 48f, -60f, 2f, 160f, 7.2f)
         paint(Pal.hex("#c9b48c")).surface(0.3f).box(360f, -100f, -5f, 1700f, 7f, 12.6f, 0f, 2f, 2)
-        for (i in -5..14) { paint(Pal.hex(if (i % 2 == 0) "#5f9a52" else "#6ba95b")).surface(0.15f); ball(36f + (i * 7 % 3) * 4f, i * 58f, 78f + (i * 5 % 3) * 5f, 8f, 14); ball(40f, i * 58f + 25f, 122f, 4f, 14) }
+        for (i in -5..14) { paint(Pal.hex(if (i % 2 == 0) "#5f9a52" else "#6ba95b")).surface(0.15f); ball(36f + (i * 7 % 3) * 4f, i * 58f, 78f + (i * 5 % 3) * 5f, 8f, 12); ball(40f, i * 58f + 25f, 122f, 4f, 12) }
         paint(Pal.hex("#f3e7b8")).surface(0.2f); for (i in -3..12) rect(i * 90f, 137f, 46f, 5f, -4.8f)
         paint(Pal.hex("#d5d2c8")).surface(0.3f).box(lotX + w / 2f, -(lotY + h / 2f), -5f, w + 26f, h + 26f, 5f, 18f, 2f, 2)
         paint(Pal.hex("#3f444e")).surface(0.16f).box(lotX + w / 2f, -(lotY + h / 2f), -5f, w + 12f, h + 12f, 5.4f, 12f, 0.4f, 1)
@@ -206,7 +206,7 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
             val turn = (at - (ROW - 1)).coerceIn(0f, 1f)
             val x = if (at <= ROW - 1) queueX(at) else queueX(2 * ROW - 2 - maxOf(at - 1f, ROW - 1f))
             // each step is a small hop, one after the other
-            val hop = if (shuffle > 0f) sin(shuffle * 3.14f) * 9f else maxOf(0f, sin(t * 2.2f - i * 0.55f) - 0.8f) * 16f
+            val hop = if (shuffle > 0f) sin(shuffle * 3.14f) * 9f else ((t - i * 0.05f) % 6f - 1f).let { if (it in 0f..0.35f) sin(it / 0.35f * 3.1416f) * 6f else 0f }
             shapes.pill(s, x, queueY - turn * 62f, 7f + hop, 19f, COLORS[shown[i]], 1f + hop * 0.008f)
         }
     }

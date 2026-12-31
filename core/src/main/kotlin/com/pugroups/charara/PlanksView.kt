@@ -254,10 +254,10 @@ class PlanksView(private val api: GameApi, private val cfg: PlankCfg) : GameView
 
         val m = Matrix4()
         fun at(x: Float, y: Float, z: Float) = m.idt().translate(x, -y, z)
-        for (x in g.base) s.draw(x, m.idt(), Pal.WHITE)
+        for (x in g.base) s.draw(x, m.idt(), Pal.WHITE, shadow = false, flat = true)
         val open = game.freeHoles()
         for (h in holes) {
-            s.draw(g.hole, at(px(h), py(h), 0f), Pal.WHITE)
+            s.draw(g.hole, at(px(h), py(h), 0f), Pal.WHITE, shadow = false, flat = true)
             val wanted = hintId != NONE && h == hintHole
             if (h in open && (lifted != NONE || wanted)) {
                 val k = 1f + 0.12f * sin(t * 7f)
