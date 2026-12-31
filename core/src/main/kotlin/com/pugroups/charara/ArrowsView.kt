@@ -46,7 +46,7 @@ class ArrowsView(private val api: GameApi, private val cfg: ArrowsCfg) : GameVie
 
     private fun nearest(g: ArrowsArt.Geo, x: Float, y: Float): Int {
         var best = -1
-        var bd = g.cs * 0.56f
+        var bd = maxOf(g.cs * 0.56f, 30f)
         for (a in game.board.arrows) {
             if (game.board.isGone(a.id) || sliding.containsKey(a.id)) continue
             for (i in 0 until a.cells.size - 1) {
@@ -138,15 +138,14 @@ class ArrowsView(private val api: GameApi, private val cfg: ArrowsCfg) : GameVie
 
         ArrowsArt.board(pp, g)
         val colorOf = { id: Int ->
-            val b = bumpAt[id]
-            val k = if (b != null) (1f - (t - b) / 0.7f).coerceIn(0f, 1f) else 0f
-            if (k > 0f) mix(ArrowsArt.INK, ArrowsArt.RED, k) else ArrowsArt.INK
+            // one that ran against another stays red until it is out: its way is not clear yet
+            if (id in bumpAt) ArrowsArt.RED else ArrowsArt.INK
         }
         // arrows lying still (the bumping ones shake)
         for (a in game.board.arrows) {
             if (game.board.isGone(a.id) || sliding.containsKey(a.id)) continue
             val b = bumpAt[a.id]
-            val nudge = if (b != null && t - b < 0.45f) sin((t - b) * 48f) * 7f * (1f - (t - b) / 0.45f) else 0f
+            val nudge = if (b != null && t - b < 0.45f) sin(minOf(1f, (t - b) / 0.45f) * 9.4248f) * g.cs * 0.3f * (1f - (t - b) / 0.45f) else 0f
             val hk = blockerAt[a.id]
             val halo = if (a.id == hintId) Pal.GOLD else if (hk != null && t - hk < 0.9f) ArrowsArt.ORANGE else null
             val ha = if (a.id == hintId) 0.35f + 0.3f * sin(t * 8f) else if (hk != null) (1f - (t - hk) / 0.9f).coerceIn(0f, 1f) * 0.6f else 0f
@@ -165,7 +164,7 @@ class ArrowsView(private val api: GameApi, private val cfg: ArrowsCfg) : GameVie
             val total = laneLen + (a.cells.size) * g.cs + g.cs
             if (s > total) { sliding.remove(id); speed.remove(id); continue }
             val fade = if (s > laneLen) (1f - (s - laneLen) / (total - laneLen)).coerceIn(0f, 1f) else 1f
-            ArrowsArt.draw(pp, g, a, s, ArrowsArt.INK, fade)
+            ArrowsArt.draw(pp, g, a, s, mix(ArrowsArt.INK, ArrowsArt.BLUE, minOf(1f, s / (g.cs * 1.5f))), fade)
         }
 
         // bottom bar

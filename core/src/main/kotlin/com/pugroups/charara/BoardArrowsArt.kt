@@ -9,13 +9,13 @@ import kotlin.math.sin
 /** The look of the arrow maze: a pale green dotted board and dark arrows that slide out along their own bodies. */
 internal object ArrowsArt {
     private fun c(s: String) = Pal.hex(s)
-    private val BOARD = c("#e3f0cc")
-    private val BOARD_EDGE = c("#86a85f")
-    private val DOT = c("#b3cf93")
+    private val BOARD = c("#e6f4ec")
+    private val BOARD_EDGE = c("#9cc9b4")
+    private val DOT = c("#9fc4b2")
     val INK = c("#2d3b49")
     val RED = c("#e0443a")
     val ORANGE = c("#f08a24")
-    private val SHADOW = c("#16240c")
+    val BLUE = c("#2f86e8")
 
     class Geo(val w: Int, val h: Int, areaTop: Float, areaH: Float, areaW: Float = 660f) {
         val cs: Float = minOf(96f, areaW / w, (areaH - 12f) / h)
@@ -29,11 +29,11 @@ internal object ArrowsArt {
         val cs = g.cs
         p.rrect(g.x0 - 14f, g.y0 - 14f, cs * g.w + 28f, cs * g.h + 28f, 24f, BOARD_EDGE)
         p.rrect(g.x0 - 10f, g.y0 - 10f, cs * g.w + 20f, cs * g.h + 20f, 21f, BOARD)
-        for (r in 0 until g.h) for (cc in 0 until g.w) p.circle(g.x0 + (cc + 0.5f) * cs, g.y0 + (r + 0.5f) * cs, maxOf(2.5f, cs * 0.055f), DOT)
+        for (r in 0 until g.h) for (cc in 0 until g.w) p.circle(g.x0 + (cc + 0.5f) * cs, g.y0 + (r + 0.5f) * cs, maxOf(1.8f, cs * 0.05f), DOT)
     }
 
-    private val xs = FloatArray(64)
-    private val ys = FloatArray(64)
+    private val xs = FloatArray(128)
+    private val ys = FloatArray(128)
 
     /**
      * An arrow whose body has slid `s` pixels along its way (0 = lying still). `nudge` shoves it a little along its heading
@@ -51,10 +51,10 @@ internal object ArrowsArt {
         val body = (n - 1) * cs
         val from = s
         val to = s + body
-        val bw = cs * 0.30f
+        val bw = cs * 0.17f
         var hx = xs[n - 1]
         var hy = ys[n - 1]
-        for (pass in 0..2) {
+        for (pass in 0..1) {
             if (pass == 0 && (halo == null || haloA <= 0f)) continue
             var acc = 0f
             for (i in 0 until n) {
@@ -70,18 +70,16 @@ internal object ArrowsArt {
                 val x2 = xs[i] + (xs[i + 1] - xs[i]) * u1
                 val y2 = ys[i] + (ys[i + 1] - ys[i]) * u1
                 when (pass) {
-                    0 -> Kit.capsule(p, x1, y1, x2, y2, bw + cs * 0.34f, halo!!, haloA)
-                    1 -> Kit.capsule(p, x1 + 2f, y1 + 4f, x2 + 2f, y2 + 4f, bw, SHADOW, 0.20f * alpha)
+                    0 -> Kit.capsule(p, x1, y1, x2, y2, bw + cs * 0.42f, halo!!, haloA)
                     else -> Kit.capsule(p, x1, y1, x2, y2, bw, col, alpha)
                 }
                 hx = x2; hy = y2
             }
-            val tx = hx + dx * cs * 0.40f
-            val ty = hy + dy * cs * 0.40f
+            val tx = hx + dx * cs * 0.34f
+            val ty = hy + dy * cs * 0.34f
             when (pass) {
-                0 -> Kit.arrowHead(p, tx, ty, dx, dy, cs * 0.62f, halo!!, haloA)
-                1 -> Kit.arrowHead(p, tx + 2f, ty + 4f, dx, dy, cs * 0.56f, SHADOW, 0.20f * alpha)
-                else -> Kit.arrowHead(p, tx, ty, dx, dy, cs * 0.56f, col, alpha)
+                0 -> Kit.arrowHead(p, tx, ty, dx, dy, cs * 0.66f, halo!!, haloA)
+                else -> Kit.arrowHead(p, tx, ty, dx, dy, cs * 0.44f, col, alpha)
             }
         }
     }

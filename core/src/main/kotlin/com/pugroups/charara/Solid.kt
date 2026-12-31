@@ -301,11 +301,11 @@ void main() {
     gloss = 0.55; metal = 0.0; wood = 0.0;
   }
   if (wood > 0.45 && wood < 0.55) {
-    // three strands laid round each other: v_col.r is the way round, v_col.g the way along
-    float k = fract((v_col.r * 2.0 + v_col.g * 8.0) * 3.0);
-    float d = abs(k - 0.5) * 2.0;
-    base = u_tint.rgb * mix(1.06, 0.50, smoothstep(0.45, 1.0, d));
-    base *= 0.93 + 0.12 * noise(vec2(k * 7.0, v_col.g * 420.0));
+    // strands laid round each other: v_col.rg is the cosine and the sine of where we are across one
+    vec2 k = normalize(v_col.rg * 2.0 - 1.0 + 1e-4);
+    float groove = smoothstep(0.35, 1.0, -k.x);
+    base = u_tint.rgb * mix(1.04, 0.42, groove) * (1.0 + 0.13 * k.y);
+    base *= 0.94 + 0.12 * noise(v_obj.xy * 1.1);
   } else if (wood > 0.55) {
     vec2 q = v_obj.xy;
     float warp = noise(q * vec2(0.012, 0.06)) * 3.2;

@@ -211,7 +211,7 @@ internal class Geo(verts: Int = 4096) {
 
     /**
      * A round tube of radius `r` along the points (xs, ys, zs); `open` ends are closed with a half ball when `caps`. `twist` > 0 lays it like a
-     * rope of three strands, one turn every `twist` units.
+     * rope: a new strand every `twist` units (use [surface] with wood = 0.5).
      */
     fun tube(xs: FloatArray, ys: FloatArray, zs: FloatArray, m: Int, r: Float, sides: Int = 10, closed: Boolean = false, caps: Boolean = true, twist: Float = 0f, start: Float = 0f) = apply {
         val first = vn
@@ -240,8 +240,8 @@ internal class Geo(verts: Int = 4096) {
                 val c = cos(g); val e = sin(g)
                 val nx = ux * c + sx * e; val ny = uy * c + sy * e; val nz = uz * c + sz * e
                 vert(xs[i] + nx * r, ys[i] + ny * r, zs[i] + nz * r, nx, ny, nz)
-                // how far round and along, for the strands the shader draws
-                if (twist > 0f) v[(vn - 1) * STRIDE + 6] = Color.toFloatBits(fract(s.toFloat() / sides * 0.5f), fract(run / twist / 8f), 1f, 1f)
+                // the phase of the strands as a cosine and a sine: that can be blended between corners
+                if (twist > 0f) { val f = 2f * g - run / twist * 6.2832f; v[(vn - 1) * STRIDE + 6] = Color.toFloatBits(cos(f) * 0.5f + 0.5f, sin(f) * 0.5f + 0.5f, 1f, 1f) }
             }
         }
         for (k in 0 until rows - 1) for (s in 0 until sides) { val i = first + k * (sides + 1) + s; face(i, i + 1, i + sides + 2, i + sides + 1) }

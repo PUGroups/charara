@@ -78,6 +78,12 @@ def main():
     for k, n in moves.items():
         match[int(k)]["moves"] = n
     write(os.path.join(DATA, "match.json"), match)
+    # the arrow boards of make-puzzles.py keep their names and get the sizes that Arrows.kt laid
+    laid = read(os.path.join(HERE, "arrow-boards.json"), [])
+    puz = read(os.path.join(DATA, "puzzles.json"))
+    for c, b in zip(puz["arrows"], laid):
+        c.update(b)
+    write(os.path.join(DATA, "puzzles.json"), puz)
 
 
 if __name__ == "__main__":
