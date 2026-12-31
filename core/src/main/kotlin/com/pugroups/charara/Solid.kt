@@ -72,7 +72,7 @@ internal class Solid(private val ui: Ui) : Disposable {
      * Looks down at the board from below its lower edge, `tilt` degrees away from straight down, so that the part (x0, y0)..(x1, y1) of the design plane,
      * up to `high` above it, just fits into the part (x, y, w, h) of the screen.
      */
-    fun board(x: Float, y: Float, w: Float, h: Float, x0: Float, y0: Float, x1: Float, y1: Float, tilt: Float, high: Float = 0f, fov: Float = 26f, shadows: Boolean = true) {
+    fun board(x: Float, y: Float, w: Float, h: Float, x0: Float, y0: Float, x1: Float, y1: Float, tilt: Float, high: Float = 0f, fov: Float = 15f, shadows: Boolean = true) {
         ax = x; ay = y; aw = w; ah = h; persp = true; used = 0
         val t = Math.toRadians(tilt.toDouble()).toFloat()
         val f = 1f / tan(Math.toRadians(fov / 2.0)).toFloat()
@@ -270,7 +270,7 @@ uniform vec4 u_eye; uniform vec3 u_light; uniform vec4 u_tint; uniform vec4 u_fx
 float dep(vec2 p) { return dot(texture2D(u_map, p).rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)); }
 float shade(float ndl) {
   if (u_sh <= 0.0 || v_shp.x < 0.0 || v_shp.x > 1.0 || v_shp.y < 0.0 || v_shp.y > 1.0) return 1.0;
-  float z = v_shp.z - (0.0016 + 0.003 * (1.0 - ndl));
+  float z = v_shp.z - (0.0026 + 0.004 * (1.0 - ndl));
   float s = 0.0;
   s += step(z, dep(v_shp.xy + vec2(-0.9, -0.4) * u_sh)); s += step(z, dep(v_shp.xy + vec2(0.4, -0.9) * u_sh));
   s += step(z, dep(v_shp.xy + vec2(0.9, 0.4) * u_sh)); s += step(z, dep(v_shp.xy + vec2(-0.4, 0.9) * u_sh));
@@ -323,8 +323,8 @@ void main() {
   float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
   vec3 h = normalize(u_light + v);
   float spec = pow(max(dot(n, h), 0.0), mix(10.0, 260.0, gloss * gloss)) * gloss * (0.4 + gloss) * sh;
-  vec3 amb = mix(vec3(0.24, 0.21, 0.22), vec3(0.52, 0.55, 0.62), n.z * 0.35 + n.y * 0.25 + 0.5);
-  vec3 dif = base * (amb + vec3(1.0, 0.95, 0.86) * max(ndl, 0.0) * sh * 0.95 + vec3(0.10, 0.12, 0.16) * max(dot(n, vec3(0.8, -0.2, 0.55)), 0.0));
+  vec3 amb = mix(vec3(0.24, 0.21, 0.22), vec3(0.42, 0.45, 0.52), n.z * 0.35 + n.y * 0.25 + 0.5);
+  vec3 dif = base * (amb + vec3(1.0, 0.95, 0.86) * max(ndl, 0.0) * sh * 0.80 + vec3(0.10, 0.12, 0.16) * max(dot(n, vec3(0.8, -0.2, 0.55)), 0.0));
   vec3 met = base * env * (0.55 + 0.45 * sh) * 1.25 + base * vec3(1.0, 0.95, 0.88) * max(ndl, 0.0) * sh * 0.28;
   vec3 col = mix(dif + env * env * fres * gloss * 0.55, met, metal) + vec3(1.0, 0.97, 0.9) * spec * mix(0.9, 1.6, metal);
   col += base * (v_mat.w + u_fx.x);

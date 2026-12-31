@@ -287,7 +287,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
                 val to = foot(f.b) - solid.height(units(f.b) + f.n * k) * r * 0.955f + r * 0.1f
                 solid.pour(s, lay.cx(f.b), from + (to - from) * tail, from + (to - from) * head, r * (0.17f - 0.05f * tail), StackArt.COLORS[f.c])
             }
-            solid.tube(s, x, y, r, layersOf(f.a, f.n * k), lean, 0f, null, null)
+            solid.tube(s, x, y, r, layersOf(f.a, f.n * k), lean, 0f, null, null, r * 5f)
         }
         s.flush()
         for (i in 0 until st.count) if (st.isDone(i) && (f == null || i != f.b)) {

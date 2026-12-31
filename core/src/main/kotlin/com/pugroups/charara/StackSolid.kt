@@ -123,14 +123,14 @@ internal class StackSolid(private val ui: Ui, private val single: Boolean, priva
     }
 
     /** The tube's own frame: its foot at (x, foot), leaning `lean` degrees to the right about the middle of its foot. */
-    private fun frame(x: Float, foot: Float, r: Float, lean: Float): Matrix4 {
-        m.idt().translate(x, -foot, 0f).rotate(Vector3.Z, -lean).rotate(Vector3.X, -(90f - TILT)).scale(r, r, r)
+    private fun frame(x: Float, foot: Float, r: Float, lean: Float, front: Float): Matrix4 {
+        m.idt().translate(x, -foot, front).rotate(Vector3.Z, -lean).rotate(Vector3.X, -(90f - TILT)).scale(r, r, r)
         return m
     }
 
     /** `levels`: the layers, bottom first; `slosh` tips the surface (degrees). */
-    fun tube(s: Solid, x: Float, foot: Float, r: Float, layers: List<Layer>, lean: Float, slosh: Float, done: Color?, glow: Color?) {
-        val f = frame(x, foot, r, lean)
+    fun tube(s: Solid, x: Float, foot: Float, r: Float, layers: List<Layer>, lean: Float, slosh: Float, done: Color?, glow: Color?, front: Float = 0f) {
+        val f = frame(x, foot, r, lean, front)
         // "up" for the water: the screen's up, seen from a little above
         val a = Math.toRadians(slosh.toDouble()); val p = Math.toRadians(TILT.toDouble())
         up.set(sin(a).toFloat(), (cos(p) * cos(a)).toFloat(), sin(p).toFloat()).nor()

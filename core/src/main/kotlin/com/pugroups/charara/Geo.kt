@@ -246,6 +246,50 @@ internal class Geo(verts: Int = 4096) {
         if (!closed && caps) for (e in 0..1) ball(r, xs[if (e == 0) 0 else m - 1], ys[if (e == 0) 0 else m - 1], zs[if (e == 0) 0 else m - 1], maxOf(8, sides))
     }
 
+    /** An upright wall between two outlines with as many corners: outside, inside and its upper edge. */
+    fun ring(out: FloatArray, inn: FloatArray, z0: Float, z1: Float) = apply {
+        val m = out.size / 2
+        for (i in 0 until m) {
+            val j = (i + 1) % m
+            fun side(p: FloatArray, s: Float) {
+                val n = FloatArray(4)
+                for (e in 0..1) { val k = if (e == 0) i else j; val a = (k + m - 1) % m; val b = (k + 1) % m
+                    val dx = p[2 * b] - p[2 * a]; val dy = p[2 * b + 1] - p[2 * a + 1]; val l = maxOf(1e-6f, hypot(dx, dy)); n[2 * e] = dy / l * s; n[2 * e + 1] = -dx / l * s }
+                val a = vert(p[2 * i], p[2 * i + 1], z0, n[0], n[1], 0f); val b = vert(p[2 * j], p[2 * j + 1], z0, n[2], n[3], 0f)
+                val c = vert(p[2 * j], p[2 * j + 1], z1, n[2], n[3], 0f); val d = vert(p[2 * i], p[2 * i + 1], z1, n[0], n[1], 0f)
+                if (s > 0) face(a, b, c, d) else face(b, a, d, c)
+            }
+            side(out, 1f); side(inn, -1f)
+            face(vert(out[2 * i], out[2 * i + 1], z1, 0f, 0f, 1f), vert(out[2 * j], out[2 * j + 1], z1, 0f, 0f, 1f),
+                vert(inn[2 * j], inn[2 * j + 1], z1, 0f, 0f, 1f), vert(inn[2 * i], inn[2 * i + 1], z1, 0f, 0f, 1f))
+        }
+    }
+
+    /** One triangle with its own flat normal. */
+    fun flatTri(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, cx: Float, cy: Float, cz: Float) {
+        val ux = bx - ax; val uy = by - ay; val uz = bz - az; val wx = cx - ax; val wy = cy - ay; val wz = cz - az
+        var nx = uy * wz - uz * wy; var ny = uz * wx - ux * wz; var nz = ux * wy - uy * wx
+        val l = maxOf(1e-9f, sqrt(nx * nx + ny * ny + nz * nz)); nx /= l; ny /= l; nz /= l
+        tri(vert(ax, ay, az, nx, ny, nz), vert(bx, by, bz, nx, ny, nz), vert(cx, cy, cz, nx, ny, nz))
+    }
+
+    /** A star with five points and sharp ridges on both sides, lying about the origin; `deep`: half its thickness. */
+    fun star(r: Float, deep: Float, inner: Float = 0.5f) = apply {
+        for (i in 0 until 10) {
+            val a = PI / 2 + PI * i / 5; val b = PI / 2 + PI * (i + 1) / 5
+            val p = if (i % 2 == 0) r else r * inner; val q = if (i % 2 == 0) r * inner else r
+            val ax = (cos(a) * p).toFloat(); val ay = (sin(a) * p).toFloat(); val bx = (cos(b) * q).toFloat(); val by = (sin(b) * q).toFloat()
+            flatTri(ax, ay, 0f, bx, by, 0f, 0f, 0f, deep); flatTri(bx, by, 0f, ax, ay, 0f, 0f, 0f, -deep)
+        }
+    }
+
+    /** An arrow lying flat that points to +y: its middle at (0, 0), as long as `s`. */
+    fun arrow(s: Float, z: Float) = apply {
+        val h = s / 2; val k = s * 0.13f; val w = s * 0.36f; val n = h - s * 0.42f
+        face(vert(-k, -h, z, 0f, 0f, 1f), vert(k, -h, z, 0f, 0f, 1f), vert(k, n, z, 0f, 0f, 1f), vert(-k, n, z, 0f, 0f, 1f))
+        tri(vert(-w, n, z, 0f, 0f, 1f), vert(w, n, z, 0f, 0f, 1f), vert(0f, h, z, 0f, 0f, 1f))
+    }
+
     fun mesh(): Mesh {
         val m = Mesh(true, vn, ni, *ATTR)
         m.setVertices(v, 0, vn * STRIDE); m.setIndices(idx, 0, ni)
@@ -288,4 +332,23 @@ internal class Geo(verts: Int = 4096) {
             return out
         }
     }
+}
+
+/** A shape that is built anew while the game runs: keeps its room on the graphics chip and only sends the changed corners. */
+internal class Live {
+    val geo = Geo(512)
+    private var mesh: Mesh? = null
+    private var room = 0
+    /** Sends what [geo] holds now. */
+    fun send(): Mesh {
+        val old = mesh
+        val m = if (old == null || geo.vn > room || geo.ni > room * 6) {
+            old?.dispose()
+            room = maxOf(256, geo.vn * 3 / 2, geo.ni / 4)
+            Mesh(false, room, room * 6, *Geo.ATTR).also { mesh = it }
+        } else old
+        m.setVertices(geo.v, 0, geo.vn * Geo.STRIDE); m.setIndices(geo.idx, 0, geo.ni)
+        return m
+    }
+    fun dispose() { mesh?.dispose(); mesh = null }
 }
