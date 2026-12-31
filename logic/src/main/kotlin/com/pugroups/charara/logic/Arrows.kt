@@ -124,90 +124,102 @@ class ArrowsGame(val board: ArrowBoard, val maxHearts: Int = 3) {
 }
 
 object ArrowGen {
+    private const val CHOICE = 40
+
     /**
      * Builds the maze backwards: every new arrow is laid so that its own way out is clear of the arrows laid before it, so taking
-     * them out in the opposite order always works. `fill` is the part of the grid to cover (a lot of arrows cannot be laid, so
-     * 0.7 is already dense).
+     * them out in the opposite order always works. It starts in the middle and prefers to lay an arrow across the way out of others. `fill` is
+     * the part of the grid to cover; after that the arrows grow into the gaps, each by up to `grow` cells over `maxLen`.
      */
-    fun make(w: Int, h: Int, seed: Int, fill: Double = 0.7, minLen: Int = 2, maxLen: Int = 9): ArrowBoard {
+    fun make(w: Int, h: Int, seed: Int, fill: Double = 0.7, minLen: Int = 2, maxLen: Int = 9, grow: Int = 11): ArrowBoard {
         val rng = Rng(seed)
         val occ = BooleanArray(w * h)
         val out = ArrayList<Arrow>()
-        var covered = 0
-        var attempts = 0
-        val limit = w * h * 40
         val want = (w * h * fill).toInt()
-        while (attempts < limit && covered < want) {
-            attempts++
-            // a free start
-            var s = -1
-            for (k in 0 until 24) { val x = rng.int(w * h); if (!occ[x]) { s = x; break } }
-            if (s < 0) continue
-            val len = minLen + rng.int(maxLen - minLen + 1)
-            val cells = ArrayList<Int>()
-            cells.add(s)
-            var dir = rng.int(4)
-            val inBody = HashSet<Int>()
-            inBody.add(s)
-            while (cells.size < len) {
-                val order = ArrayList<Int>()
-                if (rng.next() < 0.55) order.add(dir)
-                val others = ArrayList<Int>()
-                for (d in 0 until 4) if (d != dir && d != (dir + 2) % 4) others.add(d)
-                rng.shuffle(others)
-                order.addAll(others)
-                if (!order.contains(dir)) order.add(dir)
-                var moved = false
-                for (d in order) {
-                    val cur = cells[cells.size - 1]
-                    val r = cur / w + Dirs.DR[d]
-                    val c = cur % w + Dirs.DC[d]
-                    if (r !in 0 until h || c !in 0 until w) continue
-                    val n = r * w + c
-                    if (occ[n] || n in inBody) continue
-                    cells.add(n); inBody.add(n); dir = d; moved = true
-                    break
+        var covered = 0
+        /** The cells before a head up to the border; null when something stands there. */
+        fun way(cell: Int, d: Int): IntArray? {
+            val l = ArrayList<Int>()
+            var r = cell / w + Dirs.DR[d]; var c = cell % w + Dirs.DC[d]
+            while (r in 0 until h && c in 0 until w) { val n = r * w + c; if (occ[n]) return null; l.add(n); r += Dirs.DR[d]; c += Dirs.DC[d] }
+            return l.toIntArray()
+        }
+        // how many arrows that nothing holds up so far have their way out over a cell
+        val open = HashMap<Int, IntArray>()
+        var misses = 0
+        while (covered < want && misses < 60) {
+            // a head and the cell behind it, on a clear way out: the ones far from the border first, for they cannot be laid later
+            var best: ArrayList<Int>? = null; var bestDir = 0; var bestValue = -1.0
+            val over = IntArray(w * h)
+            for (l in open.values) for (c in l) over[c]++
+            for (k in 0 until CHOICE) {
+                val head = rng.int(w * h); val d = rng.int(4)
+                val br = head / w - Dirs.DR[d]; val bc = head % w - Dirs.DC[d]
+                if (occ[head] || br !in 0 until h || bc !in 0 until w || occ[br * w + bc]) continue
+                val lane = way(head, d) ?: continue
+                val len = minLen + rng.int(maxLen - minLen + 1)
+                val cells = arrayListOf(head, br * w + bc)
+                val used = HashSet<Int>(); used.addAll(cells); for (c in lane) used.add(c)
+                var dir = (d + 2) % 4
+                while (cells.size < len) {
+                    val cur = cells.last()
+                    val next = (0 until 4).filter { it != (dir + 2) % 4 }.filter { e ->
+                        val r = cur / w + Dirs.DR[e]; val c = cur % w + Dirs.DC[e]
+                        r in 0 until h && c in 0 until w && !occ[r * w + c] && r * w + c !in used
+                    }
+                    if (next.isEmpty()) break
+                    dir = if (dir in next && rng.next() < 0.55) dir else next[rng.int(next.size)]
+                    val n = (cur / w + Dirs.DR[dir]) * w + cur % w + Dirs.DC[dir]
+                    cells.add(n); used.add(n)
                 }
-                if (!moved) break
+                if (cells.size < minLen) continue
+                val value = lane.size * 1.0 + cells.sumOf { over[it] } * 1.5 + cells.size * 0.5 + rng.next() * 3
+                if (value > bestValue) { bestValue = value; best = cells; bestDir = d }
             }
-            // cut it back until the way out is clear
-            var take = cells.size
-            var arrow: Arrow? = null
-            while (take >= minLen) {
-                val part = cells.subList(0, take)
-                val head = part[take - 1]
-                val prev = part[take - 2]
-                val d = dirBetween(prev, head, w)
-                if (laneClear(head, d, w, h, occ, part.toHashSet())) { arrow = Arrow(out.size, part.toIntArray(), d); break }
-                take--
-            }
-            if (arrow == null) continue
-            for (c in arrow.cells) occ[c] = true
-            covered += arrow.cells.size
-            out.add(arrow)
+            val b = best
+            if (b == null) { misses++; continue }
+            misses = 0
+            val a = Arrow(out.size, b.reversed().toIntArray(), bestDir)
+            for (c in a.cells) occ[c] = true
+            covered += a.cells.size
+            for (k in open.keys.toList()) if (a.cells.any { it in open[k]!! }) open.remove(k)
+            open[a.id] = way(a.head, bestDir)!!
+            out.add(a)
         }
-        return ArrowBoard(w, h, out)
+        return ArrowBoard(w, h, if (grow > 0) grown(w, h, out, occ, rng, maxLen + grow) else out)
     }
 
-    private fun dirBetween(a: Int, b: Int, w: Int): Int {
-        val dr = b / w - a / w
-        val dc = b % w - a % w
-        return when {
-            dr < 0 -> 0
-            dc > 0 -> 1
-            dr > 0 -> 2
-            else -> 3
+    /**
+     * Fills the gaps: the tails grow into free cells, up to `most` cells for an arrow. An arrow leaves before all that were laid earlier, so a tail
+     * may only grow where no arrow that was laid later has its way out, nor the arrow itself.
+     */
+    private fun grown(w: Int, h: Int, arrows: List<Arrow>, occ: BooleanArray, rng: Rng, most: Int): List<Arrow> {
+        // the latest arrow whose way out leads over a cell
+        val last = IntArray(w * h) { -1 }
+        for (a in arrows) {
+            var r = a.head / w + Dirs.DR[a.dir]; var c = a.head % w + Dirs.DC[a.dir]
+            while (r in 0 until h && c in 0 until w) { last[r * w + c] = maxOf(last[r * w + c], a.id); r += Dirs.DR[a.dir]; c += Dirs.DC[a.dir] }
         }
-    }
-
-    private fun laneClear(head: Int, d: Int, w: Int, h: Int, occ: BooleanArray, own: Set<Int>): Boolean {
-        var r = head / w + Dirs.DR[d]
-        var c = head % w + Dirs.DC[d]
-        while (r in 0 until h && c in 0 until w) {
-            val n = r * w + c
-            if (occ[n] || n in own) return false
-            r += Dirs.DR[d]; c += Dirs.DC[d]
+        val bodies = arrows.map { ArrayList<Int>().apply { for (i in it.cells.indices.reversed()) add(it.cells[i]) } }
+        var any = true
+        while (any) {
+            any = false
+            for (a in arrows) {
+                val b = bodies[a.id]
+                // a few steps at a time, so that all of them get their share
+                for (n in 0 until 3) {
+                    if (b.size >= most) break
+                    val tail = b.last()
+                    val open = (0 until 4).mapNotNull { d ->
+                        val r = tail / w + Dirs.DR[d]; val c = tail % w + Dirs.DC[d]
+                        if (r in 0 until h && c in 0 until w && !occ[r * w + c] && last[r * w + c] < a.id) r * w + c else null
+                    }
+                    if (open.isEmpty()) break
+                    val x = open[rng.int(open.size)]
+                    b.add(x); occ[x] = true; any = true
+                }
+            }
         }
-        return true
+        return arrows.map { Arrow(it.id, bodies[it.id].reversed().toIntArray(), it.dir) }
     }
 }

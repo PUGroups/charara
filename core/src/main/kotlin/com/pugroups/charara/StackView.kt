@@ -8,6 +8,7 @@ import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.StackCfg
 import com.pugroups.charara.logic.StackGen
 import com.pugroups.charara.logic.StackSort
+import kotlin.math.PI
 import kotlin.math.sin
 
 /**
@@ -72,7 +73,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
     }
 
     private fun start(a: Int, b: Int) {
-        fly = Fly(a, b, st.units(a, b), st.top(a), if (single) 0.46f else 0.72f)
+        fly = Fly(a, b, st.units(a, b), st.top(a), if (single) 0.62f else 1.0f + 0.12f * st.units(a, b))
         hintFrom = -1; hintTo = -1
         api.sfx.swap()
     }
@@ -150,6 +151,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         val lay = StackArt.Layout(st.count, st.cap, single, areaTop, areaH)
         layout = lay
 
+        ui.gradV(-ui.ox, top, ui.w, ui.h - top, Pal.hex(if (single) "#2c1d49" else "#17354f"), Pal.hex(if (single) "#170e29" else "#0a1725"))
         // status line
         ui.text("مكتمل " + doneCount() + "/" + cfg.colors, Ui.DW - 22f, top + 38f, 26f, Pal.MUTED, Al.R, Fonts.MED)
         ui.text(if (single) "انقل الصامولة إلى برغي بلونها أو فارغ" else "اسكب اللون على مثله أو في أنبوب فارغ", 22f, top + 38f, 22f, Pal.MUTED, Al.L, Fonts.MED)
@@ -177,7 +179,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         }
         if (hintFrom >= 0 && t - hintAt > 4f) { hintFrom = -1; hintTo = -1 }
 
-        if (single) drawBolts(ui, lay) else drawTubes(ui, lay)
+        if (single) drawBolts(ui, lay) else drawTubes(ui, lay, dt)
 
         // sparks
         val it = sparks.iterator()
@@ -235,85 +237,111 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
         out[1] = u * u * y0 + 2f * u * s * peakY + s * s * y1
     }
 
-    private fun drawTubes(ui: Ui, lay: StackArt.Layout) {
+    private val solid = StackSolid(api.ui, single, st.cap)
+    override fun dispose() = solid.dispose()
+    /** How the water of each tube tips after a movement, and how fast that changes. */
+    private val slosh = FloatArray(40)
+    private val sloshV = FloatArray(40)
+    private val spot = FloatArray(2)
+
+    private fun drawTubes(ui: Ui, lay: StackArt.Layout, dt: Float) {
         val f = fly
-        val pt = FloatArray(2)
+        val s = ui.solid
+        // the glass fills its place; its height follows from the radius
+        val r = minOf(lay.itemW * 0.44f, lay.itemH / ((solid.deep + 0.6f) * 0.96f))
+        fun foot(i: Int) = lay.y(i) + lay.itemH - r * 0.35f
+        s.front(0f, lay.y(0) - lay.unit * 3f, Ui.DW, ui.h - lay.y(0) + lay.unit * 3f)
+        val step = minOf(dt, 0.03f)
         for (i in 0 until st.count) {
-            var y = lay.y(i) - lift[i] * lay.unit * 0.55f
-            var x = lay.x(i)
+            sloshV[i] = (sloshV[i] - slosh[i] * 190f * step) * (1f - 5f * step)
+            slosh[i] = (slosh[i] + sloshV[i] * step).coerceIn(-9f, 9f)
+            if (i == shakeTarget() && t - shake < 0.05f) sloshV[i] = 90f
+            var x = lay.cx(i)
             if (i == shakeTarget()) x += sin((t - shake) * 60f) * 5f * (1f - (t - shake) / 0.3f).coerceIn(0f, 1f)
-            var trim = 0f
+            if (f != null && i == f.a) continue
             var add = 0f
-            var addC = 0
-            if (f != null) {
-                val u = (f.t / f.dur).coerceIn(0f, 1f)
-                val pour = Kit.smooth((u - 0.18f) / 0.62f)
-                if (i == f.a) trim = f.n * pour
-                if (i == f.b) { add = f.n * pour; addC = f.c }
-            }
+            if (f != null && i == f.b) { add = f.n * poured(f); if (add > 0f && add < f.n) sloshV[i] += sin(t * 31f) * 260f * step }
             val glow = if (i == hintTo) Pal.hex("#8fe6d6") else if (i == hintFrom) Pal.GOLD else null
-            StackArt.tube(pp, x, y, lay.itemW, lay.itemH, lay.unit, layersOf(i, trim, addC, add), st.isDone(i) && trim == 0f, glow, t)
+            val done = if (st.isDone(i)) StackArt.COLORS[st.cells(i)[0]] else null
+            solid.tube(s, x, foot(i) - lift[i] * lay.unit * 0.55f, r, layersOf(i, 0f, f?.c ?: 0, add), 0f, slosh[i], done, glow)
         }
         if (f != null) {
+            // it goes over to the other one, tips until the water runs over its lip, and comes back
             val u = (f.t / f.dur).coerceIn(0f, 1f)
-            val ax = lay.cx(f.a)
-            val ay = lay.y(f.a) - lift[f.a] * lay.unit * 0.55f - 4f
-            val bx = lay.cx(f.b)
-            val surfaceB = lay.y(f.b) + lay.itemH - 6f - (units(f.b) + f.n * Kit.smooth((u - 0.18f) / 0.62f)) * lay.unit
-            val peak = minOf(ay, lay.y(f.b)) - lay.unit * 1.6f
-            val head = Kit.smooth((u - 0.08f) / 0.42f)
-            val tail = Kit.smooth((u - 0.55f) / 0.40f)
-            if (head > tail) {
-                var prevX = 0f
-                var prevY = 0f
-                val col = StackArt.COLORS[f.c]
-                val steps = 18
-                for (k in 0..steps) {
-                    val s = tail + (head - tail) * k / steps
-                    arc(ax, ay, bx, surfaceB, peak, s, pt)
-                    if (k > 0) Kit.capsule(pp, prevX, prevY, pt[0], pt[1], lay.itemW * 0.13f, col)
-                    prevX = pt[0]; prevY = pt[1]
-                }
+            val k = poured(f)
+            val side = if (lay.cx(f.b) > lay.cx(f.a) || (lay.cx(f.b) == lay.cx(f.a) && lay.cx(f.a) < Ui.DW / 2f)) 1f else -1f
+            val left = units(f.a) - f.n * k
+            val go = Kit.smooth(u / 0.26f) * (1f - Kit.smooth((u - 0.76f) / 0.24f))
+            val full = solid.leanFor(solid.height(left)) + 2.5f
+            val lean = side * full * Kit.smooth((u - 0.05f) / 0.22f) * (1f - Kit.smooth((u - 0.74f) / 0.2f))
+            // the lip hangs over the middle of the other tube
+            val fx = lay.cx(f.a); val fy = foot(f.a) - lay.unit * 0.55f
+            solid.lip(0f, 0f, r, side * maxOf(1f, kotlin.math.abs(lean)), spot)
+            val tx = lay.cx(f.b) - spot[0] - side * r * 0.1f
+            val ty = foot(f.b) - solid.deep * r * 0.96f - r * 0.75f - spot[1]
+            val x = fx + (tx - fx) * go; val y = fy + (ty - fy) * go - sin(go * PI.toFloat()) * r * 0.6f
+            if (k > 0f && k < 1f || (u > 0.24f && u < 0.8f)) {
+                val head = Kit.smooth((u - 0.24f) / 0.09f); val tail = Kit.smooth((u - 0.74f) / 0.07f)
+                solid.lip(x, y, r, lean, spot)
+                val from = spot[1] + r * 0.05f
+                val to = foot(f.b) - solid.height(units(f.b) + f.n * k) * r * 0.955f + r * 0.1f
+                solid.pour(s, lay.cx(f.b), from + (to - from) * tail, from + (to - from) * head, r * (0.17f - 0.05f * tail), StackArt.COLORS[f.c])
             }
+            solid.tube(s, x, y, r, layersOf(f.a, f.n * k), lean, 0f, null, null, r * 5f)
+        }
+        s.flush()
+        for (i in 0 until st.count) if (st.isDone(i) && (f == null || i != f.b)) {
+            val ty = foot(i) - (solid.deep + 0.55f) * r * 0.96f - 22f
+            pp.circle(lay.cx(i), ty, 15f, Pal.hex("#2fbf5b"))
+            Kit.check(pp, lay.cx(i), ty, 24f, Pal.WHITE)
         }
     }
+
+    /** The part of the water that has run over so far. */
+    private fun poured(f: Fly) = ((f.t / f.dur - 0.31f) / 0.43f).coerceIn(0f, 1f)
 
     private fun shakeTarget(): Int = if (t - shake < 0.3f) lastTapped else -1
     private var lastTapped = -1
 
     private fun drawBolts(ui: Ui, lay: StackArt.Layout) {
         val f = fly
-        val pt = FloatArray(2)
-        val nutW = lay.itemW * 0.84f
-        val nutH = lay.unit * 0.96f
+        val s = ui.solid
+        // as wide as the place allows, and so high that the nuts just touch
+        val r = minOf(lay.itemW * 0.44f, lay.unit / (StackSolid.NUT * 0.8387f))
+        val step = r * StackSolid.NUT
+        fun foot(i: Int) = lay.y(i) + lay.itemH - r * 0.75f
+        s.front(0f, lay.y(0) - lay.unit * 3f, Ui.DW, ui.h - lay.y(0) + lay.unit * 3f)
+        val turns = 380f / step
         for (i in 0 until st.count) {
-            val baseY = lay.y(i) + lay.itemH
-            val cx = lay.cx(i)
-            val glow = if (i == hintTo) Pal.hex("#8fe6d6") else if (i == hintFrom) Pal.GOLD else null
-            StackArt.bolt(pp, cx, baseY, lay.itemH - 10f, lay.itemW, glow, t)
+            val glow = if (i == hintTo || i == hintFrom) 0.35f + 0.25f * sin(t * 6f) else 0f
             val cells = st.cells(i)
             val shown = if (f != null && i == f.a) cells.size - 1 else cells.size
-            for (j in 0 until shown) {
-                var cy = baseY - 18f - (j + 0.5f) * lay.unit
-                if (j == cells.size - 1 && lift[i] > 0.01f) cy -= lift[i] * lay.unit * 1.25f
-                StackArt.nut(pp, cx, cy, nutW, nutH, cells[j])
+            // a nut that is lifted is unscrewed: it turns while it rises over the end of the rod
+            val top = st.cap * step + r * 0.75f
+            val list = (0 until shown).map { j ->
+                val rest = j * step
+                val h = if (j == cells.size - 1) rest + (top - rest) * lift[i] else rest
+                StackSolid.Nut(cells[j], h, (rest - h) * turns * 0.5f, if (i == shakeTarget() && j == shown - 1) sin((t - shake) * 60f) * 5f * (1f - (t - shake) / 0.3f).coerceIn(0f, 1f) else 0f)
             }
-            if (st.isDone(i)) {
-                val ty = baseY - lay.itemH - 22f
-                pp.circle(cx, ty, 15f, Pal.hex("#2fbf5b"))
-                Kit.check(pp, cx, ty, 24f, Pal.WHITE)
-            }
+            solid.drawBolt(s, lay.cx(i), foot(i), r, list, glow)
         }
         if (f != null) {
             val u = (f.t / f.dur).coerceIn(0f, 1f)
-            val sA = st.cells(f.a).size
-            val ax = lay.cx(f.a)
-            val ay = lay.y(f.a) + lay.itemH - 18f - (sA - 0.5f) * lay.unit - lift[f.a] * lay.unit * 1.25f
-            val bx = lay.cx(f.b)
-            val by = lay.y(f.b) + lay.itemH - 18f - (st.cells(f.b).size + 0.5f) * lay.unit
-            val peak = minOf(lay.y(f.a), lay.y(f.b)) - lay.unit * 1.4f
-            arc(ax, ay, bx, by, peak, Kit.smooth(u), pt)
-            StackArt.nut(pp, pt[0], pt[1], nutW, nutH, f.c)
+            val top = st.cap * step + r * 0.75f
+            val rest = st.cells(f.b).size * step
+            // over to the other bolt, then down it, turning all the way
+            val over = Kit.smooth(u / 0.42f)
+            val down = ((u - 0.40f) / 0.60f).coerceIn(0f, 1f).let { it * (1.35f - 0.35f * it) }
+            val x = lay.cx(f.a) + (lay.cx(f.b) - lay.cx(f.a)) * over
+            val y = foot(f.a) + (foot(f.b) - foot(f.a)) * over - sin(over * PI.toFloat()) * r * 0.35f
+            val h = top + (rest - top) * down
+            solid.nut(s, x, y, r, f.c, h, (rest - h) * turns * 0.5f + 60f * (1f - over))
+        }
+        s.flush()
+        for (i in 0 until st.count) if (st.isDone(i) && (f == null || i != f.b)) {
+            val ty = solid.rise(foot(i), st.cap * step + r * 0.9f) - 22f
+            pp.circle(lay.cx(i), ty, 15f, Pal.hex("#2fbf5b"))
+            Kit.check(pp, lay.cx(i), ty, 24f, Pal.WHITE)
         }
     }
 

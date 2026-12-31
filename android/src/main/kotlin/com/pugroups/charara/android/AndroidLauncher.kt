@@ -84,6 +84,8 @@ class AndroidLauncher : AndroidApplication() {
         val config = AndroidApplicationConfiguration()
         config.useImmersiveMode = true
         config.depth = 24
+        // smooth edges on the solid shapes; a phone that cannot do it goes without
+        config.numSamples = 2
         config.useAccelerometer = false
         config.useCompass = false
         initialize(CharaApp(null, AndroidPlatform()), config)

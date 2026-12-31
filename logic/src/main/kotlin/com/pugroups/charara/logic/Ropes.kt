@@ -12,7 +12,7 @@ class RopeCfg(val ropes: Int, val hooks: Int, val seed: Int) {
             return if (r < FIRST) plan(r, 6400 + r * 83) else plan(MoreBoards.ROPES[(r - FIRST) * 2], MoreBoards.ROPES[(r - FIRST) * 2 + 1])
         }
         fun plan(k: Int, seed: Int): RopeCfg {
-            return RopeCfg(if (k < 2) 2 else if (k < 6) 3 else if (k < 11) 4 else if (k < 16) 5 else 6, if (k < 2) 0 else if (k < 11) 1 else 2, seed)
+            return RopeCfg(if (k < 2) 2 else if (k < 6) 3 else if (k < 11) 4 else if (k < 16) 5 else 6, if (k < 11) 1 else 2, seed)
         }
     }
 }

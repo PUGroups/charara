@@ -4,6 +4,8 @@ import com.pugroups.charara.logic.Kept
 import com.pugroups.charara.logic.Keep
 import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.math.Matrix4
+import com.badlogic.gdx.math.Vector3
 import com.pugroups.charara.logic.CubeCfg
 import com.pugroups.charara.logic.CubeDirs
 import com.pugroups.charara.logic.CubeGame
@@ -134,12 +136,12 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
         val barH = 108f
         val areaTop = top + 14f
         val areaH = ui.h - barH - 14f - areaTop
-        ui.rrect(14f, areaTop, 692f, areaH, 28f, Pal.hex("#f5f4f0"))
+        ui.gradV(-ui.ox, top, ui.w, ui.h - top, Pal.hex("#7fa6b8"), Pal.hex("#35505f"))
         val half = sqrt((cfg.w * cfg.w + cfg.h * cfg.h + cfg.d * cfg.d).toFloat()) / 2f
         spin.cx = Ui.DW / 2f; spin.cy = areaTop + areaH / 2f
         spin.eye = half * 5f
         spin.scale = minOf(300f, areaH / 2f - 40f) / half * 1.08f
-        spin.scale = minOf(spin.scale, 150f)
+        spin.scale = minOf(spin.scale, 165f)
 
         // turning
         val p = ui.ptr
@@ -193,7 +195,8 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
         }
         order.sortByDescending { far[it] }
         val q = FloatArray(8)
-        for (i in order) for ((f, face) in FACES.withIndex()) {
+        // which cube the finger is on
+        if (tapped) for (i in order) for (face in FACES) {
             // seen from the front?
             val fx = px[i] + face.normal[0] * 0.5f; val fy = py[i] + face.normal[1] * 0.5f; val fz = pz[i] + face.normal[2] * 0.5f
             val nx = spin.x(face.normal[0].toFloat(), face.normal[1].toFloat(), face.normal[2].toFloat())
@@ -205,18 +208,20 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
                 q[2 * k] = spin.sx; q[2 * k + 1] = spin.sy
             }
             corner(0, -0.5f, -0.5f); corner(1, 0.5f, -0.5f); corner(2, 0.5f, 0.5f); corner(3, -0.5f, 0.5f)
-            if (tapped && !game.gone[i] && inQuad(q, p.tapX, p.tapY)) hit = i
-            // lit from above and a little from the left; the faces are cardboard
-            val lit = (0.62f + 0.4f * ny + 0.12f * nz - 0.1f * nx).coerceIn(0f, 1f)
-            val blink = if (i == hint) 0.5f + 0.5f * sin((t - hintAt) * 9f) else 0f
-            var c = SHADES[(lit * (SHADES.size - 1)).toInt()]
-            if (blink > 0f) c = mix(c, Pal.hex("#fff3a0"), blink * 0.8f)
-            val a = alpha[i]
-            ui.quad(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], c, c, c, c, a)
-            val w = maxOf(1.6f, spin.scale * 0.022f)
-            for (e in 0 until 4) { val g = (e + 1) % 4; ui.line(q[2 * e], q[2 * e + 1], q[2 * g], q[2 * g + 1], w, EDGE, a) }
-            arrow(ui, puzzle.cubes[i].dir, face, fx, fy, fz, a)
+            if (!game.gone[i] && inQuad(q, p.tapX, p.tapY)) hit = i
         }
+        val sd = ui.solid
+        sd.near(-ui.ox, top, ui.w, ui.h - barH - top, spin.eye * spin.scale, half * spin.scale * 1.5f)
+        val m = Matrix4()
+        for (i in order) {
+            val x = px[i]; val y = py[i]; val z = pz[i]
+            m.idt().translate(spin.cx, -spin.cy, 0f).scale(spin.scale, spin.scale, spin.scale)
+            spin.matrix(turned)
+            m.mul(turned).translate(x, y, z).mul(TURNS[puzzle.cubes[i].dir]).scale(0.01f, 0.01f, 0.01f)
+            val blink = if (i == hint) 0.35f + 0.35f * sin((t - hintAt) * 9f) else 0f
+            sd.draw(box, m, SHADES[(i * 5) % SHADES.size], alpha = alpha[i], glow = blink)
+        }
+        sd.flush()
         if (hit >= 0) tap(hit)
 
         val by = ui.h - barH
@@ -227,33 +232,29 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
         ui.text("اسحب لتدوير المكعبات", 696f, by + 74f, 23f, Pal.MUTED, Al.R, Fonts.MED)
     }
 
-    /** The dashed arrow on a face the cube's way runs along; the two faces it runs through stay blank. */
-    private fun arrow(ui: Ui, dir: Int, face: Face, fx: Float, fy: Float, fz: Float, a: Float) {
-        val dx = CubeDirs.X[dir]; val dy = CubeDirs.Y[dir]; val dz = CubeDirs.Z[dir]
-        if (dx * face.normal[0] + dy * face.normal[1] + dz * face.normal[2] != 0) return
-        // across the arrow, on the face
-        val sx = dy * face.normal[2] - dz * face.normal[1]
-        val sy = dz * face.normal[0] - dx * face.normal[2]
-        val sz = dx * face.normal[1] - dy * face.normal[0]
-        val g = FloatArray(8)
-        fun put(k: Int, u: Float, v: Float) {
-            spin.project(fx + dx * u + sx * v, fy + dy * u + sy * v, fz + dz * u + sz * v)
-            g[2 * k] = spin.sx; g[2 * k + 1] = spin.sy
+    private val turned = Matrix4()
+    /** A wooden cube, 100 to the side, whose arrow points to +x; the two faces its way runs through stay blank. */
+    private val box = Geo().run {
+        paint(Color.WHITE, 1f).surface(0.42f, 0f, 0.72f).cube(49.4f, 7f)
+        for (f in 0 until 4) {
+            put(Matrix4().setToRotation(Vector3.X, 90f * f).rotate(Vector3.Z, -90f))
+            paint(Pal.hex("#3a2410")).surface(0.25f)
+            arrow(66f, 49.55f)
+            paint(Pal.hex("#fff6e2")).surface(0.3f)
+            arrow(54f, 49.75f)
+            home()
         }
-        fun bar(from: Float, to: Float, w0: Float, w1: Float) {
-            put(0, from, -w0); put(1, to, -w1); put(2, to, w1); put(3, from, w0)
-            ui.quad(g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7], INK, INK, INK, INK, a)
-        }
-        bar(-0.31f, -0.25f, 0.035f, 0.035f)
-        bar(-0.2f, -0.11f, 0.035f, 0.035f)
-        bar(-0.06f, 0.14f, 0.035f, 0.035f)
-        bar(0.1f, 0.32f, 0.14f, 0.004f)
+        mesh()
     }
+    override fun dispose() = box.dispose()
 
     companion object {
-        private val EDGE = Pal.hex("#4a3517")
-        private val INK = Pal.hex("#2f2f33")
-        private val SHADES: List<Color> = (0..16).map { mix(Pal.hex("#b57a30"), Pal.hex("#efc574"), it / 16f) }
+        private val SHADES: List<Color> = listOf("#e2a95e", "#dca054", "#e8b36b", "#d79a4e", "#e4ad64").map { Pal.hex(it) }
+        /** Turns +x into each of the six directions. */
+        private val TURNS = Array(6) { d -> Matrix4().also { m ->
+            val x = CubeDirs.X[d].toFloat(); val y = CubeDirs.Y[d].toFloat(); val z = CubeDirs.Z[d].toFloat()
+            if (z != 0f) m.setToRotation(Vector3.Y, -90f * z) else if (y != 0f) m.setToRotation(Vector3.Z, 90f * y) else if (x < 0f) m.setToRotation(Vector3.Z, 180f)
+        } }
         private val FACES = listOf(
             Face(intArrayOf(1, 0, 0), intArrayOf(0, 0, 1), intArrayOf(0, 1, 0)), Face(intArrayOf(-1, 0, 0), intArrayOf(0, 0, 1), intArrayOf(0, 1, 0)),
             Face(intArrayOf(0, 1, 0), intArrayOf(1, 0, 0), intArrayOf(0, 0, 1)), Face(intArrayOf(0, -1, 0), intArrayOf(1, 0, 0), intArrayOf(0, 0, 1)),
