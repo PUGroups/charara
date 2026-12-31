@@ -141,8 +141,8 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         if (t - hintAt > 5f) hint = -1
 
         val m = Matrix4()
-        s.draw(g.base, m.idt(), Pal.WHITE)
-        for (k in 0 until game.room) s.draw(g.dish, m.idt().translate(slotX(k), -slotY, 0f), Pal.WHITE)
+        s.draw(g.base, m.idt(), Pal.WHITE, shadow = false, flat = true)
+        for (k in 0 until game.room) s.draw(g.dish, m.idt().translate(slotX(k), -slotY, 0f), Pal.WHITE, shadow = false, flat = true)
         // a band sinks when what was under it is gone
         for (i in shapes.indices) if (!game.taken[i]) {
             var l = 0

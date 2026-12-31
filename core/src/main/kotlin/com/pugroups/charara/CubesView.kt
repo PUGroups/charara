@@ -15,7 +15,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * A block of cardboard cubes, each with an arrow. A tapped cube flies the way its arrow points, unless another stands in
+ * A block of cubes, each with an arrow. A tapped cube flies the way its arrow points, unless another stands in
  * its way: then it knocks against that one and comes back, and
  * the fifth knock loses the level. Dragging turns the block.
  */
@@ -136,7 +136,7 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
         val barH = 108f
         val areaTop = top + 14f
         val areaH = ui.h - barH - 14f - areaTop
-        ui.gradV(-ui.ox, top, ui.w, ui.h - top, Pal.hex("#7fa6b8"), Pal.hex("#35505f"))
+        ui.gradV(-ui.ox, top, ui.w, ui.h - top, Pal.hex("#3a2f6e"), Pal.hex("#150f2e"))
         val half = sqrt((cfg.w * cfg.w + cfg.h * cfg.h + cfg.d * cfg.d).toFloat()) / 2f
         spin.cx = Ui.DW / 2f; spin.cy = areaTop + areaH / 2f
         spin.eye = half * 5f
@@ -219,7 +219,7 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
             spin.matrix(turned)
             m.mul(turned).translate(x, y, z).mul(TURNS[puzzle.cubes[i].dir]).scale(0.01f, 0.01f, 0.01f)
             val blink = if (i == hint) 0.35f + 0.35f * sin((t - hintAt) * 9f) else 0f
-            sd.draw(box, m, SHADES[(i * 5) % SHADES.size], alpha = alpha[i], glow = blink)
+            sd.draw(box, m, shades[i], alpha = alpha[i], glow = blink)
         }
         sd.flush()
         if (hit >= 0) tap(hit)
@@ -233,15 +233,27 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
     }
 
     private val turned = Matrix4()
-    /** A wooden cube, 100 to the side, whose arrow points to +x; the two faces its way runs through stay blank. */
+    /** The colours run through the whole block, from its upper left corner to its lower right one. */
+    private val shades = Array(n) { i ->
+        val c = puzzle.cubes[i]
+        fun part(v: Int, of: Int) = if (of < 2) 0.5f else v / (of - 1f)
+        val u = (part(c.y, cfg.h) * 0.55f + part(c.x, cfg.w) * 0.30f + part(c.z, cfg.d) * 0.15f) * (RUN.size - 1)
+        val k = u.toInt().coerceIn(0, RUN.size - 2)
+        mix(RUN[k], RUN[k + 1], u - k)
+    }
+    /** A smooth cube, 100 to the side, whose arrow points to +x and which grows brighter that way; the two faces its way runs through stay blank. */
     private val box = Geo().run {
-        paint(Color.WHITE, 1f).surface(0.42f, 0f, 0.72f).cube(49.4f, 7f)
+        paint(Color.WHITE, 1f).surface(0.72f).cube(49.2f, 9f)
+        for (k in 0 until vn) {
+            val u = v[k * Geo.STRIDE] / 98.4f + 0.5f
+            v[k * Geo.STRIDE + 6] = Color.toFloatBits(0.86f + 0.14f * u, 0.80f + 0.20f * u, 0.94f + 0.06f * u, 1f)
+        }
         for (f in 0 until 4) {
             put(Matrix4().setToRotation(Vector3.X, 90f * f).rotate(Vector3.Z, -90f))
-            paint(Pal.hex("#3a2410")).surface(0.25f)
-            arrow(66f, 49.55f)
-            paint(Pal.hex("#fff6e2")).surface(0.3f)
-            arrow(54f, 49.75f)
+            paint(Pal.hex("#7a7290"), 1f).surface(0.3f)
+            arrow(66f, 49.4f)
+            paint(Pal.WHITE).surface(0.4f, 0f, 0f, 0.15f)
+            arrow(54f, 49.7f)
             home()
         }
         mesh()
@@ -249,7 +261,7 @@ class CubesView(private val api: GameApi, private val cfg: CubeCfg) : GameView()
     override fun dispose() = box.dispose()
 
     companion object {
-        private val SHADES: List<Color> = listOf("#e2a95e", "#dca054", "#e8b36b", "#d79a4e", "#e4ad64").map { Pal.hex(it) }
+        private val RUN: List<Color> = listOf("#45dcff", "#6f95ff", "#b877ff", "#ff74bd", "#ff9d6e", "#ffd957").map { Pal.hex(it) }
         /** Turns +x into each of the six directions. */
         private val TURNS = Array(6) { d -> Matrix4().also { m ->
             val x = CubeDirs.X[d].toFloat(); val y = CubeDirs.Y[d].toFloat(); val z = CubeDirs.Z[d].toFloat()

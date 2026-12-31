@@ -5,6 +5,8 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.Mesh
 import com.badlogic.gdx.graphics.Pixmap
+import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.graphics.glutils.FrameBuffer
 import com.badlogic.gdx.graphics.glutils.ShaderProgram
 import com.badlogic.gdx.math.Matrix3
@@ -38,6 +40,8 @@ internal class Solid(private val ui: Ui) : Disposable {
         var lo = 0f
         var hi = 0f
         var glass = false
+        var flat = false
+        var cast: Mesh? = null
     }
     private val pool = ArrayList<Cmd>()
     private var used = 0
@@ -115,7 +119,7 @@ internal class Solid(private val ui: Ui) : Disposable {
 
     private fun camera(cx: Float, cy: Float, dist: Float, t: Float, f: Float) {
         eye.set(cx, cy - sin(t) * dist, cos(t) * dist)
-        val near = dist * 0.2f; val far = dist * 3f
+        val near = maxOf(dist * 0.2f, dist - 1700f); val far = dist + 2600f
         pv.idt()
         val v = pv.`val`
         // the smaller side of the screen part decides how wide the view is
@@ -145,14 +149,18 @@ internal class Solid(private val ui: Ui) : Disposable {
     // ---------- things ----------
     private fun cmd(mesh: Mesh, m: Matrix4, c: Color, alpha: Float): Cmd {
         if (used == pool.size) pool.add(Cmd())
+        if (used >= done.size) done = done.copyOf(done.size * 2)
         val d = pool[used++]
-        d.mesh = mesh; d.m.set(m); d.tint.set(c); d.alpha = alpha; d.glow = 0f; d.count = -1; d.shadow = alpha > 0.6f; d.clip = false; d.glass = false
+        d.mesh = mesh; d.m.set(m); d.tint.set(c); d.alpha = alpha; d.glow = 0f; d.count = -1; d.shadow = alpha > 0.6f; d.clip = false; d.glass = false; d.flat = false; d.cast = null
         return d
     }
 
-    /** `count`: how many corners of the mesh to use (-1: all); `glow` adds light of its own. */
-    fun draw(mesh: Mesh, m: Matrix4, c: Color, alpha: Float = 1f, glow: Float = 0f, shadow: Boolean = true, count: Int = -1) {
-        val d = cmd(mesh, m, c, alpha); d.glow = glow; d.count = count; if (!shadow) d.shadow = false
+    /**
+     * `count`: how many corners of the mesh to use (-1: all); `glow` adds light of its own. `flat`: a large dull thing such as the ground, drawn without
+     * reflections and after the rest, so that nothing is worked out twice. `cast`: a simpler shape that throws the shadow instead.
+     */
+    fun draw(mesh: Mesh, m: Matrix4, c: Color, alpha: Float = 1f, glow: Float = 0f, shadow: Boolean = true, count: Int = -1, flat: Boolean = false, cast: Mesh? = null) {
+        val d = cmd(mesh, m, c, alpha); d.glow = glow; d.count = count; d.flat = flat; d.cast = cast; if (!shadow) d.shadow = false
     }
 
     /** A clear thing: only its shine and its edges are seen. Drawn after everything else. */
@@ -165,9 +173,9 @@ internal class Solid(private val ui: Ui) : Disposable {
 
     // ---------- drawing ----------
     fun flush() {
+        watch()
         val gl = Gdx.gl
         ui.batch.end()
-        val s = shader()
         gl.glEnable(GL20.GL_DEPTH_TEST); gl.glDepthFunc(GL20.GL_LEQUAL); gl.glDepthMask(true)
         gl.glEnable(GL20.GL_CULL_FACE); gl.glCullFace(GL20.GL_BACK); gl.glDisable(GL20.GL_BLEND)
         if (shadowOn) shadows(gl)
@@ -175,29 +183,116 @@ internal class Solid(private val ui: Ui) : Disposable {
         val px = vp.screenWidth / ui.w
         val vx = vp.screenX + ((ui.ox + ax) * px).toInt(); val vy = vp.screenY + ((ui.h - ay - ah) * px).toInt()
         val vw = (aw * px).toInt(); val vh = (ah * px).toInt()
-        gl.glViewport(vx, vy, vw, vh)
-        gl.glEnable(GL20.GL_SCISSOR_TEST); gl.glScissor(vx, vy, vw, vh)
-        gl.glClear(GL20.GL_DEPTH_BUFFER_BIT)
+        // a slow phone draws fewer points and stretches them
+        val small = if (level == 0) null else canvas((vw * SCALE[level]).toInt(), (vh * SCALE[level]).toInt())
+        if (small != null) {
+            small.begin()
+            gl.glClearColor(0f, 0f, 0f, 0f)
+            gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
+        } else {
+            gl.glViewport(vx, vy, vw, vh)
+            gl.glEnable(GL20.GL_SCISSOR_TEST); gl.glScissor(vx, vy, vw, vh)
+            gl.glClear(GL20.GL_DEPTH_BUFFER_BIT)
+        }
+        // solid things first, the ground under them after that: what is hidden costs nothing then
+        val solid = use(0)
+        pass(gl, solid) { !it.glass && !it.clip && !it.flat && it.alpha >= 0.999f }
+        if (any { it.flat }) pass(gl, use(1)) { it.flat }
+        if (any { it.clip }) { val c = use(2); pass(gl, c) { it.clip } }
+        if (any { it.glass || (!it.clip && !it.flat && it.alpha < 0.999f) }) {
+            gl.glEnable(GL20.GL_BLEND)
+            gl.glBlendFunc(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA)
+            val s = use(0)
+            pass(gl, s) { !it.glass && !it.flat && !it.clip && it.alpha < 0.999f && it.alpha > 0.004f }
+            gl.glDepthMask(false)
+            if (any { it.glass }) pass(gl, use(3)) { it.glass }
+            gl.glDepthMask(true)
+        }
+        gl.glDisable(GL20.GL_SCISSOR_TEST); gl.glDisable(GL20.GL_CULL_FACE); gl.glDisable(GL20.GL_DEPTH_TEST)
+        used = 0
+        small?.end()
+        gl.glActiveTexture(GL20.GL_TEXTURE0)
+        vp.apply()
+        ui.batch.projectionMatrix = ui.camera.combined
+        ui.batch.begin()
+        if (small != null) {
+            ui.batch.setColor(1f, 1f, 1f, 1f)
+            ui.batch.setBlendFunction(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA)
+            blit.setRegion(small.colorBufferTexture)
+            // the batch counts y from the bottom
+            blit.flip(false, true)
+            ui.batch.draw(blit, ax, ui.h - ay - ah, aw, ah)
+        }
+        // what is drawn next must not trust the state that the batch remembers
+        ui.batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    private inline fun any(what: (Cmd) -> Boolean): Boolean { for (i in 0 until used) if (what(pool[i])) return true; return false }
+
+    /** Draws all that fit `what`, those of one shape together: the shape is handed over once. */
+    private inline fun pass(gl: GL20, s: ShaderProgram, what: (Cmd) -> Boolean) {
+        for (i in 0 until used) done[i] = !what(pool[i])
+        for (i in 0 until used) {
+            if (done[i]) continue
+            val mesh = pool[i].mesh
+            mesh.bind(s)
+            // glass keeps its order
+            for (k in i until used) if (!done[k] && pool[k].mesh === mesh) { done[k] = true; one(gl, s, pool[k]) }
+            mesh.unbind(s)
+        }
+    }
+    private var done = BooleanArray(1024)
+
+    // ---------- keeping up ----------
+    /** 0: as fine as the screen; 1 and 2: coarser, for phones that cannot keep up. */
+    internal var level = 0
+    private var frames = 0
+    private var spent = 0f
+    private var canvas: FrameBuffer? = null
+    private val blit = TextureRegion()
+
+    /** Once pictures take too long for a while, the next ones are drawn coarser. */
+    private fun watch() {
+        val dt = Gdx.graphics.deltaTime
+        if (dt > 0.25f) return
+        // the first pictures of a game also build its shapes
+        if (++frames <= 40) return
+        spent += dt
+        if (frames < 110) return
+        val mean = spent / 70f
+        frames = 0; spent = 0f
+        if (mean > 1f / 48f && level < 2) level++
+    }
+
+    private fun canvas(w: Int, h: Int): FrameBuffer {
+        val old = canvas
+        if (old != null && old.width == w && old.height == h) return old
+        old?.dispose()
+        return FrameBuffer(Pixmap.Format.RGBA8888, maxOf(1, w), maxOf(1, h), true).also {
+            it.colorBufferTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear); canvas = it }
+    }
+
+    /** One of the four programs, ready to draw: things, ground, liquid, glass. */
+    private fun use(k: Int): ShaderProgram {
+        val s = programs[k] ?: make(VERT, "#define " + arrayOf("THING", "GROUND", "LIQUID", "GLASS")[k] + "\n" + FRAG).also { programs[k] = it }
         s.bind()
         s.setUniformMatrix("u_pv", pv)
         s.setUniformf("u_eye", eye.x, eye.y, eye.z, if (persp) 1f else 0f)
         s.setUniformf("u_light", LIGHT.x, LIGHT.y, LIGHT.z)
         s.setUniformf("u_sh", if (shadowOn) 1f / MAP else 0f)
-        if (shadowOn) { s.setUniformMatrix("u_lpv", light); fb!!.colorBufferTexture.bind(0); s.setUniformi("u_map", 0) } else s.setUniformi("u_map", 0)
-        for (i in 0 until used) { val c = pool[i]; if (!c.glass && c.alpha >= 0.999f) one(gl, s, c) }
-        gl.glEnable(GL20.GL_BLEND)
-        gl.glBlendFunc(GL20.GL_ONE, GL20.GL_ONE_MINUS_SRC_ALPHA)
-        for (i in 0 until used) { val c = pool[i]; if (!c.glass && c.alpha < 0.999f && c.alpha > 0.004f) one(gl, s, c) }
-        gl.glDepthMask(false)
-        for (i in 0 until used) { val c = pool[i]; if (c.glass) one(gl, s, c) }
-        gl.glDepthMask(true)
-        gl.glDisable(GL20.GL_SCISSOR_TEST); gl.glDisable(GL20.GL_CULL_FACE); gl.glDisable(GL20.GL_DEPTH_TEST)
-        used = 0
-        vp.apply()
-        ui.batch.projectionMatrix = ui.camera.combined
-        ui.batch.begin()
-        // what is drawn next must not trust the state that the batch remembers
-        ui.batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+        grain().bind(1); s.setUniformi("u_noise", 1)
+        if (shadowOn) { s.setUniformMatrix("u_lpv", light); fb!!.colorBufferTexture.bind(0) } else grain().bind(0)
+        s.setUniformi("u_map", 0)
+        return s
+    }
+
+    private var noise: Texture? = null
+    /** Random greys, so that the shader need not work them out. */
+    private fun grain() = noise ?: run {
+        val p = Pixmap(64, 64, Pixmap.Format.RGBA8888)
+        val rng = java.util.Random(7)
+        for (y in 0 until 64) for (x in 0 until 64) { val g = rng.nextInt(256); p.drawPixel(x, y, (g shl 24) or (g shl 16) or (g shl 8) or 255) }
+        Texture(p).also { p.dispose(); it.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear); it.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat); noise = it }
     }
 
     private fun one(gl: GL20, s: ShaderProgram, c: Cmd) {
@@ -216,13 +311,30 @@ internal class Solid(private val ui: Ui) : Disposable {
             s.setUniformf("u_up", c.up)
             // the far side of the inside is seen through the cut: it is coloured as the surface
             gl.glCullFace(GL20.GL_FRONT)
-            c.mesh.render(s, GL20.GL_TRIANGLES)
+            c.mesh.render(s, GL20.GL_TRIANGLES, 0, c.mesh.numIndices, false)
             gl.glCullFace(GL20.GL_BACK)
         }
-        if (c.count >= 0) c.mesh.render(s, GL20.GL_TRIANGLES, 0, c.count) else c.mesh.render(s, GL20.GL_TRIANGLES)
+        c.mesh.render(s, GL20.GL_TRIANGLES, 0, if (c.count >= 0) c.count else c.mesh.numIndices, false)
     }
 
+    /** What the shadow map shows, as one number: as long as it stays the same the map does too. */
+    private var shown = 0L
+    private var skipped = false
+
     private fun shadows(gl: GL20) {
+        var sum = Live.stamp * 31L + java.lang.Float.floatToIntBits(light.`val`[0]) + java.lang.Float.floatToIntBits(light.`val`[12])
+        for (i in 0 until used) {
+            val c = pool[i]
+            if (!c.shadow) continue
+            sum = sum * 31 + System.identityHashCode(c.cast ?: c.mesh)
+            for (x in c.m.`val`) sum = sum * 31 + java.lang.Float.floatToIntBits(x)
+        }
+        val had = fb != null
+        if (had && sum == shown) return
+        // a slow phone moves the shadows every other time
+        if (had && level > 0 && !skipped) { skipped = true; return }
+        skipped = false
+        shown = sum
         val f = fb ?: FrameBuffer(Pixmap.Format.RGBA8888, MAP, MAP, true).also { fb = it }
         f.begin()
         gl.glClearColor(1f, 1f, 1f, 1f)
@@ -230,20 +342,30 @@ internal class Solid(private val ui: Ui) : Disposable {
         val s = depth()
         s.bind()
         s.setUniformMatrix("u_pv", light)
+        for (i in 0 until used) done[i] = !pool[i].shadow
         for (i in 0 until used) {
-            val c = pool[i]
-            if (!c.shadow) continue
-            s.setUniformMatrix("u_model", c.m)
-            if (c.count >= 0) c.mesh.render(s, GL20.GL_TRIANGLES, 0, c.count) else c.mesh.render(s, GL20.GL_TRIANGLES)
+            if (done[i]) continue
+            val mesh = pool[i].cast ?: pool[i].mesh
+            mesh.bind(s)
+            for (k in i until used) {
+                val c = pool[k]
+                if (done[k] || (c.cast ?: c.mesh) !== mesh) continue
+                done[k] = true
+                s.setUniformMatrix("u_model", c.m)
+                mesh.render(s, GL20.GL_TRIANGLES, 0, if (c.count >= 0) c.count else mesh.numIndices, false)
+            }
+            mesh.unbind(s)
         }
         f.end()
     }
 
-    override fun dispose() { fb?.dispose(); fb = null; main?.dispose(); main = null; dark?.dispose(); dark = null }
+    override fun dispose() {
+        fb?.dispose(); fb = null; canvas?.dispose(); canvas = null; noise?.dispose(); noise = null; dark?.dispose(); dark = null
+        for (i in programs.indices) { programs[i]?.dispose(); programs[i] = null }
+    }
 
-    private var main: ShaderProgram? = null
+    private val programs = arrayOfNulls<ShaderProgram>(4)
     private var dark: ShaderProgram? = null
-    private fun shader() = main ?: make(VERT, FRAG).also { main = it }
     private fun depth() = dark ?: make(DVERT, DFRAG).also { dark = it }
     private fun make(v: String, f: String): ShaderProgram {
         ShaderProgram.pedantic = false
@@ -256,6 +378,7 @@ internal class Solid(private val ui: Ui) : Disposable {
         /** Where the light comes from: the upper left, over the player's shoulder. */
         val LIGHT: Vector3 = Vector3(-0.42f, 0.5f, 1f).nor()
         private const val MAP = 1024
+        private val SCALE = floatArrayOf(1f, 0.72f, 0.52f)
 
         private const val PREC = "#ifdef GL_ES\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n#endif\n"
 
@@ -277,21 +400,17 @@ void main() {
 
         private const val FRAG = PREC + """
 varying vec3 v_pos; varying vec3 v_nor; varying vec4 v_col; varying vec4 v_mat; varying vec3 v_obj; varying vec3 v_shp; varying float v_h;
-uniform vec4 u_eye; uniform vec3 u_light; uniform vec4 u_tint; uniform vec4 u_fx; uniform float u_sh; uniform sampler2D u_map; uniform vec2 u_span; uniform vec3 u_up;
+uniform vec4 u_eye; uniform vec3 u_light; uniform vec4 u_tint; uniform vec4 u_fx; uniform float u_sh; uniform sampler2D u_map; uniform sampler2D u_noise; uniform vec2 u_span; uniform vec3 u_up;
 float dep(vec2 p) { return dot(texture2D(u_map, p).rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)); }
 float shade(float ndl) {
   if (u_sh <= 0.0 || v_shp.x < 0.0 || v_shp.x > 1.0 || v_shp.y < 0.0 || v_shp.y > 1.0) return 1.0;
   float z = v_shp.z - (0.0026 + 0.004 * (1.0 - ndl));
   float s = 0.0;
-  s += step(z, dep(v_shp.xy + vec2(-0.9, -0.4) * u_sh)); s += step(z, dep(v_shp.xy + vec2(0.4, -0.9) * u_sh));
-  s += step(z, dep(v_shp.xy + vec2(0.9, 0.4) * u_sh)); s += step(z, dep(v_shp.xy + vec2(-0.4, 0.9) * u_sh));
-  s += step(z, dep(v_shp.xy + vec2(-2.0, 0.8) * u_sh)); s += step(z, dep(v_shp.xy + vec2(2.0, -0.8) * u_sh));
-  s += step(z, dep(v_shp.xy + vec2(0.8, 2.0) * u_sh)); s += step(z, dep(v_shp.xy + vec2(-0.8, -2.0) * u_sh));
-  return s / 8.0;
+  s += step(z, dep(v_shp.xy + vec2(-1.3, -0.5) * u_sh)); s += step(z, dep(v_shp.xy + vec2(0.5, -1.3) * u_sh));
+  s += step(z, dep(v_shp.xy + vec2(1.3, 0.5) * u_sh)); s += step(z, dep(v_shp.xy + vec2(-0.5, 1.3) * u_sh));
+  return s * 0.25;
 }
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float noise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+float noise(vec2 p) { return texture2D(u_noise, p * 0.015625).r; }
 vec3 around(vec3 r) {
   // a room: a pale floor, a bright ceiling and one large lamp
   float up = r.y * 0.55 + r.z * 0.6;
@@ -305,19 +424,25 @@ void main() {
   vec3 v = u_eye.w > 0.5 ? normalize(u_eye.xyz - v_pos) : u_eye.xyz;
   float gloss = v_mat.x; float metal = v_mat.y; float wood = v_mat.z;
   vec3 base = mix(v_col.rgb, v_col.rgb * u_tint.rgb, v_col.a);
-  if (u_fx.z > 0.5) {
+#ifdef LIQUID
+  {
     if (v_h < u_span.x || v_h > u_span.y) discard;
     if (!gl_FrontFacing) { n = u_up; base = mix(u_tint.rgb, vec3(1.0), 0.28); }
     else base = u_tint.rgb * (0.80 + 0.20 * smoothstep(u_span.x, u_span.x + 14.0, v_h)) + vec3(0.10) * smoothstep(u_span.y - 3.0, u_span.y, v_h);
     gloss = 0.55; metal = 0.0; wood = 0.0;
   }
+#endif
+#ifdef THING
   if (wood > 0.45 && wood < 0.55) {
     // strands laid round each other: v_col.rg is the cosine and the sine of where we are across one
     vec2 k = normalize(v_col.rg * 2.0 - 1.0 + 1e-4);
     float groove = smoothstep(0.35, 1.0, -k.x);
     base = u_tint.rgb * mix(1.04, 0.42, groove) * (1.0 + 0.13 * k.y);
     base *= 0.94 + 0.12 * noise(v_obj.xy * 1.1);
-  } else if (wood > 0.55) {
+  } else
+#endif
+#if defined(THING) || defined(GROUND)
+  if (wood > 0.55) {
     vec2 q = v_obj.xy;
     float warp = noise(q * vec2(0.012, 0.06)) * 3.2;
     float ring = abs(fract(q.y * 0.055 + warp + noise(q * vec2(0.02, 0.3)) * 0.35) - 0.5) * 2.0;
@@ -325,9 +450,15 @@ void main() {
     base *= mix(1.0, 0.70 + 0.30 * smoothstep(0.05, 0.75, ring) + 0.13 * (fine - 0.5), clamp((wood - 0.55) * 2.6, 0.0, 1.0));
     gloss *= 0.7 + 0.5 * fine;
   }
+#endif
   base *= base;
   float ndl = dot(n, u_light);
   float sh = ndl > 0.0 ? shade(ndl) : 0.0;
+#ifdef GROUND
+  vec3 am = mix(vec3(0.24, 0.21, 0.22), vec3(0.42, 0.45, 0.52), n.z * 0.35 + n.y * 0.25 + 0.5);
+  vec3 gr = base * (am + vec3(1.0, 0.95, 0.86) * max(ndl, 0.0) * sh * 0.80 + vec3(0.05, 0.06, 0.08) + v_mat.w + u_fx.x);
+  gl_FragColor = vec4(sqrt(clamp(gr, 0.0, 1.0)), 1.0);
+#else
   float ndv = max(dot(n, v), 0.0);
   vec3 r = reflect(-v, n);
   vec3 env = around(r);
@@ -339,15 +470,18 @@ void main() {
   vec3 met = base * env * (0.55 + 0.45 * sh) * 1.25 + base * vec3(1.0, 0.95, 0.88) * max(ndl, 0.0) * sh * 0.28;
   vec3 col = mix(dif + env * env * fres * gloss * 0.55, met, metal) + vec3(1.0, 0.97, 0.9) * spec * mix(0.9, 1.6, metal);
   col += base * (v_mat.w + u_fx.x);
-  if (u_fx.y > 0.5) {
+#ifdef GLASS
+  {
     // glass
     float edge = pow(1.0 - ndv, 2.2);
     float al = clamp(edge * 0.75 + 0.05, 0.0, 0.85) * u_tint.a;
     vec3 g = u_tint.rgb * al * (0.6 + 0.4 * n.y) + env * env * (0.05 + 0.40 * fres) * u_tint.a + vec3(1.0) * spec * 0.9 * u_tint.a;
     gl_FragColor = vec4(sqrt(max(g, 0.0)) * (al * 0.4 + 0.6) * min(1.0, al * 2.2 + spec + 0.12), min(1.0, al * 0.55));
-    return;
   }
+#else
   gl_FragColor = vec4(sqrt(clamp(col, 0.0, 1.0)) * u_tint.a, u_tint.a);
+#endif
+#endif
 }"""
     }
 }

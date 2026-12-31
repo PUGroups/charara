@@ -238,6 +238,7 @@ internal class Geo(verts: Int = 4096) {
         var ux = 0f; var uy = 0f; var uz = 1f
         var lx = 0f; var ly = 0f; var lz = 0f
         val rows = if (closed) m + 1 else m
+        val co = FloatArray(sides + 1) { cos(2f * PI.toFloat() * it / sides) }; val si = FloatArray(sides + 1) { sin(2f * PI.toFloat() * it / sides) }
         for (k in 0 until rows) {
             val i = k % m
             val a = if (closed) (i + m - 1) % m else maxOf(0, i - 1)
@@ -254,13 +255,16 @@ internal class Geo(verts: Int = 4096) {
             ux = px - tx * d; uy = py - ty * d; uz = pz - tz * d
             val q = maxOf(1e-6f, sqrt(ux * ux + uy * uy + uz * uz)); ux /= q; uy /= q; uz /= q
             val sx = ty * uz - tz * uy; val sy = tz * ux - tx * uz; val sz = tx * uy - ty * ux
+            val pc = if (twist > 0f) cos(run / twist * 6.2832f) else 1f; val ps = if (twist > 0f) sin(run / twist * 6.2832f) else 0f
             for (s in 0..sides) {
-                val g = 2f * PI.toFloat() * s / sides
-                val c = cos(g); val e = sin(g)
+                val c = co[s]; val e = si[s]
                 val nx = ux * c + sx * e; val ny = uy * c + sy * e; val nz = uz * c + sz * e
                 vert(xs[i] + nx * r, ys[i] + ny * r, zs[i] + nz * r, nx, ny, nz)
                 // the phase of the strands as a cosine and a sine: that can be blended between corners
-                if (twist > 0f) { val f = 2f * g - run / twist * 6.2832f; v[(vn - 1) * STRIDE + 6] = Color.toFloatBits(cos(f) * 0.5f + 0.5f, sin(f) * 0.5f + 0.5f, 1f, 1f) }
+                if (twist > 0f) {
+                    val c2 = c * c - e * e; val s2 = 2f * c * e
+                    v[(vn - 1) * STRIDE + 6] = Color.toFloatBits((c2 * pc + s2 * ps) * 0.5f + 0.5f, (s2 * pc - c2 * ps) * 0.5f + 0.5f, 1f, 1f)
+                }
             }
         }
         for (k in 0 until rows - 1) for (s in 0 until sides) { val i = first + k * (sides + 1) + s; face(i, i + 1, i + sides + 2, i + sides + 1) }
@@ -384,6 +388,7 @@ internal class Live {
     private var room = 0
     /** Sends what [geo] holds now. */
     fun send(): Mesh {
+        stamp++
         val old = mesh
         val m = if (old == null || geo.vn > room || geo.ni > room * 6) {
             old?.dispose()
@@ -394,4 +399,6 @@ internal class Live {
         return m
     }
     fun dispose() { mesh?.dispose(); mesh = null }
+    /** Counts the changes of all of them, so that the shadows know. */
+    companion object { var stamp = 0L }
 }

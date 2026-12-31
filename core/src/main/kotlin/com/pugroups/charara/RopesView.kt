@@ -37,7 +37,7 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
 
     private fun restart() {
         game = RopeGame(puzzle)
-        hooks.clear(); sag.fill(0f); sagV.fill(0f)
+        hooks.clear(); lastGame = null; sag.fill(0f); sagV.fill(0f)
         held = -1; over = false; lost = false; finishAt = -1f; hint = null
         freedAt.clear()
         api.sfx.swap()
@@ -135,22 +135,28 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
 
         // while a peg is dragged the ropes already lie the way they would if it were let go here
         val now = if (dragging && held >= 0) holeAt(p.x, p.y).let { if (it >= 0 && it != game.pegs[held] && game.empty(it)) shown(held, it) else game } else game
-        pull(now, cs, dt)
+        pull(now, cs, dt, x0, y0)
         val rope = cs * 0.19f
-        val ways = Array(cfg.ropes) { way(now, it, rope) }
-        for (r in rise.indices) rise[r] = FloatArray(ways[r].x.size)
-        lay(now, ways, rope, g)
+        for (i in at.indices) lift[i] += ((if (i == held) 1f else 0f) - lift[i]).let { if (kotlin.math.abs(it) < 0.004f) it else it * minOf(1f, dt * 14f) }
+        // the ropes are only laid anew while something about them moves
+        val still = still(now)
+        if (!still) {
+            findTwists(now, rope)
+            val ways = Array(cfg.ropes) { way(it, rope) }
+            for (r in rise.indices) rise[r] = ways[r].z.copyOf()
+            lay(now, ways, rope, g)
+            for (r in 0 until cfg.ropes) if (faded(r) < 1f) build(cords[r], r, ways[r], rope, g)
+        }
 
         val m = Matrix4()
         fun at3(x: Float, y: Float, z: Float) = m.idt().translate(x, -y, z)
-        s.draw(g.base, m.idt(), Pal.WHITE)
-        for (h in 0 until game.holes) s.draw(g.hole, at3(hx(h), hy(h), 0f), Pal.WHITE)
+        s.draw(g.base, m.idt(), Pal.WHITE, shadow = false, flat = true)
+        for (h in 0 until game.holes) s.draw(g.hole, at3(hx(h), hy(h), 0f), Pal.WHITE, shadow = false, flat = true)
         val goal = hint?.second ?: -1
         for (h in 0 until game.holes) if (h == goal || (held >= 0 && game.empty(h))) {
             val k = 1f + 0.05f * sin(t * 6f)
             s.draw(g.mark, at3(hx(h), hy(h), 0.8f).scale(k, k, 1f), if (h == goal) Pal.GOLD else Pal.hex("#3fd573"), alpha = if (h == goal) 1f else 0.55f, glow = 0.35f + 0.2f * sin(t * 6f), shadow = false)
         }
-        for (i in at.indices) lift[i] += ((if (i == held) 1f else 0f) - lift[i]) * minOf(1f, dt * 14f)
         for (r in 0 until cfg.ropes) {
             val fade = faded(r)
             if (fade >= 1f) continue
@@ -161,9 +167,7 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
                 val i = 2 * r + e
                 s.draw(g.peg, at3(at[i][0], at[i][1], lift[i] * g.high * 0.9f + away), c, alpha = 1f - fade, glow = if (hint?.first == i) 0.45f + 0.35f * sin(t * 8f) else 0f)
             }
-            val b = cords[r]
-            build(b, r, ways[r], rope, g)
-            s.draw(b.mesh!!, at3(0f, 0f, away), c, alpha = 1f - fade)
+            s.draw(cords[r].mesh ?: continue, at3(0f, 0f, away), c, alpha = 1f - fade)
         }
         s.flush()
 
@@ -179,7 +183,7 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
     private val lift = FloatArray(cfg.ropes * 2)
     /** How much higher each point of a rope lies because it goes over another rope or a peg. */
     private val rise = Array(cfg.ropes) { FloatArray(0) }
-    private class Cord { val live = Live(); var mesh: Mesh? = null; var sum = Float.NaN }
+    private class Cord { val live = Live(); var mesh: Mesh? = null }
     private val cords = Array(cfg.ropes) { Cord() }
 
     private class Shapes(val cs: Float, top: Float, tall: Float) {
@@ -226,23 +230,50 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
     private fun shapes(cs: Float, top: Float, tall: Float): Shapes = made?.takeIf { it.cs == cs } ?: Shapes(cs, top, tall).also { made?.dispose(); made = it }
     override fun dispose() { made?.dispose(); for (c in cords) c.live.dispose() }
 
+    private var last = 0L
+    private var lastGame: RopeGame? = null
+    /** Do all ropes lie as they did in the last picture? */
+    private fun still(g: RopeGame): Boolean {
+        var h = 17L
+        fun add(f: Float) { h = h * 31 + (f * 8f).toInt() }
+        for (a in at) { add(a[0]); add(a[1]) }
+        for (l in lift) add(l * 60f)
+        for (x in sag) add(x)
+        for (x in hooks.values) { add(x[0]); add(x[1]) }
+        h = h * 31 + game.left * 100 + game.moves
+        val same = h == last && g === lastGame
+        last = h; lastGame = g
+        return same
+    }
+
     /** Lifts the upper rope over the lower one at every place where two meet, and every rope over the pegs in its way. */
     private fun lay(g: RopeGame, ways: Array<Way>, rope: Float, sh: Shapes) {
-        fun hump(r: Int, u: Float, wide: Float, high: Float) {
+        /** Raises rope r about `u`; where it is wound round another one, that one goes up with it. */
+        fun hump(r: Int, u: Float, wide: Float, high: Float, alone: Boolean = false) {
             val w = ways[r]
-            for (i in w.s.indices) { val d = kotlin.math.abs(w.s[i] - u) / wide; if (d < 1f) { val k = 1f - d; rise[r][i] = maxOf(rise[r][i], high * ease(minOf(1f, k * 1.5f))) } }
+            val here = w.height(rise[r], u)
+            for (i in w.s.indices) {
+                val d = kotlin.math.abs(w.s[i] - u) / wide
+                if (d < 1f) { val e = ease(minOf(1f, (1f - d) * 1.5f)); rise[r][i] = maxOf(rise[r][i], if (w.wound(w.s[i]) != null) rise[r][i] + (high - here) * e else high * e) }
+            }
+            if (alone) return
+            val q = w.wound(u) ?: return
+            val o = ways[q.other].parts.firstOrNull { it.other == r } ?: return
+            val f = (u - q.from) / (q.to - q.from)
+            val v = o.from + (o.to - o.from) * (if (q.back != o.back) 1f - f else f)
+            hump(q.other, v, wide, ways[q.other].height(rise[q.other], v) + high - here, true)
         }
         for (a in 0 until cfg.ropes) for (b in a + 1 until cfg.ropes) {
             val n = g.turns(a, b)
             if (n == 0) continue
-            val meet = meetings(ways[a], ways[b])
+            val meet = meetings(ways[a], ways[b]).filter { ways[a].wound(it.a)?.other != b }
             for ((k, m) in meet.withIndex()) {
-                val top = if (meet.size == n || meet.size == 1) (if (k % 2 == 0) g.topAt(a, b, 0) else a + b - g.topAt(a, b, 0))
-                    else g.topAt(a, b, if (k < meet.size / 2) 0 else 1)
+                val top = if (n >= 2) g.topAt(a, b, if (k == 0) 0 else 1) else if (k % 2 == 0) g.topAt(a, b, 0) else a + b - g.topAt(a, b, 0)
                 val u = if (top == a) m.a else m.b
-                var far = rope * (1.5f / maxOf(0.45f, m.sine) + 0.6f)
-                for ((q, o) in meet.withIndex()) if (q != k) far = minOf(far, kotlin.math.abs((if (top == a) o.a else o.b) - u) * 0.8f)
-                hump(top, u, maxOf(far, rope * 0.7f), rope * 1.04f)
+                val low = a + b - top; val v = if (top == a) m.b else m.a
+                var under = ways[low].height(rise[low], v)
+                if (ways[low].wound(v) != null) under = maxOf(under, rope * RADIUS * 2f)
+                hump(top, u, rope * (1.5f / maxOf(0.45f, m.sine) + 0.8f), under + rope * 1.04f)
             }
         }
         for (r in 0 until cfg.ropes) {
@@ -259,13 +290,12 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
     /** The rope as a round body: up out of one peg, over its lip, along the board and down into the other peg. */
     private fun build(c: Cord, r: Int, w: Way, rope: Float, sh: Shapes) {
         val rad = rope / 2f
-        val gap = rope * 0.2f
+        val gap = rope * 0.24f
         val n = maxOf(8, (w.length / gap).toInt())
         val xs = FloatArray(n + 5); val ys = FloatArray(n + 5); val zs = FloatArray(n + 5)
         val bend = sh.inner * 1.55f
         val over = sh.high + rad * 0.92f
         var i = 1
-        var sum = w.length
         for (k in 0..n) {
             val s = w.length * k / n
             while (i < w.s.size - 1 && w.s[i] < s) i++
@@ -281,12 +311,24 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
                 if (d < bend) { val f = bend - d; z -= bend - kotlin.math.sqrt(maxOf(0f, bend * bend - f * f)) }
             }
             xs[k + 2] = x; ys[k + 2] = -y; zs[k + 2] = z
-            sum += x * 1.3f + y * 0.7f + z * 2.1f * (k % 7 + 1)
         }
         for (k in 0..1) { xs[k] = xs[2]; ys[k] = ys[2]; zs[k] = zs[2] - rad * (2 - k); xs[n + 3 + k] = xs[n + 2]; ys[n + 3 + k] = ys[n + 2]; zs[n + 3 + k] = zs[n + 2] - rad * (k + 1) }
-        if (sum == c.sum) return
-        c.sum = sum
-        c.live.geo.clear().paint(Color.WHITE, 1f).surface(0.42f, 0f, 0.5f).tube(xs, ys, zs, n + 5, rad, 12, caps = false, twist = rope * 0.62f)
+        // even steps along the rope itself, up and down as well, or its strands would tear where it climbs
+        val all = n + 5
+        val run = FloatArray(all)
+        for (k in 1 until all) { val a = xs[k] - xs[k - 1]; val b = ys[k] - ys[k - 1]; val d = zs[k] - zs[k - 1]; run[k] = run[k - 1] + kotlin.math.sqrt(a * a + b * b + d * d) }
+        val m = maxOf(8, (run[all - 1] / (rope * 0.21f)).toInt())
+        val ex = FloatArray(m + 1); val ey = FloatArray(m + 1); val ez = FloatArray(m + 1)
+        var q = 1
+        for (k in 0..m) {
+            val d = run[all - 1] * k / m
+            while (q < all - 1 && run[q] < d) q++
+            val l = run[q] - run[q - 1]; val u = if (l < 1e-4f) 0f else ((d - run[q - 1]) / l).coerceIn(0f, 1f)
+            ex[k] = xs[q - 1] + (xs[q] - xs[q - 1]) * u; ey[k] = ys[q - 1] + (ys[q] - ys[q - 1]) * u; ez[k] = zs[q - 1] + (zs[q] - zs[q - 1]) * u
+        }
+        // no sharp bends in height
+        repeat(3) { var b = ez[0]; for (k in 1 until m) { val z = (b + ez[k] * 2f + ez[k + 1]) / 4f; b = ez[k]; ez[k] = z } }
+        c.live.geo.clear().paint(Color.WHITE, 1f).surface(0.42f, 0f, 0.5f).tube(ex, ey, ez, m + 1, rad, 10, caps = false, twist = rope * 0.66f)
         c.mesh = c.live.send()
     }
 
@@ -324,7 +366,7 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
     }
 
     /** Tight ropes: a hook is drawn to the place where the four strands that leave it pull equally hard. */
-    private fun pull(g: RopeGame, cs: Float, dt: Float) {
+    private fun pull(g: RopeGame, cs: Float, dt: Float, x0: Float, y0: Float) {
         for (a in 0 until cfg.ropes) for (b in a + 1 until cfg.ropes) {
             val k = a * cfg.ropes + b
             if (g.turns(a, b) < 2) hooks.remove(k)
@@ -346,7 +388,9 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
                 h[0] += (sx / sw - h[0]) * e; h[1] += (sy / sw - h[1]) * e
                 // off the pegs and off the other hooks, or nothing could be seen
                 for (i in at.indices) if (!game.gone[i / 2]) push(h, at[i], cs * 0.95f)
-                for ((k2, h2) in hooks) if (k2 != k) push(h, h2, cs * 0.95f)
+                for ((k2, h2) in hooks) if (k2 != k) push(h, h2, cs * 1.2f)
+                // and not over the edge of the board
+                h[0] = h[0].coerceIn(x0 - cs * 0.05f, x0 + (cfg.w - 0.95f) * cs); h[1] = h[1].coerceIn(y0 - cs * 0.05f, y0 + (cfg.h - 0.95f) * cs)
             }
         }
     }
@@ -360,97 +404,97 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
         h[0] += dx * m; h[1] += dy * m
     }
 
-    /** A rope as a line of many points; `s` is the length up to each. */
-    private class Way(val x: FloatArray, val y: FloatArray) {
+    /** The part of a way that is wound round rope `other`; `back`: it runs from side 1 to side 0. */
+    private class Part(val other: Int, val from: Float, val to: Float, val back: Boolean)
+
+    /** A rope as a line of many points; `s` is the length up to each, `z` how high over the board it lies because it is wound. */
+    private class Way(val x: FloatArray, val y: FloatArray, val z: FloatArray, marks: List<Triple<Int, IntArray, Boolean>>) {
         val s = FloatArray(x.size)
         init { for (i in 1 until x.size) s[i] = s[i - 1] + hypot(x[i] - x[i - 1], y[i] - y[i - 1]) }
         val length get() = s[s.size - 1]
+        val parts = marks.map { Part(it.first, s[it.second[0]], s[it.second[1]], it.third) }
+        fun wound(u: Float) = parts.firstOrNull { u >= it.from && u <= it.to }
+        fun height(h: FloatArray, u: Float): Float { var i = 1; while (i < s.size - 1 && s[i] < u) i++; val l = s[i] - s[i - 1]; return if (l < 1e-4f) h[i] else h[i - 1] + (h[i] - h[i - 1]) * ((u - s[i - 1]) / l).coerceIn(0f, 1f) }
     }
 
-    private fun way(g: RopeGame, r: Int, rope: Float): Way {
-        // the corners: the pegs, and one for every half turn round another rope
-        val corners = ArrayList<FloatArray>()
-        corners.add(at[2 * r])
-        for ((o, h) in hooksOf(r)) corners.addAll(turnsAt(g, r, o, h, rope))
-        corners.add(at[2 * r + 1])
-        val xs = ArrayList<Float>(); val ys = ArrayList<Float>()
-        var px = corners[0][0]; var py = corners[0][1]
-        fun leg(x: Float, y: Float) {
-            // a straight leg, bowed out a little while the rope swings
+    /**
+     * Two ropes wound round each other like the strands of a cord: the middle of the twist, the way it runs (u) from side 0 to side 1, on which side of it rope a
+     * starts, how many half turns are drawn, and whether a goes over b at the first of them.
+     */
+    private class Twist(val x: Float, val y: Float, val ux: Float, val uy: Float, val side: Float, val half: Int, val over: Boolean, val swap: Boolean)
+    private val twists = HashMap<Int, Twist>()
+
+    private fun findTwists(g: RopeGame, rope: Float) {
+        twists.clear()
+        for ((k, h) in hooks) {
+            val a = k / cfg.ropes; val b = k % cfg.ropes
+            fun dir(p: FloatArray): FloatArray { val l = maxOf(1f, hypot(p[0] - h[0], p[1] - h[1])); return floatArrayOf((p[0] - h[0]) / l, (p[1] - h[1]) / l) }
+            val (pa0, pa1) = beside(a, b)
+            val (pb0, pb1) = beside(b, a)
+            val swap = g.crossed(a, b)
+            val a0 = dir(pa0); val a1 = dir(pa1)
+            val b0 = dir(if (swap) pb1 else pb0); val b1 = dir(if (swap) pb0 else pb1)
+            var ux = a1[0] + b1[0] - a0[0] - b0[0]; var uy = a1[1] + b1[1] - a0[1] - b0[1]
+            val l = hypot(ux, uy)
+            if (l < 0.05f) { ux = -(a0[1] - b0[1]); uy = a0[0] - b0[0]; val m = maxOf(0.01f, hypot(ux, uy)); ux /= m; uy /= m } else { ux /= l; uy /= l }
+            val side = if ((a0[0] - b0[0]) * -uy + (a0[1] - b0[1]) * ux >= 0f) 1f else -1f
+            // more turns are drawn than are counted, always by two, so that both still leave on their own sides: a tight winding is seen at once
+            // where there is little room between the pegs only the real ones are
+            val room = listOf(pa0, pa1, pb0, pb1).minOf { hypot(it[0] - h[0], it[1] - h[1]) }
+            twists[k] = Twist(h[0], h[1], ux, uy, side, if (room < rope * 4.2f) g.turns(a, b) else minOf(7, g.turns(a, b) + 2), g.topAt(a, b, 0) == a, swap)
+        }
+    }
+
+    private fun way(r: Int, rope: Float): Way {
+        val xs = ArrayList<Float>(); val ys = ArrayList<Float>(); val zs = ArrayList<Float>()
+        val marks = ArrayList<Triple<Int, IntArray, Boolean>>()
+        val rad = rope * RADIUS
+        var px = at[2 * r][0]; var py = at[2 * r][1]
+        // which way it runs where the last leg ended, nothing at a peg
+        var tx = 0f; var ty = 0f
+        fun leg(x: Float, y: Float, ex: Float, ey: Float) {
             val dx = x - px; val dy = y - py
-            val l = hypot(dx, dy)
-            val bow = if (l < 1f) 0f else sag[r] * minOf(1f, l / (rope * 12f))
-            val n = maxOf(12, (l / (rope * 0.45f)).toInt())
+            val l = maxOf(0.01f, hypot(dx, dy))
+            val reach = minOf(l * 0.42f, rope * 5f)
+            val wound0 = tx != 0f || ty != 0f; val wound1 = ex != 0f || ey != 0f
+            // it leaves the winding along it and bends softly towards its peg
+            val c2x = if (wound1) x - ex * reach else x - dx * 0.33f; val c2y = if (wound1) y - ey * reach else y - dy * 0.33f
+            val c1x = if (wound0) px + tx * reach else px + dx * 0.33f; val c1y = if (wound0) py + ty * reach else py + dy * 0.33f
+            val bow = sag[r] * minOf(1f, l / (rope * 12f))
+            val n = maxOf(10, (l / (rope * 0.42f)).toInt())
             for (i in 0..n) {
-                val u = i / n.toFloat()
-                val b = bow * 4f * u * (1f - u)
-                xs.add(px + dx * u - (if (l < 1f) 0f else dy / l * b)); ys.add(py + dy * u + (if (l < 1f) 0f else dx / l * b))
+                val u = i / n.toFloat(); val v = 1f - u
+                val b = bow * 4f * u * v
+                xs.add(v * v * v * px + 3f * v * v * u * c1x + 3f * v * u * u * c2x + u * u * u * x - dy / l * b)
+                ys.add(v * v * v * py + 3f * v * v * u * c1y + 3f * v * u * u * c2y + u * u * u * y + dx / l * b)
+                zs.add(maxOf(if (wound0) rad * ease(1f - l * u / (rope * 3.2f)) else 0f, if (wound1) rad * ease(1f - l * v / (rope * 3.2f)) else 0f))
             }
             px = x; py = y
         }
-        for (i in 1 until corners.size - 1) {
-            val c = corners[i]; val a = corners[i - 1]; val b = corners[i + 1]
-            val la = hypot(a[0] - c[0], a[1] - c[1]); val lb = hypot(b[0] - c[0], b[1] - c[1])
-            val ra = minOf(rope * BEND, la * 0.48f); val rb = minOf(rope * BEND, lb * 0.48f)
-            val ax = c[0] + (a[0] - c[0]) / la * ra; val ay = c[1] + (a[1] - c[1]) / la * ra
-            val bx = c[0] + (b[0] - c[0]) / lb * rb; val by = c[1] + (b[1] - c[1]) / lb * rb
-            leg(ax, ay)
-            for (k in 1..10) {
-                val u = k / 10f; val v = 1f - u
-                xs.add(v * v * ax + 2f * v * u * c[0] + u * u * bx); ys.add(v * v * ay + 2f * v * u * c[1] + u * u * by)
+        for ((o, _) in hooksOf(r)) {
+            val a = minOf(r, o); val b = maxOf(r, o)
+            val w = twists[a * cfg.ropes + b] ?: continue
+            val back = r == b && w.swap
+            val side = if (r == a) w.side else -w.side
+            val up = if ((r == a) == w.over) 1f else -1f
+            val nx = -w.uy; val ny = w.ux
+            val steps = w.half * 6
+            fun point(i: Int): FloatArray {
+                val q = (if (back) steps - i else i) / 6f
+                val along = (q - w.half / 2f) * rope * PITCH
+                val out = kotlin.math.cos(q * 3.14159f) * side * rad
+                return floatArrayOf(w.x + w.ux * along + nx * out, w.y + w.uy * along + ny * out, rad + up * rad * sin(q * 3.14159f))
             }
-            px = bx; py = by
+            val dir = if (back) -1f else 1f
+            val first = point(0)
+            leg(first[0], first[1], w.ux * dir, w.uy * dir)
+            val from = xs.size - 1
+            for (i in 1..steps) { val p = point(i); xs.add(p[0]); ys.add(p[1]); zs.add(p[2]) }
+            marks.add(Triple(o, intArrayOf(from, xs.size - 1), back))
+            px = xs.last(); py = ys.last(); tx = w.ux * dir; ty = w.uy * dir
         }
-        leg(corners.last()[0], corners.last()[1])
-        val raw = Way(xs.toFloatArray(), ys.toFloatArray())
-        if (corners.size == 2) return raw
-        // a rope has no sharp corners: even steps, then each point drawn towards its neighbours
-        val m = maxOf(8, (raw.length / (rope * 0.35f)).toInt())
-        var x = FloatArray(m + 1); var y = FloatArray(m + 1)
-        var i = 1
-        for (k in 0..m) {
-            val s = raw.length * k / m
-            while (i < raw.s.size - 1 && raw.s[i] < s) i++
-            val l = raw.s[i] - raw.s[i - 1]
-            val u = if (l < 1e-4f) 0f else ((s - raw.s[i - 1]) / l).coerceIn(0f, 1f)
-            x[k] = raw.x[i - 1] + (raw.x[i] - raw.x[i - 1]) * u; y[k] = raw.y[i - 1] + (raw.y[i] - raw.y[i - 1]) * u
-        }
-        repeat(9) {
-            val a = x.copyOf(); val b = y.copyOf()
-            for (k in 1 until m) { a[k] = (x[k - 1] + x[k] * 2f + x[k + 1]) / 4f; b[k] = (y[k - 1] + y[k] * 2f + y[k + 1]) / 4f }
-            x = a; y = b
-        }
-        return Way(x, y)
-    }
-
-    /** The corners of rope r where it winds round rope o at h: at each half turn it goes round the far side of the other. */
-    private fun turnsAt(g: RopeGame, r: Int, o: Int, h: FloatArray, rope: Float): List<FloatArray> {
-        val a = minOf(r, o); val b = maxOf(r, o)
-        val n = g.turns(a, b)
-        fun dir(p: FloatArray): FloatArray { val l = maxOf(1f, hypot(p[0] - h[0], p[1] - h[1])); return floatArrayOf((p[0] - h[0]) / l, (p[1] - h[1]) / l) }
-        val (pa0, pa1) = beside(a, b)
-        val (pb0, pb1) = beside(b, a)
-        val swap = g.crossed(a, b)
-        val a0 = dir(pa0); val a1 = dir(pa1)
-        val b0 = dir(if (swap) pb1 else pb0); val b1 = dir(if (swap) pb0 else pb1)
-        // along the twist, from side 0 to side 1
-        var ux = a1[0] + b1[0] - a0[0] - b0[0]; var uy = a1[1] + b1[1] - a0[1] - b0[1]
-        val l = hypot(ux, uy)
-        if (l < 0.05f) { ux = -(a0[1] - b0[1]); uy = a0[0] - b0[0]; val m = maxOf(0.01f, hypot(ux, uy)); ux /= m; uy /= m } else { ux /= l; uy /= l }
-        val nx = -uy; val ny = ux
-        val lies = if ((a0[0] - b0[0]) * nx + (a0[1] - b0[1]) * ny >= 0f) 1f else -1f
-        val mine = lies * (if (r == a) 1f else -1f)
-        // the two meet on the line between them, again and again; from one meeting to the next each goes round the far side of the other
-        val out = ArrayList<FloatArray>()
-        for (k in 0 until n) {
-            val along = (k - (n - 1) / 2f) * rope * STEP
-            out.add(floatArrayOf(h[0] + ux * along, h[1] + uy * along))
-            if (k == n - 1) break
-            val side = -mine * (if (k % 2 == 0) 1f else -1f)
-            val mid = along + rope * STEP / 2f
-            out.add(floatArrayOf(h[0] + ux * mid + nx * side * rope * LOOP, h[1] + uy * mid + ny * side * rope * LOOP))
-        }
-        return if (r == b && swap) out.reversed() else out
+        leg(at[2 * r + 1][0], at[2 * r + 1][1], 0f, 0f)
+        return Way(xs.toFloatArray(), ys.toFloatArray(), zs.toFloatArray(), marks)
     }
 
     /** A crossing: how far along the first and the second rope it is, and the sine of the angle between them. */
@@ -479,12 +523,9 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
     }
 
     companion object {
-        /** How far from its corner a bend starts, in rope widths. */
-        private const val BEND = 1.25f
-        /** How far the bend of a rope goes past the line between the two it winds round, in rope widths: enough to see that they hold each other. */
-        private const val LOOP = 2.5f
-        /** How far apart two meetings of a twist lie. */
-        private const val STEP = 2.9f
+        /** How far the middle of a wound rope is from the middle of the winding, and how long half a turn is, in rope widths. */
+        private const val RADIUS = 0.53f
+        private const val PITCH = 1.3f
         private const val TILT = 19f
         private val COLORS: List<Color> = listOf("#2fbf55", "#f28c25", "#d846c8", "#22b8d8", "#e8404b", "#f2c11f").map { Pal.hex(it) }
     }
