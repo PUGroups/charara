@@ -4,6 +4,9 @@ import com.pugroups.charara.logic.Kept
 import com.pugroups.charara.logic.Keep
 import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.Mesh
+import com.badlogic.gdx.math.Matrix4
+import com.badlogic.gdx.math.Vector3
 import com.pugroups.charara.logic.Ring
 import com.pugroups.charara.logic.RingCfg
 import com.pugroups.charara.logic.RingGame
@@ -146,7 +149,7 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         for (id in broken) shatter(puzzle.rings[id])
         hintId = -1
         val r = puzzle.rings[broken[0]]
-        praise = PRAISE[(turns + broken.size) % PRAISE.size]; praiseAt = t; praiseX = cx(r).coerceIn(130f, Ui.DW - 130f); praiseY = cy(r)
+        praise = PRAISE[(turns + broken.size) % PRAISE.size]; praiseAt = t; val at = api.ui.solid.project(cx(r), cy(r)); praiseX = at.x.coerceIn(130f, Ui.DW - 130f); praiseY = at.y
         api.sfx.chime()
         if (game.won) { over = true; finishAt = t + 1.2f; api.sfx.win() }
     }
@@ -165,15 +168,19 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         val barH = 108f
         val areaTop = top + 20f
         val areaH = ui.h - barH - 40f - areaTop
-        ui.rrect(14f, areaTop, 692f, areaH + 20f, 30f, Pal.hex("#f6ead2"))
+        ui.gradV(-ui.ox, top, ui.w, ui.h - top, Pal.hex("#47627a"), Pal.hex("#22303f"))
         // the patch of rings fills the board, with room at the sides for loose rods
         cs = minOf(680f / (x1 - x0r + 1.3f), (areaH - 10f) / (y1 - y0r + 1.3f), 230f)
         x0 = Ui.DW / 2f - cs * (x0r + x1) / 2f
         y0 = areaTop + 10f + areaH / 2f - cs * (y0r + y1) / 2f
 
-        val p = ui.ptr
+        val s = ui.solid
+        s.board(-ui.ox, top, ui.w, ui.h - barH - top, 14f, areaTop - 4f, 706f, areaTop + areaH + 22f, 17f, 40f, fov = 13f)
+        val g = shapes(areaTop, areaH)
+        val ptr = ui.ptr
+        val p = s.pick(ptr.x, ptr.y, cs * 0.1f)
         if (ui.enabled && !over) {
-            if (p.pressed) {
+            if (ptr.pressed) {
                 val r = puzzle.rings.filter { game.present(it.id) }.minByOrNull { hypot(p.x - cx(it), p.y - cy(it)) }
                 if (r != null && hypot(p.x - cx(r), p.y - cy(r)) < cs * 0.55f) {
                     if (game.holds(r.id)) {
@@ -187,44 +194,36 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
                     }
                 }
             }
-            if (grab >= 0 && (p.down || p.released)) {
+            if (grab >= 0 && (ptr.down || ptr.released)) {
                 val r = puzzle.rings[grab]
                 val dx = p.x - cx(r); val dy = p.y - cy(r)
                 // too near the middle the direction says nothing
-                if (hypot(dx, dy) > cs * 0.12f) follow(angle(dx, dy)) else if (p.down) fingerAt = angle(dx, dy)
+                if (hypot(dx, dy) > cs * 0.12f) follow(angle(dx, dy)) else if (ptr.down) fingerAt = angle(dx, dy)
             }
         }
-        if (grab >= 0 && !p.down) letGo()
+        if (grab >= 0 && !ptr.down) letGo()
         if (hintId >= 0 && t - hintAt > 5f) hintId = -1
         kick *= maxOf(0f, 1f - dt * 12f)
         for (i in shown.indices) shown[i] += (game.turned[i] - shown[i]) * minOf(1f, dt * 28f)
 
-        val rad = cs * RingGame.RAD.toFloat()
-        val th = cs * 0.1f
-        val live = puzzle.rings.filter { game.present(it.id) }
-        fun turnOf(r: Ring) = shown[r.id] + (if (r.id == grab) kick else 0f)
-        fun shake(r: Ring) = if (r.id == bumpId && t - bumpAt < 0.4f) sin((t - bumpAt) * 45f) * 6f * (1f - (t - bumpAt) / 0.4f) else 0f
-
-        for (r in live) {
-            val x = cx(r) + shake(r); val y = cy(r)
-            val g = if (r.gap == Ring.NONE) -1000f else r.gap + turnOf(r)
-            arc(ui, x + 3f, y + 8f, rad, th, Pal.BLACK, 0.1f, g)
+        val m = Matrix4()
+        s.draw(g.base, m.idt(), Pal.WHITE)
+        for (r in puzzle.rings) if (game.present(r.id)) {
+            val since = t - bumpAt
+            // one that holds others rattles
+            val shake = if (r.id == bumpId && since < 0.4f) sin(since * 45f) * 5f * (1f - since / 0.4f) else 0f
+            // the one in the hand is lifted a little
+            val up = lifted[r.id] + ((if (r.id == grab) 1f else 0f) - lifted[r.id]) * minOf(1f, dt * 12f)
+            lifted[r.id] = up
+            m.idt().translate(cx(r) + shake, -cy(r), cs * (0.085f + 0.05f * up)).rotate(Vector3.Z, -(shown[r.id] + (if (r.id == grab) kick else 0f)))
+            val glow = if (r.id == hintId) 0.35f + 0.35f * sin(t * 8f) else 0.28f * up
+            s.draw(g.rings[r.id], m, colors[r.id], glow = glow)
+            if (r.id == hintId) {
+                val k = (t * 90f) % 360f * hintBy
+                s.draw(g.arrow, m.idt().translate(cx(r), -cy(r), 4f).rotate(Vector3.Z, -k).translate(0f, 0f, cs * 0.03f).rotate(Vector3.X, if (hintBy > 0) 180f else 0f), Pal.GOLD, glow = 0.4f, shadow = false)
+            }
         }
-        for (r in live) {
-            val x = cx(r) + shake(r); val y = cy(r)
-            val c = colors[r.id]
-            val g = if (r.gap == Ring.NONE) -1000f else r.gap + turnOf(r)
-            for (d in r.rods) rod(ui, x, y, d + turnOf(r), rad, th, c, r.id == grab)
-            if (r.id == hintId) arc(ui, x, y, rad, th * (1.7f + 0.25f * sin(t * 8f)), Pal.GOLD, 1f, g)
-            if (r.id == grab) arc(ui, x, y, rad, th * 1.36f, GLOW, 1f, g)
-            arc(ui, x, y, rad, th, mix(c, Pal.BLACK, 0.42f), 1f, g)
-            arc(ui, x, y, rad, th * 0.8f, mix(c, Pal.BLACK, 0.12f), 1f, g)
-            arc(ui, x - th * 0.05f, y - th * 0.08f, rad, th * 0.5f, c, 1f, g)
-            arc(ui, x - th * 0.08f, y - th * 0.16f, rad, th * 0.16f, mix(c, Pal.WHITE, 0.55f), 1f, g)
-            if (r.id == hintId) arrow(ui, x, y, rad * 0.52f, th * 0.5f)
-        }
-        // the clips, over the rims they close on
-        for (r in live) for (d in r.rods) clip(ui, cx(r) + shake(r), cy(r), d + turnOf(r), th, colors[r.id], r.id == grab)
+        s.flush()
         drawBits(ui, dt)
         val u = (t - praiseAt) / 0.95f
         if (u in 0f..1f) {
@@ -254,49 +253,66 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         return out.map { COLORS[it] }
     }
 
-    private fun rod(ui: Ui, x: Float, y: Float, deg: Float, rad: Float, th: Float, c: Color, lit: Boolean) {
-        val a = Math.toRadians(deg.toDouble())
-        val ux = cos(a).toFloat(); val uy = sin(a).toFloat()
-        val far = cs * RingGame.TIP.toFloat()
-        if (lit) ui.line(x + ux * rad, y + uy * rad, x + ux * far, y + uy * far, th * 0.95f, GLOW)
-        ui.line(x + ux * rad, y + uy * rad, x + ux * far, y + uy * far, th * 0.62f, mix(c, Pal.BLACK, 0.42f))
-        ui.line(x + ux * rad, y + uy * rad, x + ux * far, y + uy * far, th * 0.4f, c)
-    }
+    // ---------- the solid shapes ----------
+    private val lifted = FloatArray(puzzle.rings.size)
 
-    /** The clip at the end of a rod: a block across it. */
-    private fun clip(ui: Ui, x: Float, y: Float, deg: Float, th: Float, c: Color, lit: Boolean) {
-        val a = Math.toRadians(deg.toDouble())
-        val ux = cos(a).toFloat(); val uy = sin(a).toFloat()
-        val mx = x + ux * cs * RingGame.TIP.toFloat(); val my = y + uy * cs * RingGame.TIP.toFloat()
-        fun block(half: Float, w: Float, col: Color, off: Float = 0f) =
-            ui.line(mx + uy * half + ux * off, my - ux * half + uy * off, mx - uy * half + ux * off, my + ux * half + uy * off, w, col)
-        if (lit) block(th * 0.98f, th * 1.5f, GLOW)
-        block(th * 0.82f, th * 1.18f, mix(c, Pal.BLACK, 0.45f))
-        block(th * 0.7f, th * 0.94f, mix(c, Pal.BLACK, 0.08f))
-        block(th * 0.7f, th * 0.26f, mix(c, Pal.WHITE, 0.4f), -th * 0.22f)
-    }
-
-    /** Which way to turn it: a bent arrow inside the ring. */
-    private fun arrow(ui: Ui, x: Float, y: Float, r: Float, w: Float) {
-        val c = Pal.hex("#b9741a")
-        var px = 0f; var py = 0f
-        for (i in 0..14) {
-            val a = Math.toRadians((-90 + hintBy * (-70 + i * 10)).toDouble())
-            val nx = x + cos(a).toFloat() * r; val ny = y + sin(a).toFloat() * r
-            if (i > 0) { ui.line(px, py, nx, ny, w, c); ui.circle(nx, ny, w / 2f, c) }
-            px = nx; py = ny
+    private inner class Shapes(top: Float, high: Float) {
+        private val all = ArrayList<Mesh>()
+        private fun Geo.keep(): Mesh = mesh().also { all.add(it) }
+        fun dispose() { for (x in all) x.dispose() }
+        val base = Geo().run {
+            val cy = -(top + high / 2f + 10f)
+            paint(Pal.hex("#6e4a30")).surface(0.5f, 0f, 0.9f).box(360f, cy, -24f, 692f, high + 24f, 24f, 34f, 7f, 4)
+            paint(Pal.hex("#4a3020")).surface(0.2f).box(360f, cy, -3f, 668f, high, 3.2f, 26f, 0.4f, 1)
+            paint(Pal.hex("#dccdb0")).surface(0.2f).box(360f, cy, -3f, 663f, high - 5f, 3.7f, 24f, 1.2f, 2)
+            keep()
         }
-        val a = Math.toRadians((-90 + hintBy * 70).toDouble())
-        val tx = -sin(a).toFloat() * hintBy; val ty = cos(a).toFloat() * hintBy
-        val ox = cos(a).toFloat(); val oy = sin(a).toFloat()
-        for (s in intArrayOf(-1, 1)) ui.line(px + tx * w, py + ty * w, px - tx * w * 1.4f + ox * w * 2f * s, py - ty * w * 1.4f + oy * w * 2f * s, w, c)
+        /** A ring as it was built, about its own middle: the round bar with its opening, and rods that end in sleeves which run on the neighbours' bars. */
+        val rings = puzzle.rings.map { r -> Geo().run {
+            val rad = cs * RingGame.RAD.toFloat(); val th = cs * 0.052f
+            val open = r.gap != Ring.NONE
+            val from = if (open) (r.gap + RingGame.OPEN).toFloat() else 0f
+            val sweep = if (open) 360f - 2 * RingGame.OPEN else 360f
+            val n = if (open) 65 else 72
+            fun a(i: Int) = Math.toRadians((from + sweep * i / (if (open) n - 1 else n)).toDouble())
+            paint(Color.WHITE, 1f).surface(0.85f, 0.12f)
+            tube(FloatArray(n) { cos(a(it)).toFloat() * rad }, FloatArray(n) { -sin(a(it)).toFloat() * rad }, FloatArray(n), n, th, 14, closed = !open)
+            for (d in r.rods) {
+                val tip = cs * RingGame.TIP.toFloat()
+                put(Matrix4().setToRotation(Vector3.Z, -d.toFloat()))
+                paint(Color.WHITE, 1f).surface(0.8f, 0.12f)
+                tube(floatArrayOf(rad, tip - th * 0.9f), FloatArray(2), FloatArray(2), 2, th * 0.62f, 12, caps = false)
+                // the sleeve lies across the rod
+                put(Matrix4().setToRotation(Vector3.Z, -d.toFloat()).translate(tip, 0f, 0f).rotate(Vector3.X, 90f))
+                val w = th * 1.75f; val out = th * 1.75f; val inn = th * 1.12f; val b = th * 0.3f
+                lathe(floatArrayOf(inn, -w, out - b, -w, out - b * 0.3f, -w + b * 0.3f, out, -w + b, out, w - b, out - b * 0.3f, w - b * 0.3f, out - b, w, inn, w, inn, -w), 26)
+                paint(Pal.hex("#f2f2f2")).surface(0.9f, 0.8f)
+                lathe(floatArrayOf(out, -th * 0.3f, out * 1.045f, -th * 0.2f, out * 1.045f, th * 0.2f, out, th * 0.3f), 26)
+                home()
+            }
+            keep()
+        } }
+        /** A bent arrow that lies inside a ring. */
+        val arrow = Geo().run {
+            paint(Color.WHITE, 1f).surface(0.5f)
+            val r = cs * 0.2f; val n = 22; val w = cs * 0.03f
+            tube(FloatArray(n) { cos(Math.toRadians(it * 10.0)).toFloat() * r }, FloatArray(n) { sin(Math.toRadians(it * 10.0)).toFloat() * r }, FloatArray(n) { w }, n, w, 8)
+            put(Matrix4().setToRotation(Vector3.Z, 210f).translate(r, w * 1.5f, w).rotate(Vector3.X, -90f)).lathe(floatArrayOf(0f, 0f, w * 2.6f, 0f, 0f, w * 5f), 16)
+            keep()
+        }
     }
+    private var made: Shapes? = null
+    private var key = 0f
+    private fun shapes(top: Float, high: Float): Shapes { if (key != cs) { made?.dispose(); made = Shapes(top, high); key = cs }; return made!! }
+    override fun dispose() { made?.dispose() }
 
     /** A ring that comes free breaks into lumps that fall off the board. */
     private fun shatter(r: Ring) {
         val c = colors[r.id]
         val rad = cs * RingGame.RAD.toFloat()
-        fun lump(x: Float, y: Float) {
+        fun lump(wx: Float, wy: Float) {
+            val at = api.ui.solid.project(wx, wy, cs * 0.1f)
+            val x = at.x; val y = at.y
             val a = Math.random().toFloat() * 6.28f
             val v = cs * (0.3f + Math.random().toFloat() * 0.9f)
             bits.add(Bit(x, y, cos(a) * v, sin(a) * v - cs * 0.8f, a, (Math.random().toFloat() - 0.5f) * 14f, cs * (0.06f + 0.05f * Math.random().toFloat()),
@@ -311,7 +327,9 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         for (d in r.rods) { val a = Math.toRadians((d + shown[r.id]).toDouble()); repeat(3) { lump(cx(r) + cos(a).toFloat() * cs * 0.55f, cy(r) + sin(a).toFloat() * cs * 0.55f) } }
     }
 
-    private fun sparks(x: Float, y: Float) {
+    private fun sparks(wx: Float, wy: Float) {
+        val at = api.ui.solid.project(wx, wy, cs * 0.1f)
+        val x = at.x; val y = at.y
         for (i in 0 until 9) {
             val a = Math.random().toFloat() * 6.28f
             val v = cs * (0.6f + Math.random().toFloat() * 1.4f)
@@ -335,28 +353,7 @@ class RingsView(private val api: GameApi, private val cfg: RingCfg) : GameView()
         }
     }
 
-    /** A ring of thickness `th`, open around `gapDeg` (below -500: closed), with rounded ends. */
-    private fun arc(ui: Ui, x: Float, y: Float, rad: Float, th: Float, c: Color, a: Float, gapDeg: Float) {
-        val open = gapDeg > -500f
-        // the round ends reach a little into the gap
-        val from = if (open) gapDeg + RingGame.OPEN else 0f
-        val sweep = if (open) 360f - 2 * RingGame.OPEN else 360f
-        val steps = (sweep / 6f).toInt()
-        var px = 0f
-        var py = 0f
-        for (i in 0..steps) {
-            val ang = Math.toRadians((from + sweep * i / steps).toDouble())
-            val nx = x + cos(ang).toFloat() * rad
-            val ny = y + sin(ang).toFloat() * rad
-            if (i > 0) ui.line(px, py, nx, ny, th, c, a)
-            // the joints of the pieces; drawn solid only, so a shadow does not look beaded
-            if (a >= 0.99f || i == 0 || i == steps) ui.circle(nx, ny, th / 2f, c, a)
-            px = nx; py = ny
-        }
-    }
-
     companion object {
-        private val GLOW: Color = Pal.hex("#37e0d0")
         private val PRAISE = listOf("رائع!", "ممتاز!", "أحسنت!")
         private val COLORS = listOf("#d8283f", "#2f5fe0", "#4ccf22", "#f07d12", "#7a22e0", "#1fa9e0", "#18a070").map { Pal.hex(it) }
     }

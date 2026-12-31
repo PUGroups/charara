@@ -201,6 +201,25 @@ internal class Geo(verts: Int = 4096) {
     fun box(cx: Float, cy: Float, z0: Float, w: Float, d: Float, h: Float, r: Float, bevel: Float = 0f, steps: Int = 3, bottom: Boolean = false) =
         slab(round(cx, cy, w, d, r, if (r > 0f) 5 else 0), z0, h, bevel, steps, bottom = bottom)
 
+    /** A cube about the origin with all its edges rounded. */
+    fun cube(half: Float, bevel: Float) = apply {
+        val k = half - bevel
+        val at = floatArrayOf(-half, -k - bevel * 0.62f, -k - bevel * 0.27f, -k, k, k + bevel * 0.27f, k + bevel * 0.62f, half)
+        for (f in 0 until 6) {
+            val first = vn
+            for (b in at) for (a in at) {
+                val g = if (f % 2 == 0) half else -half
+                // the two directions along the face keep the outside in front
+                val u = if (f % 2 == 0) a else -a
+                val q = when (f / 2) { 0 -> floatArrayOf(g, u, b); 1 -> floatArrayOf(b, g, u); else -> floatArrayOf(u, b, g) }
+                var nx = q[0] - q[0].coerceIn(-k, k); var ny = q[1] - q[1].coerceIn(-k, k); var nz = q[2] - q[2].coerceIn(-k, k)
+                val l = sqrt(nx * nx + ny * ny + nz * nz); nx /= l; ny /= l; nz /= l
+                vert(q[0].coerceIn(-k, k) + nx * bevel, q[1].coerceIn(-k, k) + ny * bevel, q[2].coerceIn(-k, k) + nz * bevel, nx, ny, nz)
+            }
+            for (j in 0 until 7) for (i in 0 until 7) { val c = first + j * 8 + i; face(c, c + 1, c + 9, c + 8) }
+        }
+    }
+
     /** A flat shape at height z: the outline must bulge as seen from its middle. */
     fun flat(pts: FloatArray, z: Float) = apply {
         val m = pts.size / 2

@@ -73,6 +73,9 @@ internal class Spin(yaw: Float, pitch: Float) {
         m = n
     }
 
+    /** The turn as a matrix. */
+    fun matrix(o: com.badlogic.gdx.math.Matrix4) { o.idt(); for (r in 0..2) for (c in 0..2) o.`val`[c * 4 + r] = m[r * 3 + c] }
+
     fun x(x: Float, y: Float, z: Float) = m[0] * x + m[1] * y + m[2] * z
     fun y(x: Float, y: Float, z: Float) = m[3] * x + m[4] * y + m[5] * z
     fun z(x: Float, y: Float, z: Float) = m[6] * x + m[7] * y + m[8] * z

@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 /** Boards that lost both screws and are caught on their way down. */
 class PlankCatchTest {
     private fun p(x: Int, y: Int) = y * 4 + x
-    private fun game(vararg b: Plank) = PlankGame(PlankPuzzle(PlankCfg(b.size, 4, 1), b.toList(), emptyList()))
+    private fun game(vararg b: Plank) = PlankGame(PlankPuzzle(PlankCfg(b.size, 4, 1), b.toList()))
 
     @Test fun aLevelBoardStaysOnTwoScrewsAndCoversHoles() {
         // the long board can only come level when its screws go one after the other and it leans on what is under it

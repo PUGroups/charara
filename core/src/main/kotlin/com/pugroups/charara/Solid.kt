@@ -102,6 +102,17 @@ internal class Solid(private val ui: Ui) : Disposable {
         }
     }
 
+    /** Looks straight at z = 0 round the middle of the part (x, y, w, h) from `dist` away: there a design unit is a design unit, nearer things are larger. */
+    fun near(x: Float, y: Float, w: Float, h: Float, dist: Float, reach: Float) {
+        ax = x; ay = y; aw = w; ah = h; persp = true; used = 0
+        val cx = x + w / 2f; val cy = -(y + h / 2f)
+        camera(cx, cy, dist, 0f, 2f * dist / minOf(w, h))
+        inv.set(pv).inv()
+        shadowOn = true
+        tmp.setToLookAt(a.set(LIGHT).scl(reach * 2f).add(cx, cy, 0f), b.set(cx, cy, 0f), Vector3.Y)
+        light.setToOrtho(-reach, reach, -reach, reach, 0.1f, reach * 4f).mul(tmp)
+    }
+
     private fun camera(cx: Float, cy: Float, dist: Float, t: Float, f: Float) {
         eye.set(cx, cy - sin(t) * dist, cos(t) * dist)
         val near = dist * 0.2f; val far = dist * 3f

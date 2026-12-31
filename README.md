@@ -120,6 +120,8 @@
 | أسئلة تحدّي الأصدقاء | `python3 tools/make-party.py` (يقرأ `tools/party/bank-*.txt` ويكتب `assets/data/party.json`) |
 | أيقونة التطبيق | `python3 tools/make-icon.py` |
 | ترتيب الصعوبة بعد أي تغيير في اللوحات | `tools/world/Measure.kt` (لاعب آلي يقيس كل لوحة ويضبط حركات الجواهر) ثم `python3 tools/world/order.py` |
+| لوحات الأسهم (الحجم والكثافة) | `tools/world/Arrows.kt` يكتب `arrow-boards.json` ثم `order.py` |
+| شكل مجسّم جديد | `Geo.kt` يبني الشكل و`Solid.kt` يرسمه بالإضاءة والظلال؛ المثال الأقصر `StackSolid.kt` |
 | صور أصغر حجمًا | `python3 tools/shrink-art.py` بعد تغيير أي صورة |
 | مؤثرات صوتية جديدة | `python3 tools/make-sfx.py` |
 

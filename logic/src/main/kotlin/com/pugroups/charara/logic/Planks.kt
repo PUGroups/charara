@@ -31,7 +31,10 @@ class PlankCfg(val planks: Int, val spare: Int, val seed: Int, val pick: Int = -
     }
 }
 
-class PlankPuzzle(val cfg: PlankCfg, val planks: List<Plank>, val solution: List<Pair<Int, Int>>) {
+class PlankPuzzle(val cfg: PlankCfg, val planks: List<Plank>) {
+    /** One way to clear it. It takes a moment to find, so it is looked for when it is asked for. */
+    val solution: List<Pair<Int, Int>> by lazy { PlankGame(this).solve() ?: error("plank level ${cfg.seed} cannot be cleared") }
+
     /** The grid points that have a screw at the start (point = y * w + x). */
     val joints: List<Int> = planks.flatMap { listOf(it.a, it.b) }.distinct().sorted()
 
@@ -306,20 +309,43 @@ class PlankGame(val puzzle: PlankPuzzle) {
     /** The fewest more holes, up to `most`, with which every board can still be brought down; 0 when that was not found. */
     fun rescue(most: Int): Int = (1..most).firstOrNull { n -> copy().also { it.spare += n }.solve(700) != null } ?: 0
 
-    /** Moves (screw, hole) that bring every board down from here; null when no way was found. */
+    private fun key() = moved.keys.sorted().joinToString(",") + "|" + moved.values.map { if (it < 0) -1 else it }.sorted().joinToString(",") + "|" +
+        puzzle.planks.indices.joinToString(",") { if (!present(it)) "x" else if (free(it)) "${angle[it]}:${(midX[it] * 20).roundToInt()}:${(midY[it] * 20).roundToInt()}" else if (pivot(it) >= 0) angle[it].toString() else "" }
+
+    /** Every move worth trying: the spare holes are all alike, so one of them is enough. */
+    private fun options(): List<Pair<Int, Int>> {
+        val holes = freeHoles()
+        val choices = holes.filter { it >= 0 } + listOfNotNull(holes.firstOrNull { it < 0 })
+        return (puzzle.joints.filter { holds(it) } + moved.values).flatMap { j -> choices.filter { j >= 0 || it >= 0 }.map { j to it } }
+    }
+
+    private class Step(val game: PlankGame, val before: Step?, val move: Pair<Int, Int>?, val depth: Int, val cost: Int)
+
+    /** Moves (screw, hole) that bring every board down from here; null when no way was found. A short way when one is found soon, else any. */
     fun solve(limit: Int = 1500): List<Pair<Int, Int>>? {
+        if (won) return emptyList()
+        fun cost(g: PlankGame, depth: Int) = depth + puzzle.planks.indices.sumOf { if (!g.present(it)) 0 else if (g.free(it)) 2 else if (g.pivot(it) >= 0) 3 else 5 as Int }
+        val known = HashSet<String>()
+        val queue = java.util.PriorityQueue<Step>(compareBy({ it.cost }, { -it.depth }))
+        queue.add(Step(copy(), null, null, 0, 0)); known.add(key())
+        var looked = 0
+        while (queue.isNotEmpty() && looked++ < SOON) {
+            val s = queue.poll()
+            for (m in s.game.options()) {
+                val c = s.game.copy()
+                if (!c.tap(m.first, m.second) || !known.add(c.key())) continue
+                val n = Step(c, s, m, s.depth + 1, cost(c, s.depth + 1))
+                if (c.won) { val out = ArrayList<Pair<Int, Int>>(); var p: Step? = n; while (p?.move != null) { out.add(p.move!!); p = p.before }; return out.reversed() }
+                if (!c.lost) queue.add(n)
+            }
+        }
+        if (queue.isEmpty()) return null
         val seen = HashSet<String>()
         val path = ArrayList<Pair<Int, Int>>()
         fun go(g: PlankGame): Boolean {
             if (g.won) return true
-            val key = g.moved.keys.sorted().joinToString(",") + "|" + g.moved.values.map { if (it < 0) -1 else it }.sorted().joinToString(",") +
-                "|" + puzzle.planks.indices.joinToString(",") { if (!g.present(it)) "x" else if (g.free(it)) "${g.angle[it]}:${(g.midX[it] * 20).roundToInt()}:${(g.midY[it] * 20).roundToInt()}" else if (g.pivot(it) >= 0) g.angle[it].toString() else "" }
-            if (seen.size > limit || !seen.add(key)) return false
-            val holes = g.freeHoles()
-            // the spare holes are all alike: one of them is enough to try
-            val choices = holes.filter { it >= 0 } + listOfNotNull(holes.firstOrNull { it < 0 })
-            for (j in puzzle.joints.filter { g.holds(it) } + g.moved.values.toList()) for (h in choices) {
-                if (j < 0 && h < 0) continue
+            if (seen.size > limit || !seen.add(g.key())) return false
+            for ((j, h) in g.options()) {
                 val c = g.copy()
                 if (!c.tap(j, h)) continue
                 path.add(j to h)
@@ -336,6 +362,8 @@ class PlankGame(val puzzle: PlankPuzzle) {
         const val HALF = 0.2
         const val SCREW = 0.15
         private const val STEP = 0.04
+        /** How many places [solve] looks at for a short way. */
+        private const val SOON = 90
         /** From this slope on (its sine) a board slides off what it lies on: about 24 degrees. */
         private const val STEEP = 0.41
         private val COS = DoubleArray(360) { StrictMath.cos(Math.toRadians(it.toDouble())) }
@@ -372,8 +400,7 @@ object PlankGen {
 
     /** The level of this config; it can always be cleared. */
     fun make(cfg: PlankCfg): PlankPuzzle {
-        val p = build(cfg, Rng(cfg.seed + (if (cfg.pick >= 0) cfg.pick else search(cfg)) * 7919)) ?: error("no plank level for seed ${cfg.seed}")
-        return PlankPuzzle(cfg, p.planks, PlankGame(p).solve() ?: error("plank level ${cfg.seed} cannot be cleared"))
+        return build(cfg, Rng(cfg.seed + (if (cfg.pick >= 0) cfg.pick else search(cfg)) * 7919)) ?: error("no plank level for seed ${cfg.seed}")
     }
 
     /** The number of a layout that can be cleared; of a few, the one in which careless play goes wrong most often (the first ones are easy). */
@@ -426,6 +453,6 @@ object PlankGen {
             val layer = (0 until LAYERS).firstOrNull { l -> planks.none { it.layer == l && PlankGame.boardDist(line(it.a, it.b), e) < 0.5 } } ?: continue
             planks.add(Plank(a, b, layer)); joints.add(a); joints.add(b)
         }
-        return if (planks.size == cfg.planks) PlankPuzzle(cfg, planks, emptyList()) else null
+        return if (planks.size == cfg.planks) PlankPuzzle(cfg, planks) else null
     }
 }

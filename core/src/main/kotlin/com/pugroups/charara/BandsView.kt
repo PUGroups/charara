@@ -5,6 +5,8 @@ import com.pugroups.charara.logic.Kept
 import com.pugroups.charara.logic.Keep
 import com.pugroups.charara.logic.J
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.Mesh
+import com.badlogic.gdx.math.Matrix4
 import com.pugroups.charara.logic.BandCfg
 import com.pugroups.charara.logic.BandGen
 import com.pugroups.charara.logic.TrayGame
@@ -110,21 +112,13 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
 
         val barH = 108f
         val areaTop = top + 14f
-        ui.rrect(14f, areaTop, 692f, ui.h - barH - 14f - areaTop, 28f, Pal.hex("#f4eddc"))
+        ui.gradV(-ui.ox, top, ui.w, ui.h - top, Pal.hex("#5a6d8f"), Pal.hex("#27324a"))
         // the tray
         val room = game.room + closed
         val slot = 92f
-        val trayW = room * slot + 28f
-        val trayX = (Ui.DW - trayW) / 2f
-        val trayY = areaTop + 20f
-        ui.rrect(trayX - 4f, trayY - 4f, trayW + 8f, 108f, 54f, Pal.hex("#dfd3ba"))
-        ui.rrect(trayX, trayY, trayW, 100f, 50f, Pal.hex("#ece3cf"))
+        val trayY = areaTop + 14f
         val slotY = trayY + 50f
-        fun slotX(k: Int) = trayX + 14f + slot * (k + 0.5f)
-        for (k in 0 until room) if (k < game.room) ui.circle(slotX(k), slotY, 34f, Pal.hex("#ddd1b9")) else {
-            closedPlace(ui, slotX(k), slotY, 82f, 82f, 41f, api.placePrice, Pal.hex("#c9b48c"))
-            if (!over && ui.tapped(slotX(k) - 44f, slotY - 46f, 88f, 92f)) api.offerPlace("مكان") { game.room++ }
-        }
+        fun slotX(k: Int) = Ui.DW / 2f + slot * (k + 0.5f - room / 2f)
 
         val boardTop = trayY + 130f
         val boardH = ui.h - barH - 30f - boardTop
@@ -132,67 +126,74 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         x0 = (Ui.DW - cs * (cfg.w - 1)) / 2f
         y0 = boardTop + (boardH - cs * (cfg.h - 1)) / 2f
 
-        // the shadows on the board, under pegs and bands alike
-        val ground = Pal.hex("#ddd3bd")
-        val low = cs * 0.075f
-        if (t - startAt > 0.8f) for (i in shapes.indices) if (!game.taken[i]) {
-            val s = shapes[i]
-            for (k in 0 until s.size step 2) {
-                val j = (k + 2) % s.size
-                val ax = x0 + s[k].toFloat() * cs + 2f; val ay = y0 + s[k + 1].toFloat() * cs + low
-                ui.line(ax, ay, x0 + s[j].toFloat() * cs + 2f, y0 + s[j + 1].toFloat() * cs + low, cs * BandGen.WIDE.toFloat(), ground)
-                ui.circle(ax, ay, cs * BandGen.WIDE.toFloat() / 2f, ground)
-            }
-        }
-
-        val used = BooleanArray(cfg.w * cfg.h)
-        for ((i, b) in puzzle.bands.withIndex()) if (!game.taken[i]) for (p in b.pegs) used[p] = true
-        for (p in pegSize.indices) {
-            pegSize[p] += ((if (used[p]) 1f else 0.2f) - pegSize[p]) * minOf(1f, dt * 9f)
-            val x = x0 + p % cfg.w * cs; val y = y0 + p / cfg.w * cs
-            val r = cs * 0.13f * pegSize[p]
-            ui.circle(x + 1f, y + r * 0.35f, r, Pal.hex("#a99f8b"), 0.6f)
-            ui.circle(x, y, r, Pal.hex("#c9c3b6"))
-            ui.circle(x - r * 0.15f, y - r * 0.2f, r * 0.66f, Pal.hex("#e6e2d8"))
-        }
+        val wide = cs * BandGen.WIDE.toFloat()
+        val s = ui.solid
+        s.board(-ui.ox, top, ui.w, ui.h - barH - top, 14f, areaTop, 706f, ui.h - barH - 14f, 15f, wide * 3f, fov = 12f)
+        val g = shapes(boardTop, boardH, slotY, room * slot + 36f, wide)
 
         val p = ui.ptr
         if (ui.enabled && !over && p.tap && t - startAt > 0.5f) {
-            // the nearest band that can come off, or else the topmost one there
-            val near = shapes.indices.filter { !game.taken[it] }.map { it to away(it, (p.tapX - x0) / cs, (p.tapY - y0) / cs) }.filter { it.second < 0.3f }
-            val pick = near.filter { game.free(it.first) }.minByOrNull { it.second }?.first ?: near.lastOrNull()?.first
+            // the nearest band that can come off, or else the topmost one there; each at the height it lies at
+            val near = shapes.indices.filter { !game.taken[it] }.map { val f = s.pick(p.tapX, p.tapY, high[it]); it to away(it, (f.x - x0) / cs, (f.y - y0) / cs) }.filter { it.second < 0.3f }
+            val pick = near.filter { game.free(it.first) }.minByOrNull { it.second }?.first ?: near.maxByOrNull { high[it.first] }?.first
             if (pick != null) take(pick)
         }
         if (t - hintAt > 5f) hint = -1
 
-        val wide = cs * BandGen.WIDE.toFloat()
+        val m = Matrix4()
+        s.draw(g.base, m.idt(), Pal.WHITE)
+        for (k in 0 until game.room) s.draw(g.dish, m.idt().translate(slotX(k), -slotY, 0f), Pal.WHITE)
+        // a band sinks when what was under it is gone
         for (i in shapes.indices) if (!game.taken[i]) {
-            val s = shapes[i]
-            val n = s.size / 2
-            val shake = shookAt[i]?.let { val a = t - it; if (a < 0.4f) sin(a * 48f) * (1f - a / 0.4f) * cs * 0.035f else 0f } ?: 0f
-            val part = ((t - startAt - i * 0.04f) / 0.45f).coerceIn(0f, 1f)
-            if (part <= 0f) continue
-            val xs = FloatArray(n) { x0 + s[2 * it].toFloat() * cs + shake }
-            val ys = FloatArray(n) { y0 + s[2 * it + 1].toFloat() * cs }
-            val glow = if (i == hint) 0.5f + 0.5f * sin((t - hintAt) * 9f) else 0f
-            tube(ui, xs, ys, wide * (1f + glow * 0.18f), color(i), part, glow)
+            var l = 0
+            for (o in under[i]) if (!game.taken[o]) l = maxOf(l, level[o] + 1)
+            level[i] = l
+            val to = wide * (0.52f + l * 0.74f)
+            high[i] = if (high[i] == 0f) to else high[i] + (to - high[i]) * minOf(1f, dt * 9f)
         }
-
+        val top3 = level.indices.filter { !game.taken[it] }.maxOfOrNull { level[it] } ?: 0
+        val used = BooleanArray(cfg.w * cfg.h)
+        for ((i, b) in puzzle.bands.withIndex()) if (!game.taken[i]) for (q in b.pegs) used[q] = true
+        for (q in pegSize.indices) {
+            // a peg that holds nothing any more goes down into the board
+            pegSize[q] += ((if (used[q]) (top3 + 1) * 0.74f + 0.5f else 0.25f) - pegSize[q]) * minOf(1f, dt * 7f)
+            s.draw(g.peg, m.idt().translate(x0 + q % cfg.w * cs, -(y0 + q / cfg.w * cs), wide * (pegSize[q] - PEG)), Pal.WHITE)
+        }
+        for (i in shapes.indices) if (!game.taken[i]) {
+            val shake = shookAt[i]?.let { val a = t - it; if (a < 0.4f) sin(a * 48f) * (1f - a / 0.4f) * cs * 0.035f else 0f } ?: 0f
+            val part = ((t - startAt - i * 0.045f) / 0.4f).coerceIn(0f, 1f)
+            if (part <= 0f) continue
+            val glow = if (i == hint) 0.4f + 0.35f * sin((t - hintAt) * 9f) else 0f
+            // at the start they drop onto the pegs one after the other
+            val drop = (1f - part) * (1f - part) * cs * 1.2f
+            s.draw(g.bands[i], m.idt().translate(x0 + shake, -y0, high[i] + drop), color(i), alpha = minOf(1f, part * 2f), glow = glow)
+        }
         // the tray's rings, the flying bands over them
         for ((k, i) in shelf.withIndex()) {
             val to = slotX(k)
             val x = shelfX[i]?.let { it + (to - it) * minOf(1f, dt * 14f) } ?: to
             shelfX[i] = x
             val u = (t - (takenAt[i] ?: 0f)) / FLY
-            if (u >= 1f) ring(ui, x, slotY, color(i), 1f + 0.25f * maxOf(0f, 1f - (t - takenAt[i]!! - FLY) / 0.2f))
+            if (u >= 1f) {
+                // it lands with a wobble
+                val a = t - takenAt[i]!! - FLY
+                val k2 = 1f + 0.22f * kotlin.math.exp(-a * 9f) * cos(a * 30f)
+                s.draw(g.ring, m.idt().translate(x, -slotY, 8f).scale(k2, 2f - k2, 1f), color(i))
+            }
         }
         for (i in shelf) {
             val u = (t - (takenAt[i] ?: 0f)) / FLY
-            if (u < 1f) flying(ui, i, u, shelfX[i]!!, slotY, wide)
+            if (u < 1f) flying(s, i, u, shelfX[i]!!, slotY, wide)
+        }
+        s.flush()
+        for (k in game.room until room) {
+            val c = s.project(slotX(k), slotY)
+            closedPlace(ui, c.x, c.y, 80f, 80f, 40f, api.placePrice, Pal.hex("#b09a70"))
+            if (!over && ui.tapped(c.x - 44f, c.y - 46f, 88f, 92f)) api.offerPlace("مكان") { game.room++ }
         }
         val due = bursts.filter { it.first <= t }
         for ((_, three) in due) {
-            for (i in three) shelfX[i]?.let { bits.burst(it, slotY, color(i), 16, 330f, 9f) }
+            for (i in three) shelfX[i]?.let { val c = s.project(it, slotY, 10f); bits.burst(c.x, c.y, color(i), 16, 330f, 9f) }
             shelf.removeAll(three)
             api.sfx.chime()
             if (game.won && shelf.isEmpty()) api.sfx.win()
@@ -218,7 +219,7 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
     }
 
     /** A band that has come off: it springs into a wavy loop, rises and draws together to a ring. */
-    private fun flying(ui: Ui, i: Int, u: Float, tx: Float, ty: Float, wide: Float) {
+    private fun flying(solid: Solid, i: Int, u: Float, tx: Float, ty: Float, wide: Float) {
         val s = dense[i]
         val n = s.size / 2
         var mx = 0f; var my = 0f; var len = 0f
@@ -234,7 +235,7 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
         for (k in 0 until n) {
             val a = from + 2f * PI.toFloat() * k / n
             val wave = 1f + 0.16f * sin(3f * a + age * 26f) * (1f - away) + 0.08f * sin(2f * a - age * 31f) * (1f - away)
-            val lx = cx + cos(a) * r * wave; val ly = cy + sin(a) * r * wave * 0.86f
+            val lx = cx + cos(a) * r * wave; val ly = cy + sin(a) * r * wave * 0.74f
             // the side away from the first peg lets go first
             val q = ease(loose * 1.6f - 0.6f * k / n)
             val px = x0 + s[2 * k] * cs; val py = y0 + s[2 * k + 1] * cs
@@ -242,40 +243,66 @@ class BandsView(private val api: GameApi, private val cfg: BandCfg) : GameView()
             xs[k] = wx + (tx + cos(a) * ringR - wx) * away
             ys[k] = wy + (ty + sin(a) * ringR - wy) * away
         }
-        tube(ui, xs, ys, wide + (13f - wide) * away, color(i), 1f, 0f)
+        val z = high[i] + sin(u * 3.1416f) * cs * 1.1f + (8f - high[i]) * away
+        val live = loops.getOrPut(i) { Live() }
+        for (k in 0 until n) ys[k] = -ys[k]
+        live.geo.clear().paint(Color.WHITE, 1f).surface(0.75f)
+            .tube(xs, ys, FloatArray(n) { k -> z + sin(4f * PI.toFloat() * k / n + age * 22f) * cs * 0.12f * (1f - away) * loose }, n, (wide + (13f - wide) * away) / 2f, 10, closed = true)
+        solid.draw(live.send(), NONE, color(i))
     }
 
-    private fun ring(ui: Ui, x: Float, y: Float, c: Color, k: Float) {
-        val n = 20
-        tube(ui, FloatArray(n) { x + cos(it * 6.2832f / n) * 21f * k }, FloatArray(n) { y + sin(it * 6.2832f / n) * 21f * k }, 13f * k, c, 1f, 0f)
-    }
+    // ---------- the solid shapes ----------
+    /** How many bands lie under each one, and the height of its middle over the board. */
+    private val level = IntArray(shapes.size)
+    private val high = FloatArray(shapes.size)
+    /** The bands that lie under band i where the two meet. */
+    private val under = shapes.indices.map { i -> (0 until i).filter { o -> val a = dense[i]; (0 until a.size step 2).any { away(o, a[it], a[it + 1]) < BandGen.WIDE * 1.15f } } }
+    private val loops = HashMap<Int, Live>()
 
-    /** A closed rubber tube; `part` is how much of it is laid already. */
-    private fun tube(ui: Ui, xs: FloatArray, ys: FloatArray, w: Float, c: Color, part: Float, glow: Float) {
-        val n = xs.size
-        var len = 0f
-        for (i in 0 until n) { val j = (i + 1) % n; len += hypot(xs[j] - xs[i], ys[j] - ys[i]) }
-        val end = len * part
-        fun pass(dx: Float, dy: Float, k: Float, col: Color, a: Float) {
-            var s = 0f
-            for (i in 0 until n) {
-                val j = (i + 1) % n
-                val l = hypot(xs[j] - xs[i], ys[j] - ys[i])
-                val f = if (l < 1e-3f) 1f else minOf(1f, (end - s) / l)
-                if (f <= 0f) break
-                val ex = xs[i] + (xs[j] - xs[i]) * f; val ey = ys[i] + (ys[j] - ys[i]) * f
-                ui.line(xs[i] + dx, ys[i] + dy, ex + dx, ey + dy, w * k, col, a)
-                if (a >= 1f) { if (i == 0 && part < 1f) ui.circle(xs[0] + dx, ys[0] + dy, w * k / 2f, col); ui.circle(ex + dx, ey + dy, w * k / 2f, col) }
-                s += l
+    private inner class Shapes(top: Float, tall: Float, slotY: Float, trayW: Float, wide: Float) {
+        private val all = ArrayList<Mesh>()
+        private fun Geo.keep(): Mesh = mesh().also { all.add(it) }
+        fun dispose() { for (x in all) x.dispose() }
+        val base = Geo().run {
+            fun panel(cy: Float, w: Float, h: Float, r: Float) {
+                paint(Pal.hex("#7b5638")).surface(0.5f, 0f, 0.9f).box(360f, -cy, -24f, w, h, 24f, r, 7f, 4)
+                paint(Pal.hex("#50341f")).surface(0.2f).box(360f, -cy, -3f, w - 22f, h - 22f, 3.2f, r - 9f, 0.4f, 1)
+                paint(Pal.hex("#e0d2b6")).surface(0.22f).box(360f, -cy, -3f, w - 27f, h - 27f, 3.7f, r - 11f, 1.2f, 2)
             }
+            panel(top + tall / 2f + 6f, 692f, tall + 12f, 34f)
+            panel(slotY, trayW, 112f, 52f)
+            keep()
         }
-        if (glow > 0f) pass(0f, 0f, 1.35f, Pal.hex("#ffd84d"), 1f)
-        pass(0f, 0f, 1f, mix(c, Pal.BLACK, 0.42f), 1f)
-        pass(0f, 0f, 0.78f, c, 1f)
-        pass(-w * 0.05f, -w * 0.1f, 0.26f, mix(c, Pal.WHITE, 0.38f), 1f)
+        val dish = Geo().run { paint(Pal.hex("#c4b28f")).surface(0.2f).lathe(floatArrayOf(36f, 0.8f, 34f, 1.8f, 31f, 1.6f, 28f, 0.9f, 0f, 0.9f), 36); keep() }
+        val peg = Geo().run {
+            val r = cs * 0.125f; val h = wide * PEG
+            paint(Pal.hex("#f2eee4")).surface(0.8f, 0.1f)
+            val p = arrayListOf(r, -2f, r, h - r * 0.6f)
+            for (k in 1..8) { val a = PI / 2 * k / 8; p.add((r * cos(a)).toFloat()); p.add(h - r * 0.6f + (r * 0.6f * sin(a)).toFloat()) }
+            lathe(p.toFloatArray(), 24)
+            keep()
+        }
+        val bands = shapes.map { o -> Geo().run {
+            val n = o.size / 2
+            paint(Color.WHITE, 1f).surface(0.75f)
+            tube(FloatArray(n) { o[2 * it].toFloat() * cs }, FloatArray(n) { -o[2 * it + 1].toFloat() * cs }, FloatArray(n), n, wide / 2f, 12, closed = true)
+            keep()
+        } }
+        val ring = Geo().run { paint(Color.WHITE, 1f).surface(0.75f); tube(FloatArray(28) { cos(it * 6.2832f / 28) * 21f }, FloatArray(28) { sin(it * 6.2832f / 28) * 21f }, FloatArray(28), 28, 6.5f, 12, closed = true); keep() }
     }
+    private var made: Shapes? = null
+    private var key = ""
+    private fun shapes(top: Float, tall: Float, slotY: Float, trayW: Float, wide: Float): Shapes {
+        val k = "$cs $trayW"
+        if (k != key) { made?.dispose(); made = Shapes(top, tall, slotY, trayW, wide); key = k }
+        return made!!
+    }
+    override fun dispose() { made?.dispose(); for (l in loops.values) l.dispose() }
 
     companion object {
+        /** How tall a peg is, in widths of a band; the rest of it stands in the board. */
+        private const val PEG = 9f
+        private val NONE = Matrix4()
         private const val FLY = 0.62f
         private val COLORS: List<Color> = listOf("#4a78e0", "#d8405f", "#5fc23a", "#f0a02c", "#9a5bd6", "#2cbcc4").map { Pal.hex(it) }
 

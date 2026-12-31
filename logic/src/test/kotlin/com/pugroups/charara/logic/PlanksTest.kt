@@ -29,7 +29,7 @@ class PlanksTest {
     }
 
     private fun p(x: Int, y: Int) = y * 4 + x
-    private fun game(vararg boards: Plank) = PlankGame(PlankPuzzle(PlankCfg(boards.size, 3, 1), boards.toList(), emptyList()))
+    private fun game(vararg boards: Plank) = PlankGame(PlankPuzzle(PlankCfg(boards.size, 3, 1), boards.toList()))
 
     @Test fun aLooseBoardHangsStraightWhenNothingIsInItsWay() {
         val g = game(Plank(p(0, 0), p(2, 0), 0))
