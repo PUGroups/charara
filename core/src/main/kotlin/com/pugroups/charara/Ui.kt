@@ -85,6 +85,8 @@ class Ui : InputAdapter(), Disposable {
     val art = Art()
     val fonts = Fonts()
     val ptr = Pointer()
+    /** The solid pictures (see [Solid]). */
+    internal val solid by lazy { Solid(this) }
     /** Width and height of the whole visible area in design units; the column is `ox` from the left. */
     var w = DW
     var h = DH
@@ -466,6 +468,7 @@ class Ui : InputAdapter(), Disposable {
     fun scrim(a: Float = 0.72f) = fillScreen(Pal.BLACK, a)
 
     override fun dispose() {
+        solid.dispose()
         batch.dispose()
         art.dispose()
         fonts.dispose()
