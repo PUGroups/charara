@@ -311,7 +311,7 @@ void main() {
     float warp = noise(q * vec2(0.012, 0.06)) * 3.2;
     float ring = abs(fract(q.y * 0.055 + warp + noise(q * vec2(0.02, 0.3)) * 0.35) - 0.5) * 2.0;
     float fine = noise(q * vec2(0.05, 1.3));
-    base *= 0.70 + 0.30 * smoothstep(0.05, 0.75, ring) + 0.13 * (fine - 0.5);
+    base *= mix(1.0, 0.70 + 0.30 * smoothstep(0.05, 0.75, ring) + 0.13 * (fine - 0.5), clamp((wood - 0.55) * 2.6, 0.0, 1.0));
     gloss *= 0.7 + 0.5 * fine;
   }
   base *= base;

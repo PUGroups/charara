@@ -108,7 +108,7 @@ internal class Geo(verts: Int = 4096) {
      * A slab standing on z = `z0`: the outline `pts` (x, y pairs, counter-clockwise), `h` high, with its upper edge rounded by `bevel`.
      * The outline must bulge everywhere as seen from its middle. `sharp`: the angle (as a cosine) from which a corner stays an edge.
      */
-    fun slab(pts: FloatArray, z0: Float, h: Float, bevel: Float, steps: Int = 3, sharp: Float = 0.8f, bottom: Boolean = false) = apply {
+    fun slab(pts: FloatArray, z0: Float, h: Float, bevel: Float, steps: Int = 3, sharp: Float = 0.8f, bottom: Boolean = false, top: Boolean = true) = apply {
         val m = pts.size / 2
         val ex = FloatArray(m); val ey = FloatArray(m)          // the outward normal of each side
         for (i in 0 until m) {
@@ -142,10 +142,12 @@ internal class Geo(verts: Int = 4096) {
                 a0 = a1; b0 = b1
             }
         }
-        val c = vert(mid(pts, 0), mid(pts, 1), z0 + h, 0f, 0f, 1f)
-        val f = vn
-        for (i in 0 until m) vert(pts[2 * i] + ix[i] * bevel, pts[2 * i + 1] + iy[i] * bevel, z0 + h, 0f, 0f, 1f)
-        for (i in 0 until m) tri(c, f + i, f + (i + 1) % m)
+        if (top) {
+            val c = vert(mid(pts, 0), mid(pts, 1), z0 + h, 0f, 0f, 1f)
+            val f = vn
+            for (i in 0 until m) vert(pts[2 * i] + ix[i] * bevel, pts[2 * i + 1] + iy[i] * bevel, z0 + h, 0f, 0f, 1f)
+            for (i in 0 until m) tri(c, f + i, f + (i + 1) % m)
+        }
         if (bottom) {
             val b = vert(mid(pts, 0), mid(pts, 1), z0, 0f, 0f, -1f); val g = vn
             for (i in 0 until m) vert(pts[2 * i], pts[2 * i + 1], z0, 0f, 0f, -1f)
@@ -244,6 +246,28 @@ internal class Geo(verts: Int = 4096) {
         }
         for (k in 0 until rows - 1) for (s in 0 until sides) { val i = first + k * (sides + 1) + s; face(i, i + 1, i + sides + 2, i + sides + 1) }
         if (!closed && caps) for (e in 0..1) ball(r, xs[if (e == 0) 0 else m - 1], ys[if (e == 0) 0 else m - 1], zs[if (e == 0) 0 else m - 1], maxOf(8, sides))
+    }
+
+    /** A board along the x axis from -len/2 to len/2 (the middles of its two real holes), `half` wide to each side and past the holes. */
+    fun plank(len: Float, half: Float, hole: Float, h: Float, bevel: Float, round: Float) = apply {
+        val lx = len / 2f
+        slab(round(0f, 0f, len + 2 * half, 2 * half, round, 5), 0f, h, bevel, 3, top = false)
+        val q = half - bevel; val r = maxOf(0f, round - bevel * 0.6f)
+        for (e in intArrayOf(-1, 1)) {
+            var a0 = 0; var b0 = 0
+            for (i in 0..40) {
+                val a = 2 * PI * i / 40; val c = cos(a).toFloat(); val s = sin(a).toFloat()
+                var d = q / maxOf(abs(c), abs(s))
+                // the outer corners are round
+                if (c * e > 0f && r > 0f) { val k = q - r
+                    if (abs(c) * d > k && abs(s) * d > k) { val p = (abs(c) + abs(s)) * k; d = p + sqrt(maxOf(0f, p * p - 2 * k * k + r * r)) } }
+                val a1 = vert(e * lx + c * hole * 1.1f, s * hole * 1.1f, h, 0f, 0f, 1f); val b1 = vert(e * lx + c * d, s * d, h, 0f, 0f, 1f)
+                if (i > 0) face(a0, b0, b1, a1)
+                a0 = a1; b0 = b1
+            }
+        }
+        if (len > 2 * q) face(vert(-lx + q, -q, h, 0f, 0f, 1f), vert(lx - q, -q, h, 0f, 0f, 1f), vert(lx - q, q, h, 0f, 0f, 1f), vert(-lx + q, q, h, 0f, 0f, 1f))
+        for (e in intArrayOf(-1, 1)) { put(e * lx, 0f, 0f); lathe(floatArrayOf(hole * 1.1f, h, hole, h - hole * 0.1f, hole, 0f), 24); home() }
     }
 
     /** An upright wall between two outlines with as many corners: outside, inside and its upper edge. */

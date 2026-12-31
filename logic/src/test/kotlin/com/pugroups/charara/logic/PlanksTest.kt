@@ -76,12 +76,13 @@ class PlanksTest {
             val z = PlankGen.make(PlankCfg.of(ref))
             repeat(5) {
                 val g = PlankGame(z)
-                while (!g.won && !g.lost) {
-                    val js = z.joints.filter { g.holds(it) }
+                var n = 0
+                while (!g.won && !g.lost && n++ < 60) {
+                    val js = z.joints.filter { g.holds(it) }.ifEmpty { g.moved.values.toList() }
                     val hs = g.freeHoles()
                     g.tap(js[rng.int(js.size)], hs[rng.int(hs.size)])
                     for (i in z.planks.indices) for (j in z.joints)
-                        if (g.present(i) && (g.screwed(j) || g.parked(j)) && z.planks[i].a != j && z.planks[i].b != j)
+                        if (g.present(i) && (g.screwed(j) || g.parked(j)) && (g.free(i) || (z.planks[i].a != j && z.planks[i].b != j)))
                             assertTrue(!g.over(i, j), "level $ref: board $i lies in the screw at $j")
                 }
             }
