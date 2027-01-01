@@ -36,6 +36,7 @@ internal class Solid(private val ui: Ui) : Disposable {
         var count = -1
         var shadow = true
         var clip = false
+        var top = false
         val up = Vector3()
         var lo = 0f
         var hi = 0f
@@ -166,9 +167,9 @@ internal class Solid(private val ui: Ui) : Disposable {
     /** A clear thing: only its shine and its edges are seen. Drawn after everything else. */
     fun glass(mesh: Mesh, m: Matrix4, c: Color, alpha: Float = 1f) { cmd(mesh, m, c, alpha).also { it.glass = true; it.shadow = false } }
 
-    /** The part of a vessel's inside between the heights `lo` and `hi` along its own axis, with a level surface: `up` is where up is for the liquid. */
-    fun liquid(mesh: Mesh, m: Matrix4, c: Color, lo: Float, hi: Float, up: Vector3) {
-        val d = cmd(mesh, m, c, 1f); d.clip = true; d.lo = lo; d.hi = hi; d.up.set(up); d.shadow = false
+    /** The part of a vessel's inside between the heights `lo` and `hi` over its foot, as level as the liquid lies: `up` is where up is for it. `top`: nothing lies on it, so its surface is seen. */
+    fun liquid(mesh: Mesh, m: Matrix4, c: Color, lo: Float, hi: Float, up: Vector3, top: Boolean) {
+        val d = cmd(mesh, m, c, 1f); d.clip = true; d.top = top; d.lo = lo; d.hi = hi; d.up.set(up); d.shadow = false
     }
 
     // ---------- drawing ----------
@@ -301,18 +302,19 @@ internal class Solid(private val ui: Ui) : Disposable {
         s.setUniformf("u_tint", c.tint.r, c.tint.g, c.tint.b, c.alpha)
         s.setUniformf("u_fx", c.glow, if (c.glass) 1f else 0f, if (c.clip) 1f else 0f, 0f)
         if (c.clip) {
-            // heights along the vessel's axis, measured level
-            a.set(0f, 0f, 1f).rot(c.m).nor()
-            val scale = b.set(0f, 0f, 1f).rot(c.m).len()
+            // heights over the middle of the vessel's foot, in its own units
+            val k = b.set(0f, 0f, 1f).rot(c.m).len()
             c.m.getTranslation(b)
-            val k = maxOf(0.12f, a.dot(c.up)) * scale
             s.setUniformf("u_cut", c.up.x / k, c.up.y / k, c.up.z / k, -(c.up.x * b.x + c.up.y * b.y + c.up.z * b.z) / k)
-            s.setUniformf("u_span", c.lo, c.hi)
             s.setUniformf("u_up", c.up)
-            // the far side of the inside is seen through the cut: it is coloured as the surface
-            gl.glCullFace(GL20.GL_FRONT)
-            c.mesh.render(s, GL20.GL_TRIANGLES, 0, c.mesh.numIndices, false)
-            gl.glCullFace(GL20.GL_BACK)
+            if (c.top) {
+                // all of the far side that is seen through the cut is coloured as the surface
+                s.setUniformf("u_span", -99f, c.hi)
+                gl.glCullFace(GL20.GL_FRONT)
+                c.mesh.render(s, GL20.GL_TRIANGLES, 0, c.mesh.numIndices, false)
+                gl.glCullFace(GL20.GL_BACK)
+            }
+            s.setUniformf("u_span", c.lo, c.hi)
         }
         c.mesh.render(s, GL20.GL_TRIANGLES, 0, if (c.count >= 0) c.count else c.mesh.numIndices, false)
     }
@@ -428,7 +430,7 @@ void main() {
   {
     if (v_h < u_span.x || v_h > u_span.y) discard;
     if (!gl_FrontFacing) { n = u_up; base = mix(u_tint.rgb, vec3(1.0), 0.28); }
-    else base = u_tint.rgb * (0.80 + 0.20 * smoothstep(u_span.x, u_span.x + 14.0, v_h)) + vec3(0.10) * smoothstep(u_span.y - 3.0, u_span.y, v_h);
+    else base = u_tint.rgb * (0.90 + 0.10 * smoothstep(u_span.y - 2.5, u_span.y, v_h)) + vec3(0.16) * smoothstep(u_span.y - 0.09, u_span.y - 0.02, v_h);
     gloss = 0.55; metal = 0.0; wood = 0.0;
   }
 #endif
@@ -436,9 +438,11 @@ void main() {
   if (wood > 0.45 && wood < 0.55) {
     // strands laid round each other: v_col.rg is the cosine and the sine of where we are across one
     vec2 k = normalize(v_col.rg * 2.0 - 1.0 + 1e-4);
-    float groove = smoothstep(0.35, 1.0, -k.x);
-    base = u_tint.rgb * mix(1.04, 0.42, groove) * (1.0 + 0.13 * k.y);
-    base *= 0.94 + 0.12 * noise(v_obj.xy * 1.1);
+    // a soft cord: each strand is round, bright along its back and only a deeper shade of its own colour where it meets the next one
+    float back = 0.5 + 0.5 * k.x;
+    vec3 deep = u_tint.rgb * u_tint.rgb * 0.45 + u_tint.rgb * 0.38;
+    base = mix(deep, u_tint.rgb * 1.05 + vec3(0.07), smoothstep(0.0, 0.62, back));
+    base *= 1.0 + 0.10 * k.y + 0.07 * (noise(vec2(k.y * 9.0, v_obj.x * 0.55 + v_obj.y * 0.55)) - 0.5);
   } else
 #endif
 #if defined(THING) || defined(GROUND)

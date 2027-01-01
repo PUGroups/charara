@@ -312,6 +312,22 @@ internal class Geo(verts: Int = 4096) {
         }
     }
 
+    /** A round body along the points, each with its own radius: a stream of water. Both ends are closed. */
+    fun hose(xs: FloatArray, ys: FloatArray, zs: FloatArray, rs: FloatArray, m: Int, sides: Int) = apply {
+        val first = vn
+        for (k in 0 until m) {
+            val a = maxOf(0, k - 1); val b = minOf(m - 1, k + 1)
+            val tx = xs[b] - xs[a]; val ty = ys[b] - ys[a]; val l = maxOf(1e-5f, hypot(tx, ty))
+            val nx = ty / l; val ny = -tx / l
+            for (s in 0..sides) {
+                val g = 2f * PI.toFloat() * s / sides; val c = cos(g); val e = sin(g)
+                vert(xs[k] + nx * c * rs[k], ys[k] + ny * c * rs[k], zs[k] + e * rs[k], nx * c, ny * c, e)
+            }
+        }
+        for (k in 0 until m - 1) for (s in 0 until sides) { val i = first + k * (sides + 1) + s; face(i, i + sides + 1, i + sides + 2, i + 1) }
+        ball(rs[0], xs[0], ys[0], zs[0], sides); ball(rs[m - 1], xs[m - 1], ys[m - 1], zs[m - 1], sides)
+    }
+
     /** One triangle with its own flat normal. */
     fun flatTri(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, cx: Float, cy: Float, cz: Float) {
         val ux = bx - ax; val uy = by - ay; val uz = bz - az; val wx = cx - ax; val wy = cy - ay; val wz = cz - az

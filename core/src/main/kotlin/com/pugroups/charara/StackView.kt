@@ -17,7 +17,20 @@ import kotlin.math.sin
  * Five moves can be taken back; when nothing leads on any more and none is left, the level is lost, unless one more tube is bought.
  */
 class StackView(private val api: GameApi, private val cfg: StackCfg, private val single: Boolean) : GameView() {
-    private class Fly(val a: Int, val b: Int, val n: Int, val c: Int, val dur: Float, var t: Float = 0f)
+    private class Fly(val a: Int, val b: Int, val n: Int, val c: Int, val dur: Float, var t: Float = 0f) {
+        /** Water only: when the last of it leaves the lip, and how far the tube leans at the start and at the end of the pouring. */
+        val end = dur - BACK
+        var spill0 = -1f
+        var spill1 = -1f
+        var lipX = 0f
+        var lipY = 0f
+        private fun part(x: Float): Float { val u = ((x - START) / (end - START)).coerceIn(0f, 1f); return u * 0.55f + u * u * (3f - 2f * u) * 0.45f }
+        /** The part of the water that has run over the lip, and the part that has arrived below. */
+        fun out() = part(t)
+        fun into() = part((t - FALL).coerceAtMost(end))
+        /** How strongly it runs: it starts thin, swells and dies away. */
+        fun rate(): Float { val u = ((t - START) / (end - START)).coerceIn(0f, 1f); return minOf(1f, u * 5f) * minOf(1f, (1f - u) * 3.5f + 0.15f) }
+    }
 
     private var st: StackSort = fresh()
     private val pp = UiPainter(api.ui)
@@ -73,7 +86,7 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
     }
 
     private fun start(a: Int, b: Int) {
-        fly = Fly(a, b, st.units(a, b), st.top(a), if (single) 0.62f else 1.0f + 0.12f * st.units(a, b))
+        fly = Fly(a, b, st.units(a, b), st.top(a), if (single) 0.62f else START + 0.40f + 0.20f * st.units(a, b) + BACK)
         hintFrom = -1; hintTo = -1
         api.sfx.swap()
     }
@@ -260,34 +273,31 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
             if (i == shakeTarget()) x += sin((t - shake) * 60f) * 5f * (1f - (t - shake) / 0.3f).coerceIn(0f, 1f)
             if (f != null && i == f.a) continue
             var add = 0f
-            if (f != null && i == f.b) { add = f.n * poured(f); if (add > 0f && add < f.n) sloshV[i] += sin(t * 31f) * 260f * step }
+            if (f != null && i == f.b) { add = f.n * f.into(); if (add > 0f && add < f.n) sloshV[i] += sin(t * 31f) * 260f * step }
             val glow = if (i == hintTo) Pal.hex("#8fe6d6") else if (i == hintFrom) Pal.GOLD else null
             val done = if (st.isDone(i)) StackArt.COLORS[st.cells(i)[0]] else null
             solid.tube(s, x, foot(i) - lift[i] * lay.unit * 0.55f, r, layersOf(i, 0f, f?.c ?: 0, add), 0f, slosh[i], done, glow)
         }
         if (f != null) {
-            // it goes over to the other one, tips until the water runs over its lip, and comes back
-            val u = (f.t / f.dur).coerceIn(0f, 1f)
-            val k = poured(f)
+            // it goes over to the other one and tips as far as its water needs to run over the lip; the water falls, and once the last of it is in it comes back
             val side = if (lay.cx(f.b) > lay.cx(f.a) || (lay.cx(f.b) == lay.cx(f.a) && lay.cx(f.a) < Ui.DW / 2f)) 1f else -1f
-            val left = units(f.a) - f.n * k
-            val go = Kit.smooth(u / 0.26f) * (1f - Kit.smooth((u - 0.76f) / 0.24f))
-            val full = solid.leanFor(solid.height(left)) + 2.5f
-            val lean = side * full * Kit.smooth((u - 0.05f) / 0.22f) * (1f - Kit.smooth((u - 0.74f) / 0.2f))
-            // the lip hangs over the middle of the other tube
+            val left = units(f.a) - f.n * f.out()
+            if (f.spill0 < 0f) { f.spill0 = solid.spill(solid.height(units(f.a).toFloat())); f.spill1 = maxOf(f.spill0, if (units(f.a) == f.n) 97f else solid.spill(solid.height((units(f.a) - f.n).toFloat()))) }
+            val now = if (f.t < START) f.spill0 else if (f.t > f.end) f.spill1 else if (left <= 0.02f) f.spill1 else minOf(f.spill1, solid.spill(solid.height(left)))
+            val lean = side * (if (f.t < START) now * Kit.smooth((f.t - 0.06f) / (START - 0.06f)) else now * (1f - Kit.smooth((f.t - f.end) / (f.dur - f.end - 0.04f))))
+            val go = Kit.smooth(f.t / (START * 0.92f)) * (1f - Kit.smooth((f.t - f.end - 0.10f) / (f.dur - f.end - 0.10f)))
             val fx = lay.cx(f.a); val fy = foot(f.a) - lay.unit * 0.55f
-            solid.lip(0f, 0f, r, side * maxOf(1f, kotlin.math.abs(lean)), spot)
-            val tx = lay.cx(f.b) - spot[0] - side * r * 0.1f
-            val ty = foot(f.b) - solid.deep * r * 0.96f - r * 0.75f - spot[1]
-            val x = fx + (tx - fx) * go; val y = fy + (ty - fy) * go - sin(go * PI.toFloat()) * r * 0.6f
-            if (k > 0f && k < 1f || (u > 0.24f && u < 0.8f)) {
-                val head = Kit.smooth((u - 0.24f) / 0.09f); val tail = Kit.smooth((u - 0.74f) / 0.07f)
-                solid.lip(x, y, r, lean, spot)
-                val from = spot[1] + r * 0.05f
-                val to = foot(f.b) - solid.height(units(f.b) + f.n * k) * r * 0.955f + r * 0.1f
-                solid.pour(s, lay.cx(f.b), from + (to - from) * tail, from + (to - from) * head, r * (0.17f - 0.05f * tail), StackArt.COLORS[f.c])
-            }
-            solid.tube(s, x, y, r, layersOf(f.a, f.n * k), lean, 0f, null, null, r * 5f)
+            val mouth = foot(f.b) - solid.deep * r * 0.956f
+            val lipY = mouth - r * 0.62f
+            val low = foot(f.b) - solid.height(units(f.b) + f.n * f.into()) * r * 0.956f + r * 0.06f
+            val lipX = lay.cx(f.b) - side * solid.reach(low - lipY, r)
+            solid.lip(0f, 0f, r, if (lean == 0f) side * 0.01f else lean, spot)
+            val x = fx + (lipX - spot[0] - fx) * go; val y = fy + (lipY - spot[1] - fy) * go - sin(go * PI.toFloat()) * r * 0.5f
+            solid.lip(x, y, r, if (lean == 0f) side * 0.01f else lean, spot)
+            // the last of the water has left the lip already when the tube goes back
+            if (f.t <= f.end || f.lipX == 0f) { f.lipX = spot[0]; f.lipY = spot[1] }
+            if (f.t >= START) solid.pour(s, f.lipX, f.lipY, side, low, r, f.t - START, f.t - f.end, f.rate(), StackArt.COLORS[f.c], r * 5f, t)
+            solid.tube(s, x, y, r, layersOf(f.a, f.n * f.out()), lean, 0f, null, null, r * 5f)
         }
         s.flush()
         for (i in 0 until st.count) if (st.isDone(i) && (f == null || i != f.b)) {
@@ -296,9 +306,6 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
             Kit.check(pp, lay.cx(i), ty, 24f, Pal.WHITE)
         }
     }
-
-    /** The part of the water that has run over so far. */
-    private fun poured(f: Fly) = ((f.t / f.dur - 0.31f) / 0.43f).coerceIn(0f, 1f)
 
     private fun shakeTarget(): Int = if (t - shake < 0.3f) lastTapped else -1
     private var lastTapped = -1
@@ -348,5 +355,9 @@ class StackView(private val api: GameApi, private val cfg: StackCfg, private val
     private companion object {
         /** How many moves can be taken back in one try. */
         const val UNDOS = 5
+        /** Pouring, in seconds: until it begins, how long the water falls, and how long the tube needs to get back. */
+        const val START = 0.46f
+        const val FALL = 0.2f
+        const val BACK = 0.44f
     }
 }

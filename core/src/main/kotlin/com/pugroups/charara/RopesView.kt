@@ -344,7 +344,7 @@ class RopesView(private val api: GameApi, private val cfg: RopeCfg) : GameView()
         }
         // no sharp bends in height
         repeat(3) { var b = ez[0]; for (k in 1 until m) { val z = (b + ez[k] * 2f + ez[k + 1]) / 4f; b = ez[k]; ez[k] = z } }
-        c.live.geo.clear().paint(Color.WHITE, 1f).surface(0.42f, 0f, 0.5f).tube(ex, ey, ez, m + 1, rad, 10, caps = false, twist = rope * 0.66f)
+        c.live.geo.clear().paint(Color.WHITE, 1f).surface(0.5f, 0f, 0.5f).tube(ex, ey, ez, m + 1, rad, 12, caps = false, twist = rope * 0.85f)
         c.mesh = c.live.send()
     }
 

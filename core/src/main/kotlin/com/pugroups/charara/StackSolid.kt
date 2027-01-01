@@ -15,7 +15,7 @@ internal class StackSolid(private val ui: Ui, private val single: Boolean, priva
     private val m = Matrix4()
     private val up = Vector3()
 
-    fun dispose() { for (x in meshes) x.dispose() }
+    fun dispose() { for (x in meshes) x.dispose(); flow.dispose() }
 
     // ---------- nuts ----------
     // a nut of corner radius 1; the bolt stands on z = 0
@@ -116,16 +116,61 @@ internal class StackSolid(private val ui: Ui, private val single: Boolean, priva
         lathe(floatArrayOf(0f, deep - 0.35f, 0.94f, deep - 0.35f, 0.94f, deep + 0.1f, 1.16f, deep + 0.1f, 1.2f, deep + 0.16f, 1.2f, deep + 0.42f, 1.14f, deep + 0.5f, 0f, deep + 0.54f), 32)
         keep()
     }
-    private val stream: Mesh? = if (single) null else Geo().run {
-        paint(Color.WHITE, 1f).surface(0.6f)
-        lathe(floatArrayOf(1f, 0f, 1f, 1f), 14)
-        keep()
-    }
+    private val drop: Mesh? = if (single) null else Geo().run { paint(Color.WHITE, 1f).surface(0.8f).ball(1f, seg = 10); keep() }
+    private val flow = Live()
 
     /** The tube's own frame: its foot at (x, foot), leaning `lean` degrees to the right about the middle of its foot. */
-    private fun frame(x: Float, foot: Float, r: Float, lean: Float, front: Float): Matrix4 {
-        m.idt().translate(x, -foot, front).rotate(Vector3.Z, -lean).rotate(Vector3.X, -(90f - TILT)).scale(r, r, r)
-        return m
+    private fun frame(x: Float, foot: Float, r: Float, lean: Float, front: Float): Matrix4 =
+        m.idt().translate(x, -foot, front).rotate(Vector3.X, -(90f - TILT)).rotate(Vector3.Y, lean).scale(r, r, r)
+
+    // ---------- how the water lies ----------
+    // the inside cut into small columns: how far from the middle, how high, and how much water each holds
+    private val cellX: FloatArray; private val cellZ: FloatArray; private val cellV: FloatArray
+    init {
+        val x = ArrayList<Float>(); val z = ArrayList<Float>(); val v = ArrayList<Float>()
+        if (!single) { val dz = 0.07f; val dx = 0.08f
+            var h = dz / 2
+            while (h < deep) {
+                val wall = if (h < 0.58f) 0.96f * kotlin.math.sqrt(maxOf(0f, 1f - (1f - h / 0.58f) * (1f - h / 0.58f))) else 0.96f
+                var a = -0.96f + dx / 2
+                while (a < 0.96f) { if (kotlin.math.abs(a) < wall) { x.add(a); z.add(h); v.add(2f * kotlin.math.sqrt(wall * wall - a * a) * dx * dz) }; a += dx }
+                h += dz
+            }
+        }
+        cellX = x.toFloatArray(); cellZ = z.toFloatArray(); cellV = v.toFloatArray()
+    }
+    private val sumBelow = FloatArray(BINS + 1)
+
+    /** The water in a tube that stands upright and is filled `h` high. */
+    private fun volume(h: Float): Float { var s = 0f; for (i in cellZ.indices) if (cellZ[i] < h) s += cellV[i] * 1f else if (cellZ[i] < h + 0.07f) s += cellV[i] * ((h + 0.035f - cellZ[i]) / 0.07f).coerceIn(0f, 1f); return s }
+
+    /** Prepares [level] for a tube that leans by `deg` (either side is alike). */
+    private fun lie(deg: Float) {
+        val a = Math.toRadians(kotlin.math.abs(deg).toDouble()); val c = cos(a).toFloat(); val s = sin(a).toFloat()
+        java.util.Arrays.fill(sumBelow, 0f)
+        for (i in cellX.indices) sumBelow[1 + ((cellZ[i] * c - cellX[i] * s - LOW) / (HIGH - LOW) * BINS).toInt().coerceIn(0, BINS - 1)] += cellV[i]
+        for (i in 1..BINS) sumBelow[i] += sumBelow[i - 1]
+    }
+    /** How high over the middle of the foot the water stands that fills the volume `v`. */
+    private fun level(v: Float): Float {
+        if (v <= 0f) return LOW
+        var i = 1
+        while (i < BINS && sumBelow[i] < v) i++
+        val d = sumBelow[i] - sumBelow[i - 1]
+        return LOW + (HIGH - LOW) * (i - 1 + (if (d < 1e-6f) 1f else ((v - sumBelow[i - 1]) / d).coerceIn(0f, 1f))) / BINS
+    }
+
+    /** How far a tube that is filled `h` high must lean for its water to run over the lip. */
+    fun spill(h: Float): Float {
+        val v = volume(h)
+        var lo = 0f; var hi = 100f
+        repeat(11) {
+            val g = (lo + hi) / 2f
+            val a = Math.toRadians(g.toDouble())
+            lie(g)
+            if (v > 0.02f && level(v) >= deep * cos(a).toFloat() - 0.96f * sin(a).toFloat()) hi = g else lo = g
+        }
+        return hi
     }
 
     /** `levels`: the layers, bottom first; `slosh` tips the surface (degrees). */
@@ -134,12 +179,18 @@ internal class StackSolid(private val ui: Ui, private val single: Boolean, priva
         // "up" for the water: the screen's up, seen from a little above
         val a = Math.toRadians(slosh.toDouble()); val p = Math.toRadians(TILT.toDouble())
         up.set(sin(a).toFloat(), (cos(p) * cos(a)).toFloat(), sin(p).toFloat()).nor()
+        val tipped = kotlin.math.abs(lean) > 0.3f
+        if (tipped) lie(lean)
         var h = 0f
+        var from = -9f
+        val top = layers.indexOfLast { it.u > 0.001f }
         for ((i, l) in layers.withIndex()) {
             if (l.u <= 0.001f) continue
-            val to = h + l.u * UNIT + (if (i == 0) BASE else 0f)
-            s.liquid(inside!!, f, StackArt.COLORS[l.c], (if (h == 0f) -0.1f else h), to, up)
-            h = to
+            h += l.u * UNIT + (if (i == 0) BASE else 0f)
+            // a leaning tube: the same water, wherever it now lies
+            val to = if (tipped) level(volume(h)) else h
+            s.liquid(inside!!, f, StackArt.COLORS[l.c], from, to, up, i == top)
+            from = to
         }
         if (done != null) s.draw(cork!!, f, done)
         s.glass(glass!!, f, if (glow != null) mix(GLASS, glow, 0.7f) else GLASS, if (glow != null) 1.5f else 1f)
@@ -148,22 +199,63 @@ internal class StackSolid(private val ui: Ui, private val single: Boolean, priva
 
     /** Where the lip of a tube is that leans by `lean`: on the side it leans to. */
     fun lip(x: Float, foot: Float, r: Float, lean: Float, out: FloatArray) {
-        val a = Math.toRadians(lean.toDouble()); val side = if (lean >= 0f) 1f else -1f
-        val lx = side * 1.09f * r; val ly = deep * cos(Math.toRadians(TILT.toDouble())).toFloat() * r
-        out[0] = x + (lx * cos(a) + ly * sin(a)).toFloat()
-        out[1] = foot - (-lx * sin(a) + ly * cos(a)).toFloat()
+        val a = Math.toRadians(kotlin.math.abs(lean).toDouble()); val side = if (lean >= 0f) 1f else -1f
+        out[0] = x + side * r * (1.05 * cos(a) + deep * sin(a)).toFloat()
+        out[1] = foot - r * (deep * cos(a) - 1.05 * sin(a)).toFloat() * COST
     }
 
-    /** How far a tube that is filled `h` high must lean before the water comes to its lip. */
-    fun leanFor(h: Float): Float = Math.toDegrees(kotlin.math.atan2((deep - h).toDouble(), 1.0)).toFloat()
     fun height(units: Float) = if (units <= 0f) 0f else units * UNIT + BASE
 
-    fun pour(s: Solid, x: Float, y0: Float, y1: Float, wide: Float, c: Color) {
-        if (y1 <= y0) return
-        s.draw(stream!!, m.idt().translate(x, -y1, 0f).rotate(Vector3.X, -90f).scale(wide, wide, y1 - y0), c)
+    /**
+     * Water that runs over a lip at (x, y) towards `side` and falls to the height `bottom`. `first` and `last` are how long ago (in seconds) the first and the last
+     * of it left the lip; `rate` is how much runs just now (0..1). It speeds up as it falls and grows thinner.
+     */
+    fun pour(s: Solid, x: Float, y: Float, side: Float, bottom: Float, r: Float, first: Float, last: Float, rate: Float, c: Color, front: Float, t: Float) {
+        val down = falls(bottom - y, r)
+        val a0 = maxOf(0f, last); val a1 = minOf(down, first)
+        if (a1 <= a0 + 0.004f) return
+        val n = 22
+        val xs = FloatArray(n + 2); val ys = FloatArray(n + 2); val zs = FloatArray(n + 2); val rs = FloatArray(n + 2)
+        var k = 0
+        val wide = r * (0.12f + 0.16f * rate)
+        // while it still runs it comes from inside, over the lip
+        if (last <= 0f) { xs[k] = x - side * r * 0.42f; ys[k] = -(y - r * 0.10f); rs[k] = wide * 0.55f; zs[k++] = front * 0.6f }
+        for (i in 0..n) {
+            val a = a0 + (a1 - a0) * i / n
+            val d = G * r * a * a / 2f
+            val sway = sin(t * 23f - a * 46f) * r * 0.018f * minOf(1f, d / r)
+            xs[k] = x + side * SPEED * r * a + sway; ys[k] = -(y + d)
+            zs[k] = front * 0.6f * (1f - a / down)
+            // as much passes everywhere, so where it is faster it is thinner; its two ends are drops
+            var w = wide / kotlin.math.sqrt(kotlin.math.sqrt(1f + d / (r * 0.35f))) * (1f + 0.07f * sin(t * 31f - a * 70f))
+            if (last > 0f) w *= kotlin.math.sqrt(minOf(1f, i / 5f) * 0.9f + 0.1f)
+            if (first < down) w *= 1f + 0.35f * maxOf(0f, 1f - (n - i) / 3f)
+            rs[k++] = w
+        }
+        flow.geo.clear().paint(Color.WHITE, 1f).surface(0.85f).hose(xs, ys, zs, rs, k, 12)
+        s.draw(flow.send(), NONE, c, shadow = false)
+        // where it meets the water, drops jump up
+        if (first >= down && last < down) for (i in 0 until 7) {
+            val p = Geo.fract(t * 2.6f + i * 0.377f)
+            val out = (Geo.fract(i * 0.618f) - 0.5f) * 1.15f * r
+            val e = r * 0.055f * (1f - p * 0.6f) * (0.6f + 0.4f * rate)
+            s.draw(drop!!, m.idt().translate(x + side * SPEED * r * down + out * p, -(bottom - (p - p * p) * r * (1.5f + 0.9f * Geo.fract(i * 0.37f))), r * 0.3f).scale(e, e, e), c, glow = 0.1f, shadow = false)
+        }
     }
+    /** How long water falls for the height `h`. */
+    fun falls(h: Float, r: Float) = kotlin.math.sqrt(maxOf(0.01f, 2f * h / (G * r)))
+    /** How far it gets away from the lip on its way. */
+    fun reach(h: Float, r: Float) = SPEED * r * falls(h, r)
 
     companion object {
+        private const val BINS = 260
+        private const val LOW = -2f
+        private const val HIGH = 9f
+        private val COST = cos(Math.toRadians(17.0)).toFloat()
+        /** How fast water falls and how fast it leaves the lip, in radii of a tube. */
+        private const val G = 150f
+        private const val SPEED = 1.7f
+        private val NONE = Matrix4()
         /** How high a nut is, how wide its hole and the rod, for a corner radius of 1. */
         const val NUT = 1.12f
         private const val HOLE = 0.44f
