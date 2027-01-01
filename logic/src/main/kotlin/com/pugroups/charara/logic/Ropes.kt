@@ -80,6 +80,7 @@ class RopeGame(val puzzle: RopePuzzle) {
         pegs[peg] = hole
         moves++
         for (o in 0 until n) if (o != r && !gone[o] && crosses(r, o) != before[o]) pass(peg, o)
+        for (o in 0 until n) if (o != r && !gone[o]) turn(r, o)
         val free = gone.indices.filter { !gone[it] && !tangled(it) }
         for (x in free) gone[x] = true
         return free
@@ -92,7 +93,8 @@ class RopeGame(val puzzle: RopePuzzle) {
         val b = maxOf(r, o)
         val k = at(a, b)
         if (wound[k] == 0) { wound[k] = 1; first[k] = r; return }
-        if (wound[k] == 1 && first[k] != r) cross[k] = pairing(a, b)      // it becomes a hook now
+        // with an odd number of turns both sides are alike; which ends lie together counts again from now on
+        if (wound[k] % 2 == 1) cross[k] = pairing(a, b)
         val side = if (r == a) peg % 2 else if (cross[k]) 1 - peg % 2 else peg % 2
         if (topAt(a, b, side) == r) {
             if (side == 0) first[k] = a + b - first[k]                    // the next turn is now the one at this side
@@ -101,6 +103,21 @@ class RopeGame(val puzzle: RopePuzzle) {
             if (side == 0) first[k] = r
             wound[k]++
         }
+    }
+
+    /**
+     * Two hooked ropes whose ends lie together the other way now: rope `r` was carried half round and its loop turned with it. At each side of the hook the
+     * same ends of the other rope are on top or underneath as before, but the two ends of r have changed places.
+     */
+    private fun turn(r: Int, o: Int) {
+        val a = minOf(r, o)
+        val b = maxOf(r, o)
+        val k = at(a, b)
+        if (wound[k] == 0 || wound[k] % 2 == 1) return
+        val now = pairing(a, b)
+        if (now == cross[k]) return
+        cross[k] = now
+        if (r == a) first[k] = a + b - first[k]
     }
 
     private fun copy(): RopeGame {
