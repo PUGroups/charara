@@ -112,8 +112,8 @@ internal class BusSolid {
      * A bus with its middle at the design point (x, y), turned `turn` degrees to the left of "up", `u` design units to the cell. `open`: how far the roof is
      * off (0..1). `lean` tips it a little forward and back.
      */
-    fun bus(s: Solid, x: Float, y: Float, u: Float, turn: Float, len: Int, seats: Int, c: Color, taken: Int, open: Float, glow: Float = 0f, lean: Float = 0f, late: Float = 1f) {
-        m.idt().translate(x, -y, 0f).rotate(Vector3.Z, turn).rotate(Vector3.X, lean).scale(u, u, u)
+    fun bus(s: Solid, x: Float, y: Float, u: Float, turn: Float, len: Int, seats: Int, c: Color, taken: Int, open: Float, glow: Float = 0f, lean: Float = 0f, late: Float = 1f, up: Float = 0f) {
+        m.idt().translate(x, -y, up).rotate(Vector3.Z, turn).rotate(Vector3.X, lean).scale(u, u, u)
         val shut = open < 0.02f
         s.draw(body(len, seats), m, c, glow = glow, cast = if (shut) hull(len) else null)
         if (!shut) s.draw(cabin(len, seats), m, c, glow = glow)

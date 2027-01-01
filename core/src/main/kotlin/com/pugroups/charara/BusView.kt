@@ -31,8 +31,19 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     private var boardWait = 0f
 
     /** A bus on its way: from the lot to a place (arriving), or from a place out of the screen (leaving). */
-    private class Drive(val bus: Bus, val slot: Int, var t: Float = 0f)
-    private class Hop(val color: Int, val slot: Int, val seat: Int, val seats: Int, var t: Float = 0f)
+    private class Drive(val bus: Bus, val slot: Int) {
+        /** Seconds since it was ready to go; how far it has come on its way, and how fast it is. */
+        var t = 0f
+        var d = 0f
+        var v = 0f
+        var way: Way? = null
+        var done = false
+        /** Arriving: from where on it flies, where it comes down, whether it has taken off, and how long it has been coming down. */
+        var gate = 0f
+        var air = false
+        var down = -1f
+    }
+    private class Hop(val bus: Bus, val slot: Int, val seat: Int, var t: Float = 0f)
     private val arriving = ArrayList<Drive>()
     private val leaving = ArrayList<Drive>()
     private val hops = ArrayList<Hop>()
@@ -57,7 +68,7 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
 
     private fun restart() {
         game = BusGame(puzzle)
-        arriving.clear(); leaving.clear(); hops.clear(); ways.clear(); parked.clear()
+        arriving.clear(); leaving.clear(); hops.clear(); parked.clear()
         over = false; lost = false; finishAt = -1f; hintId = -1; shuffle = 0f; trail.clear()
         api.sfx.swap()
     }
@@ -103,23 +114,22 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     }
 
     private fun step(dt: Float) {
-        for (d in arriving) d.t += dt / DRIVE
-        arriving.removeAll { it.t >= 1f }
-        for (d in leaving) d.t += dt / LEAVE
-        leaving.removeAll { it.t >= 1f }
+        if (cs > 0f) traffic(dt)
         for (h in hops) h.t += dt / HOP
         hops.removeAll { it.t >= 1f }
         shuffle = maxOf(0f, shuffle - dt / BOARD)
         boardWait -= dt
         // one passenger at a time, and only into buses that have arrived
-        if (!over && boardWait <= 0f && arriving.isEmpty()) {
+        val want = if (game.won) -1 else game.slots.indexOfFirst { it != null && it.color == game.waiting(1)[0] }
+        // the bus he wants may still be on its way; whether all is lost is only said when everything stands
+        if (!over && boardWait <= 0f && (if (want >= 0) arriving.none { it.slot == want } else arriving.isEmpty())) {
             val b = game.board()
             if (b != null) {
                 boardWait = BOARD
                 shuffle = 1f
-                hops.add(Hop(b.bus.color, b.slot, b.seat, b.bus.seats))
+                hops.add(Hop(b.bus, b.slot, b.seat))
                 if (b.departed) trail.add(game.keep())
-                if (b.departed) { leaving.add(Drive(b.bus, b.slot, -HOP / LEAVE - 0.12f)); api.sfx.chime() } else api.sfx.swap()
+                if (b.departed) { leaving.add(Drive(b.bus, b.slot)); api.sfx.chime() } else api.sfx.swap()
             } else if (game.won) {
                 over = true; finishAt = t + 1.1f; api.sfx.win()
             } else if (game.lost) {
@@ -212,14 +222,14 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     }
 
     private fun drawHop(s: Solid, h: Hop) {
-        val b = game.slots[h.slot] ?: leaving.firstOrNull { it.slot == h.slot }?.bus ?: return
+        val b = h.bus
         val u = slotScale(b); val len = maxOf(b.w, b.h)
         val (sx, sy) = shapes.seat(len, b.seats, h.seat)
         val k = h.t.coerceIn(0f, 1f)
         val e = k * k * (3f - 2f * k)
         val tx = slotX(h.slot) + slotW() / 2f + sx * u; val ty = slotY + SLOT_H / 2f - sy * u
         val x0 = queueX(0f)
-        shapes.pill(s, x0 + (tx - x0) * e, queueY + (ty - queueY) * e, 7f + (0.19f * u - 7f) * e + sin(k * 3.1416f) * 74f, 19f + (0.115f * u - 19f) * e, COLORS[h.color], 1f + 0.16f * sin(k * 3.1416f))
+        shapes.pill(s, x0 + (tx - x0) * e, queueY + (ty - queueY) * e, 7f + (0.19f * u - 7f) * e + sin(k * 3.1416f) * 74f, 19f + (0.115f * u - 19f) * e, COLORS[b.color], 1f + 0.16f * sin(k * 3.1416f))
     }
 
     // ---------- the waiting places ----------
@@ -235,10 +245,10 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
         for (i in 0 until game.slots.size + closed) shapes.pad(s, slotX(i) + w / 2f, slotY + SLOT_H / 2f, w - 10f, SLOT_H, if (i < game.slots.size) PLACE else SHUT, 0f)
         for (i in game.slots.indices) {
             val b = game.slots[i]
-            if (b != null && arriving.none { it.slot == i } && leaving.none { it.slot == i }) {
-                val boarding = hops.count { it.slot == i }
+            if (b != null && arriving.none { it.bus === b }) {
+                val boarding = hops.count { it.bus === b }
                 val seen = parked.getOrPut(b.id) { t }
-                val shake = hops.filter { it.slot == i }.maxOfOrNull { it.t } ?: 0f
+                val shake = hops.filter { it.bus === b }.maxOfOrNull { it.t } ?: 0f
                 shapes.bus(s, slotX(i) + w / 2f, slotY + SLOT_H / 2f, slotScale(b), 0f, maxOf(b.w, b.h), b.seats, COLORS[b.color], game.taken(b.id) - boarding,
                     ease((t - seen) / 0.22f), lean = if (shake > 0.8f) -1.5f * sin((shake - 0.8f) * 15.7f) else 0f)
             }
@@ -293,12 +303,13 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
     }
 
     /** A way with round corners through the given points: where it is after the part `u` of its length, and where it heads. */
-    private class Way(vararg pts: Float) {
+    private class Way(round: Boolean, vararg pts: Float) {
+        val long get() = at.last()
         private var p = pts
         private val at: FloatArray
         val out = FloatArray(3)
         init {
-            repeat(4) {
+            if (round) repeat(4) {
                 val q = ArrayList<Float>()
                 q.add(p[0]); q.add(p[1])
                 for (i in 0 until p.size / 2 - 1) for (k in floatArrayOf(0.25f, 0.75f)) {
@@ -327,43 +338,150 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
             return out
         }
     }
-    private val ways = HashMap<Drive, Way>()
+    private val spotA = FloatArray(3)
+    private val spotB = FloatArray(3)
 
-    /** Straight ahead off the lot, along the road round it, and into its place from below. */
-    private fun drawArriving(s: Solid, d: Drive) {
+    /** Straight ahead to the edge of the lot, and from there over the others into its place: there is no room on the ground to turn beside them. */
+    private fun wayIn(d: Drive): Way = d.way ?: run {
         val b = d.bus
-        val len = maxOf(b.w, b.h)
-        val u1 = slotScale(b)
-        val way = ways.getOrPut(d) {
-            val x = midX(b); val y = midY(b); val back = len * 0.3f * cs
-            val lane = lotY - 40f
-            val sx = slotX(d.slot) + slotW() / 2f; val sy = slotY + SLOT_H / 2f - len * 0.3f * u1
-            val right = lotX + cs * cfg.w + cs * 0.55f; val left = lotX - cs * 0.55f; val low = lotY + cs * cfg.h + cs * 0.55f
-            when (b.dir) {
-                0 -> Way(x, y + back, x, lane, sx, lane, sx, sy)
-                1 -> Way(x - back, y, right, y, right, lane, sx, lane, sx, sy)
-                3 -> Way(x + back, y, left, y, left, lane, sx, lane, sx, sy)
-                else -> { val side = if (x > Ui.DW / 2f) right else left; Way(x, y - back, x, low, side, low, side, lane, sx, lane, sx, sy) }
-            }
-        }
-        val u = d.t.coerceIn(0f, 1f)
-        val e = u * u * (3f - 2f * u) * 0.6f + u * 0.4f
-        val size = cs + (u1 - cs) * ease((u - 0.6f) / 0.4f)
-        val p = way.bus(e, len * 0.3f * size)
-        shapes.bus(s, p[0], p[1], size, p[2], len, b.seats, COLORS[b.color], 0, 0f, lean = if (u < 0.2f) 2.5f * sin(u * 15.7f) else if (u > 0.85f) -2.5f * sin((u - 0.85f) * 20.9f) else 0f)
-        if (u >= 0.98f) { ways.remove(d); parked[b.id] = t }
+        val x = midX(b); val y = midY(b); val hx = aheadX[b.dir]; val hy = aheadY[b.dir]
+        // until its front is at the edge
+        val run = when (b.dir) { 0 -> b.y; 1 -> cfg.w - b.x - b.w; 2 -> cfg.h - b.y - b.h; else -> b.x } * cs
+        d.gate = run
+        val ex = x + hx * run; val ey = y + hy * run
+        val sx = slotX(d.slot) + slotW() / 2f; val sy = slotY + SLOT_H / 2f
+        val far = kotlin.math.hypot(sx - ex, sy - ey)
+        val c1x = ex + hx * cs * 1.1f; val c1y = ey + hy * cs * (if (b.dir == 2) 0.5f else 1.1f)
+        val c2y = sy + minOf(far * 0.4f, cs * 1.4f)
+        val n = 24
+        val p = FloatArray(4 + 2 * n)
+        p[0] = x; p[1] = y
+        for (i in 0..n) { val u = i / n.toFloat(); val v = 1f - u
+            p[2 + 2 * i] = v * v * v * ex + 3f * v * v * u * c1x + 3f * v * u * u * sx + u * u * u * sx
+            p[3 + 2 * i] = v * v * v * ey + 3f * v * v * u * c1y + 3f * v * u * u * c2y + u * u * u * sy }
+        Way(false, *p)
+    }.also { d.way = it }
+
+    /** How much of its flight lies behind it, 0 to 1. */
+    private fun flown(d: Drive, at: Float): Float { val w = wayIn(d); return ((at - d.gate) / maxOf(1f, w.long - d.gate)).coerceIn(0f, 1f) }
+    private fun height(d: Drive): Float {
+        if (d.down >= 0f) { val k = d.down / LAND; return if (k < 1f) cs * FLY * (1f - k * k) else 0f }
+        return if (!d.air) 0f else cs * FLY * Kit.smooth((d.d - d.gate + cs * 0.15f) / (cs * 0.5f))
     }
 
-    /** It waits for the last passenger, closes its roof and drives off along the pavement to the nearer side. */
-    private fun drawLeaving(s: Solid, d: Drive) {
-        val b = d.bus; val len = maxOf(b.w, b.h); val u1 = slotScale(b)
+    /** Out of its place to the front and along the road to the nearer side. */
+    private fun wayOut(d: Drive): Way = d.way ?: run {
+        val b = d.bus; val u1 = slotScale(b)
         val x = slotX(d.slot) + slotW() / 2f; val y = slotY + SLOT_H / 2f
-        val boarding = if (d.t < 0f) hops.count { it.slot == d.slot } else 0
-        val u = maxOf(0f, d.t)
-        val way = ways.getOrPut(d) { val out = if (x < Ui.DW / 2f) -190f else 910f; Way(x, y + len * 0.3f * u1, x, 144f, out, 144f) }
-        val p = way.bus(u * u, len * 0.3f * u1)
-        shapes.bus(s, p[0], p[1], u1, p[2], len, b.seats, COLORS[b.color], b.seats - boarding, 1f - ease(u / 0.2f), lean = if (u < 0.3f) 2.5f * sin(u * 10.5f) else 0f)
-        if (d.t >= 0.97f) { ways.remove(d); parked.remove(b.id) }
+        val out = if (x < Ui.DW / 2f) -230f else 950f
+        Way(true, x, y + maxOf(b.w, b.h) * 0.3f * u1, x, 144f, out, 144f)
+    }.also { d.way = it }
+
+    /** Where a bus is after `at` of its way: x, y, turn. Returns its size. */
+    private fun pose(d: Drive, out: Boolean, at: Float, to: FloatArray): Float {
+        val len = maxOf(d.bus.w, d.bus.h)
+        val u1 = slotScale(d.bus)
+        if (out) { wayOut(d).bus((at / wayOut(d).long).coerceIn(0f, 1f), len * 0.3f * u1).copyInto(to); return u1 }
+        wayIn(d).place(at).copyInto(to)
+        // in the air it turns to face the queue and takes the size of its place
+        val k = ease((flown(d, at) - 0.05f) / 0.8f)
+        val dir = d.bus.dir
+        val from = if (dir == 1) -90f else if (dir == 3) 90f else if (dir == 2) (if (midX(d.bus) > Ui.DW / 2f) 180f else -180f) else 0f
+        to[2] = from * (1f - k)
+        return cs + (u1 - cs) * k
+    }
+
+    /** Would bus `d`, `at` along its way, touch bus `o` anywhere on the rest of its way? */
+    private fun meets(d: Drive, out: Boolean, at: Float, o: Drive, oOut: Boolean): Boolean {
+        val u = pose(d, out, at, spotA); val l = maxOf(d.bus.w, d.bus.h)
+        // on the ground only: one that flies is high over the others
+        val end = if (oOut) wayOut(o).long else { wayIn(o); o.gate }
+        if (!oOut && o.air) return false
+        var k = o.d
+        while (true) {
+            val w = pose(o, oOut, minOf(k, end), spotB); val m = maxOf(o.bus.w, o.bus.h)
+            val near = (u + w) * 0.47f
+            val ax = -sin(Math.toRadians(spotA[2].toDouble())).toFloat(); val ay = -kotlin.math.cos(Math.toRadians(spotA[2].toDouble())).toFloat()
+            val bx = -sin(Math.toRadians(spotB[2].toDouble())).toFloat(); val by = -kotlin.math.cos(Math.toRadians(spotB[2].toDouble())).toFloat()
+            for (i in 0..2) for (j in 0..2) {
+                val p = (i - 1) * (l / 2f - 0.5f) * u; val q = (j - 1) * (m / 2f - 0.5f) * w
+                if (kotlin.math.hypot(spotA[0] + ax * p - spotB[0] - bx * q, spotA[1] + ay * p - spotB[1] - by * q) < near) return true
+            }
+            if (k >= end) return false
+            k += 26f
+        }
+    }
+
+    /**
+     * The traffic rule: whoever set off first has the right of way. A bus only drives on as far as it cannot get in the way of those before it, on all the rest of
+     * their ways; so nobody drives into anybody, and nobody waits for a bus that waits for him.
+     */
+    private fun traffic(dt: Float) {
+        val step = minOf(dt, 0.04f)
+        fun drive(d: Drive, fast: Float, before: (Float) -> Boolean) {
+            val end = wayOut(d).long
+            // it brakes before the place where it would have to stop, and at the end of its way
+            val stop = d.v * d.v / (2f * BRAKE)
+            val blocked = before(minOf(end, d.d + stop + 22f))
+            val want = if (blocked) 0f else fast
+            d.v = if (want > d.v) minOf(want, d.v + 2600f * step) else maxOf(want, d.v - BRAKE * 1.3f * step)
+            val next = minOf(end, d.d + d.v * step)
+            if (d.v > 0f && !(blocked && before(next))) d.d = next else d.v = 0f
+            if (d.d >= end - 0.5f) d.done = true
+        }
+        for ((i, d) in leaving.withIndex()) {
+            // the last passenger sits down and the roof closes
+            if (hops.any { it.bus === d.bus }) continue
+            d.t += dt
+            if (d.t < 0.2f) continue
+            drive(d, 1150f) { at -> (0 until i).any { meets(d, true, at, leaving[it], true) } }
+        }
+        for ((i, d) in arriving.withIndex()) {
+            d.t += dt
+            val way = wayIn(d)
+            if (d.down >= 0f) { d.down += step; if (d.down >= LAND + 0.12f) { d.done = true; parked[d.bus.id] = t }; continue }
+            if (!d.air) {
+                // to the edge of the lot, behind those who set off before it
+                val stop = d.v * d.v / (2f * BRAKE)
+                val blocked = (0 until i).any { meets(d, false, minOf(d.gate, d.d + stop + 22f), arriving[it], false) }
+                // one after the other takes off, and only once its place is free
+                val clear = d.gate - d.d < 2f + stop && leaving.none { it.slot == d.slot } && arriving.all { it === d || !it.air || flown(it, it.d) > 0.72f }
+                val want = if (blocked) 0f else if (clear) 1100f else minOf(1300f, kotlin.math.sqrt(2f * BRAKE * maxOf(0f, d.gate - d.d)))
+                d.v = if (want > d.v) minOf(want, d.v + 2800f * step) else maxOf(want, d.v - BRAKE * 1.3f * step)
+                if (clear && !blocked) { d.air = true; d.v = maxOf(d.v, 260f) }
+                d.d = if (d.air) d.d + d.v * step else minOf(d.gate, d.d + d.v * step)
+            } else {
+                d.v = minOf(d.v + 3600f * step, 1500f, 260f + 3.6f * (way.long - d.d) * 2.2f)
+                d.d = minOf(way.long, d.d + d.v * step)
+                if (d.d >= way.long - 0.5f) { d.down = 0f; api.sfx.tick() }
+            }
+        }
+        arriving.removeAll { it.done }
+        for (d in leaving) if (d.done) parked.remove(d.bus.id)
+        leaving.removeAll { it.done }
+    }
+
+    private fun drawArriving(s: Solid, d: Drive) {
+        val b = d.bus
+        val size = pose(d, false, d.d, spotA)
+        shapes.bus(s, spotA[0], spotA[1], size, spotA[2], maxOf(b.w, b.h), b.seats, COLORS[b.color], 0, 0f, lean = if (d.air) (if (d.down > LAND) 2.5f * sin((d.down - LAND) / 0.12f * 3.14f) else 7f * sin(flown(d, d.d) * 3.14f)) else nod(d), up = height(d))
+    }
+
+    /** It waits for the last passenger, closes its roof and drives off. */
+    private fun drawLeaving(s: Solid, d: Drive) {
+        val b = d.bus
+        val size = pose(d, true, d.d, spotA)
+        shapes.bus(s, spotA[0], spotA[1], size, spotA[2], maxOf(b.w, b.h), b.seats, COLORS[b.color], b.seats - hops.count { it.bus === b }, 1f - ease(d.t / 0.2f), lean = nod(d))
+    }
+
+    /** A bus dips its nose when it brakes and lifts it when it starts. */
+    private val nods = HashMap<Drive, FloatArray>()
+    private fun nod(d: Drive): Float {
+        nods.keys.removeAll { it.done }
+        val n = nods.getOrPut(d) { floatArrayOf(0f, 0f) }
+        val push = ((d.v - n[0]) * 0.02f).coerceIn(-2.5f, 2.5f)
+        n[0] = d.v; n[1] += (push - n[1]) * 0.25f
+        return n[1]
     }
 
     companion object {
@@ -371,8 +489,10 @@ class BusView(private val api: GameApi, private val cfg: BusCfg) : GameView() {
         private const val WIDE = 740f
         private const val ROW = 16
         private const val SHOWN = 32
-        private const val DRIVE = 0.8f
-        private const val LEAVE = 0.85f
+        private const val BRAKE = 2800f
+        /** How high a bus flies over the others, in cells, and how long it takes to come down. */
+        private const val FLY = 0.85f
+        private const val LAND = 0.15f
         private const val HOP = 0.32f
         private const val TILT = 31f
         private val PLACE = Pal.hex("#5d6675")
