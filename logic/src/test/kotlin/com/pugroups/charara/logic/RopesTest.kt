@@ -60,4 +60,32 @@ class RopesTest {
             }
         }
     }
+
+    /** A peg that is carried somewhere and straight back leaves everything as it was. */
+    @Test fun aMoveCanBeTakenBack() {
+        val rng = Rng(11)
+        fun look(g: RopeGame) = g.gone.indices.flatMap { a -> (a + 1 until g.gone.size).map { b -> if (g.turns(a, b) == 0) "0" else "${g.turns(a, b)} ${g.topAt(a, b, 0)}" + if (g.turns(a, b) % 2 == 0) " ${g.crossed(a, b)}" else "" } }
+        for (ref in 0 until RopeCfg.COUNT) {
+            val g = RopeGame(RopeGen.make(RopeCfg.of(ref)))
+            for (k in 0 until 40) {
+                if (g.won) break
+                val peg = rng.int(g.pegs.size); val hole = rng.int(g.holes)
+                if (g.gone[peg / 2] || !g.empty(hole)) continue
+                val was = look(g); val from = g.pegs[peg]
+                if (g.move(peg, hole)!!.isNotEmpty()) continue
+                g.move(peg, from)
+                assertEquals(was, look(g), "level $ref, peg $peg from $from to $hole")
+                g.move(peg, hole)
+            }
+        }
+    }
+
+    /** A rope whose ends change places stays hooked by one turn, and its end beside the upper strand is the other one then. */
+    @Test fun aHookTurnsWithItsRope() {
+        val g = two(listOf(h(0, 1), h(0, 3), h(1, 1), h(1, 3)), 2, 0)
+        g.move(2, h(3, 5)); g.move(3, h(1, 0))
+        assertEquals(2, g.turns(0, 1))
+        assertTrue(g.crossed(0, 1))
+        assertEquals(0, g.topAt(0, 1, 0))
+    }
 }
