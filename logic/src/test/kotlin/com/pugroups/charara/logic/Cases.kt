@@ -512,6 +512,7 @@ object Cases {
                 LevelType.TILT -> l.ref in 0 until TiltCfg.COUNT
                 LevelType.BRIDGE -> l.ref in 0 until BridgeCfg.COUNT
                 LevelType.SHADE -> l.ref in 0 until ShadeCfg.COUNT
+                else -> l.ref in 0 until Lands.EACH
             }
             if (!ok) d.note("level $i (${l.id}) points at missing data ${l.type.key}[${l.ref}]")
         }

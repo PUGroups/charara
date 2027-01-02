@@ -175,6 +175,7 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.TILT -> TiltView(api, TiltCfg.of(level.ref))
     LevelType.BRIDGE -> BridgeView(api, BridgeCfg.of(level.ref))
     LevelType.SHADE -> ShadeView(api, ShadeCfg.of(level.ref))
+    else -> LandHow.of(level.type).view(api, com.pugroups.charara.logic.Lands.of(level.type, level.ref))
 }
 
 /** One kind of level. Draws itself below the header and handles its own taps. */

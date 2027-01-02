@@ -62,6 +62,7 @@ internal object MapNodes {
         LevelType.TILT -> K.TILT_T
         LevelType.BRIDGE -> K.BRIDGE_T
         LevelType.SHADE -> K.SHADE_T
+        else -> Pal.hex(LandHow.of(t).color)
     }
 
     fun cup(p: Painter, cx: Float, cy: Float, s: Float, body: Color, rim: Color, a: Float) {
