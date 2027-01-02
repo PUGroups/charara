@@ -12,7 +12,10 @@ enum class LevelType(val key: String) {
     HEAP("heap"), TILT("tilt"), BRIDGE("bridge"), SHADE("shade"),
     // one for each country alone
     CARVE("carve"), GORGE("gorge"), PYRAMID("pyramid"), NORIA("noria"), NETS("nets"), SHIBAM("shibam"),
-    VATS("vats"), DOMES("domes"), LANES("lanes"), TRAIN("train"), COLUMNS("columns"), PETRA("petra"), SPHERES("spheres");
+    VATS("vats"), DOMES("domes"), LANES("lanes"), TRAIN("train"), COLUMNS("columns"), PETRA("petra"), SPHERES("spheres"),
+    PEARLS("pearls"), FALAJ("falaj"), INCENSE("incense"), SALT("salt"), PERFUME("perfume"), MOSAIC("mosaic"), TRUCKS("trucks"), TERRACES("terraces"), FERRY("ferry"), MILL("mill"), OASIS("oasis"),
+    // played against the clock
+    HELIX("helix"), NILES("niles"), DHOWS("dhows"), SKY("sky"), BALLOONS("balloons"), KITES("kites"), DRUMS("drums");
 
     companion object {
         fun of(key: String): LevelType = values().first { it.key == key }

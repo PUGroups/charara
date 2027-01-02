@@ -45,6 +45,8 @@ internal abstract class LandView(protected val api: GameApi, protected val land:
     open val tilt = 20f
     open val high = 0.5f
     open val pickZ = 0f
+    /** Room above the board, for what is written there. */
+    open val head = 0f
     open val sky = "#3a5068" to "#141c28"
     /** How long a move takes to be seen. */
     open val pace = 0.3f
@@ -104,10 +106,10 @@ internal abstract class LandView(protected val api: GameApi, protected val land:
         val barH = 108f; val pal = if (pick.isEmpty()) 0f else 104f
         val areaH = ui.h - barH - pal - top
         ui.gradV(-ui.ox, top, ui.w, ui.h - top, Pal.hex(sky.first), Pal.hex(sky.second))
-        val u = minOf(690f / W, areaH * 0.98f / H)
+        val u = minOf(690f / W, areaH * 0.98f / (H + head))
         val so = ui.solid
         val x0 = Ui.DW / 2f - W * u / 2f
-        so.board(-ui.ox, top, ui.w, areaH, x0, 0f, x0 + W * u, H * u, tilt, high * u)
+        so.board(-ui.ox, top, ui.w, areaH, x0, -head * u, x0 + W * u, H * u, tilt, high * u)
         val g = Stage(ui, so, x0, u, Matrix4().translate(x0, 0f, 0f).scale(u, u, u))
         val p = ui.ptr
         if (ui.enabled && !over) {

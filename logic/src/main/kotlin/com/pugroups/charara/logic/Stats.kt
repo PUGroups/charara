@@ -41,7 +41,7 @@ object Stats {
         sb.append("إحصاءات قصر شرارة\nالإصدار: ").append(about).append("\nالمراحل المنتهية: ").append(d.levels.count { store.done(it.id) }).append(" من ").append(d.levels.size)
         fun line(s: LevelStat) = "محاولات ${s.tries}، خسارات ${s.lost}، خروج ${s.left}، فوز ${s.won}، تلميحات ${s.hints}، مشتريات ${s.bought}، دقائق ${s.secs / 60}"
         sb.append("\nالمجموع: ").append(line(t)).append("\n\nحسب اللعبة:\n")
-        for ((k, s) in kinds(store, d)) sb.append("- ").append(d.typeLabels[k] ?: k.key).append(": ").append(line(s)).append('\n')
+        for ((k, s) in kinds(store, d).sortedByDescending { it.second.tries }.take(36)) sb.append("- ").append(d.typeLabels[k] ?: k.key).append(": ").append(line(s)).append('\n')
         sb.append("\nأصعب المراحل:\n")
         for (i in hardest(store, d).take(40)) { val l = d.levels[i]; sb.append("- ").append(l.id).append(" ").append(d.typeLabels[l.type] ?: "").append(" «").append(l.name).append("»: ").append(line(store.stats[l.id]!!)).append('\n') }
         return sb.toString()

@@ -93,6 +93,6 @@ class SeasonTest {
         for (l in d.levels) r.stat(l.id).apply { tries = 9; lost = 9; hints = 9 }
         assertTrue(Stats.letter(r, d, "x").length < 9000)
         assertNull(LevelStat.parse("1,2")); assertNull(LevelStat.parse("1,2,3,4,5,6,-7"))
-        assertTrue("" + r.toJson().length, r.toJson().length < 200_000)
+        assertTrue("" + r.toJson().length, r.toJson().length < 250_000)
     }
 }

@@ -187,7 +187,7 @@ class Ui : InputAdapter(), Disposable {
     }
 
     fun end() {
-        batch.end()
+        if (batch.isDrawing) batch.end() // it is not, when a frame failed halfway
         val p = ptr
         p.pressed = false; p.released = false; p.tap = false; p.wheel = 0f
     }

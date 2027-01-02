@@ -456,7 +456,7 @@ object Cases {
     fun dataFiles(): List<String> {
         val d = Diffs()
         val g = data
-        d.eq("levels count", g.levels.size, 2976)
+        d.eq("levels count", g.levels.size, 3069)
         d.eq("chapters", g.chapters, 31)
         d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "iraq", "yemen", "morocco", "tunisia",
             "libya", "sudan", "mauritania", "lebanon", "jordan", "kuwait", "bahrain", "qatar", "uae", "oman", "somalia", "djibouti", "comoros", "turkey", "uzbekistan", "pakistan", "indonesia", "malaysia", "mali", "senegal", "palestine", "saudi"))

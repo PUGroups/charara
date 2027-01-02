@@ -24,7 +24,7 @@ abstract class Land {
     /** What takes move m back, or null. Needed where the search would be too long. */
     open fun undo(m: Int): List<Int>? = null
 
-    protected fun search(from: IntArray, most: Int): List<Int>? {
+    fun search(from: IntArray, most: Int): List<Int>? {
         if (done(from)) return emptyList()
         val states = ArrayList<IntArray>(); val back = ArrayList<Int>(); val by = ArrayList<Int>(); val seen = HashSet<String>()
         fun key(s: IntArray) = String(CharArray(s.size) { (s[it] + 9).toChar() })
@@ -84,11 +84,14 @@ class LandGame(val land: Land) {
 /** All the puzzles that belong to one country; `ref` 0, 1, 2: easy, harder, hard. */
 object Lands {
     const val EACH = 3
+    /** How many seeds had to be thrown away before the right one: found once, so that no phone has to look for them again. */
+    private val FOUND: Map<String, Int> = mapOf("noria2" to 36, "nets1" to 2155, "nets2" to 116, "train2" to 44, "incense2" to 264, "trucks0" to 154, "trucks1" to 72, "trucks2" to 338, "mill2" to 212)
+    var LOUD = false
     private val made = HashMap<Int, Land>()
-    fun has(t: LevelType) = t.ordinal >= LevelType.CARVE.ordinal
+    fun has(t: LevelType) = t.ordinal >= LevelType.CARVE.ordinal && !Live.has(t)
     fun of(t: LevelType, ref: Int): Land = made.getOrPut(t.ordinal * 10 + ref) { make(t, ref.coerceIn(0, EACH - 1)) }
     /** Tries one seed after the other until one fits. */
-    fun <T> first(t: LevelType, ref: Int, f: (Rng) -> T?): T { for (n in 0 until 20000) return f(Rng(4000 + t.ordinal * 977 + ref * 131 + n * 7919)) ?: continue; error("no board for $t $ref") }
+    fun <T> first(t: LevelType, ref: Int, f: (Rng) -> T?): T { for (n in (FOUND[t.key + ref] ?: 0) until 200000) return f(Rng(4000 + t.ordinal * 977 + ref * 131 + n * 7919))?.also { if (LOUD && n > 20) println("FOUND \"${t.key}$ref\" to $n,") } ?: continue; error("no board for $t $ref") }
 
     private fun make(t: LevelType, k: Int): Land = when (t) {
         LevelType.CARVE -> CarveLand.make(k)
@@ -104,6 +107,17 @@ object Lands {
         LevelType.COLUMNS -> DrumsLand.make(k)
         LevelType.PETRA -> PetraLand.make(k)
         LevelType.SPHERES -> SpheresLand.make(k)
+        LevelType.PEARLS -> PearlsLand.make(k)
+        LevelType.FALAJ -> FalajLand.make(k)
+        LevelType.INCENSE -> IncenseLand.make(k)
+        LevelType.SALT -> SaltLand.make(k)
+        LevelType.PERFUME -> PerfumeLand.make(k)
+        LevelType.MOSAIC -> MosaicLand.make(k)
+        LevelType.TRUCKS -> TrucksLand.make(k)
+        LevelType.TERRACES -> TerracesLand.make(k)
+        LevelType.FERRY -> FerryLand.make(k)
+        LevelType.MILL -> MillLand.make(k)
+        LevelType.OASIS -> OasisLand.make(k)
         else -> error("$t is no game of a country")
     }
 }
