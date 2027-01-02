@@ -324,8 +324,8 @@ class PuzzlesTest {
 
     @Test fun theWholeCampaignIsInOrderAndUnlocksOneByOne() {
         val camp = Campaign(data.levels)
-        assertEquals(2072, data.levels.size)
-        for (ch in 0 until 24) assertEquals(if (ch < 22) 86 else 90, camp.chapterSize(ch))
+        assertEquals(2168, data.levels.size)
+        for (ch in 0 until 24) assertEquals(if (ch < 22) 90 else 94, camp.chapterSize(ch))
         val s = Store()
         assertTrue(camp.unlocked(s, 0))
         assertFalse(camp.unlocked(s, 1))
@@ -333,7 +333,7 @@ class PuzzlesTest {
             assertTrue(camp.unlocked(s, i), "level ${l.id} should be open after the ones before it")
             s.record(l.id, 3)
         }
-        assertEquals(2072 * 3, camp.totalStars())
+        assertEquals(2168 * 3, camp.totalStars())
         // the ids of the old levels did not move, so saved games keep their stars
         assertEquals((1..32).map { "L$it" }, data.levels.map { it.id }.filter { it.startsWith("L") })
         // every kind of puzzle appears in at least two countries, and no two levels in a row have the same kind

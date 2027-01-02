@@ -71,10 +71,67 @@ class JourneyGamesTest {
         }
     }
 
+    @Test fun everyCarpetCanBeWoven() {
+        for (r in 0 until LoomCfg.COUNT) {
+            val cfg = LoomCfg.of(r)
+            val p = assertNotNull(Loom.attempt(cfg, Rng(cfg.seed)), "board $r is not laid at the first try")
+            val g = LoomGame(p)
+            assertEquals(p.solution.size, g.rest().size)
+            // after two threads in the wrong order what is left still leads to the carpet
+            g.lay(p.solution.last()); g.lay(p.solution[p.solution.size / 2])
+            var n = 0
+            while (!g.won && n++ < 40) { assertFalse(g.lost, "board $r"); assertTrue(g.lay(g.rest().first()), "board $r"); g.keep()?.let { k -> assertTrue(LoomGame(p).also { it.resume(back(k)) }.order == g.order) } }
+            assertTrue(g.won, "board $r")
+        }
+    }
+
+    @Test fun everyLockOpens() {
+        for (r in 0 until LockCfg.COUNT) {
+            val cfg = LockCfg.of(r)
+            val p = assertNotNull(Locks.attempt(cfg, Rng(cfg.seed)), "board $r is not laid at the first try")
+            assertEquals(cfg.least, p.least)
+            val g = LockGame(p)
+            repeat(p.least) { assertFalse(g.won); g.next()!!.let { g.turn(it.first, it.second) }; g.keep()?.let { k -> assertTrue(g.good(k)) } }
+            assertTrue(g.won && g.left == cfg.spare, "board $r")
+        }
+    }
+
+    @Test fun everyClockworkTurns() {
+        for (r in 0 until CogCfg.COUNT) {
+            val cfg = CogCfg.of(r)
+            val p = assertNotNull(Cogs.attempt(cfg, Rng(cfg.seed)), "board $r is not laid at the first try")
+            val g = CogGame(p)
+            assertFalse(g.won, "board $r")
+            for (i in p.tray.indices) if (p.right[i] >= 0) { assertFalse(g.won, "board $r turns with fewer gears"); assertTrue(g.put(i, p.right[i]), "board $r gear $i"); g.keep()?.let { k -> assertTrue(g.good(k)) } }
+            assertTrue(g.won && g.left == cfg.spare, "board $r")
+            val h = CogGame(p); var n = 0
+            while (!h.won && n++ < 20) assertTrue(h.help() >= 0)
+            assertTrue(h.won && h.moved == 0, "board $r")
+        }
+    }
+
+    @Test fun everyFloorCanBePainted() {
+        for (r in 0 until FloorCfg.COUNT) {
+            val cfg = FloorCfg.of(r)
+            val p = assertNotNull(Floors.attempt(cfg, Rng(cfg.seed)), "board $r is not laid at the first try")
+            val g = FloorGame(p)
+            for (d in p.solution) { assertFalse(g.won); assertTrue(g.roll(d).isNotEmpty()); g.keep()?.let { k -> assertEquals(g.bare, FloorGame(p).also { it.resume(back(k)) }.bare) } }
+            assertTrue(g.won && g.left == cfg.spare, "board $r")
+            // there is no dead end: after some rolls anywhere the rest can still be painted
+            val h = FloorGame(p); val rng = Rng(r)
+            repeat(4) { h.roll(rng.int(4)) }
+            assertNotNull(h.rest(), "board $r")
+        }
+    }
+
     @Test fun theyGrowHarder() {
         fun grows(f: (Int) -> Double) { val a = (0 until 48).map(f); for (i in 0..2) assertTrue(a.subList(i * 12, i * 12 + 12).average() < a.subList(i * 12 + 12, i * 12 + 24).average()) }
         grows { GoodsGen.make(GoodsCfg.of(it)).solution.size.toDouble() }
         grows { LightGen.make(LightCfg.of(it)).least.toDouble() }
+        grows { LoomCfg.of(it).let { c -> c.w + c.h - c.spare * 0.5 } }
+        grows { Locks.make(LockCfg.of(it)).least.toDouble() }
+        grows { Cogs.make(CogCfg.of(it)).let { p -> p.least + p.pegs.size * 0.5 } }
+        grows { Floors.make(FloorCfg.of(it)).solution.size.toDouble() }
         grows { Canals.make(CanalCfg.of(it)).least.toDouble() }
     }
 }
