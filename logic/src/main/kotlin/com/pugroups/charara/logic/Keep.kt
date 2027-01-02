@@ -70,6 +70,10 @@ object Keep {
             LevelType.GOODS -> GoodsCfg.of(r).let { listOf(it.cols, it.shelves, it.kinds, it.threes, it.free, it.shut, it.spare, it.seed) }
             LevelType.LIGHT -> LightCfg.of(r).let { listOf(it.w, it.h, it.beams, it.mirrors, it.split, it.walls, it.spare, it.seed) }
             LevelType.CANAL -> CanalCfg.of(r).let { listOf(it.w, it.h, it.springs, it.holes, it.fixed, it.spare, it.seed) }
+            LevelType.LOOM -> LoomCfg.of(r).let { listOf(it.w, it.h, it.colors, it.mirror, it.spare, it.seed) }
+            LevelType.LOCK -> LockCfg.of(r).let { listOf(it.rings, it.steps, it.links, it.least, it.spare, it.seed) }
+            LevelType.COGS -> CogCfg.of(r).let { listOf(it.w, it.h, it.chain, it.ends, it.more, it.pegs, it.turning, it.spare, it.seed) }
+            LevelType.FLOOR -> FloorCfg.of(r).let { listOf(it.w, it.h, it.rolls, it.spare, it.seed) }
             else -> emptyList()
         }
         return (made.joinToString("|") + "#" + level.type.name + VERSION).hashCode()

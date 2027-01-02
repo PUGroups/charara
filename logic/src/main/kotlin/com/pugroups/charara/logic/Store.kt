@@ -335,9 +335,10 @@ class Campaign(private val levels: List<Level>) {
 
     /** An added level the player had already gone past before it came. */
     private fun passed(store: Store, i: Int): Boolean {
-        var j = i
-        while (j < levels.size && added(j)) j++
-        return j > i && j < levels.size && store.done(levels[j].id)
+        if (!added(i)) return false
+        // he has finished one behind it, before or at the next level that was always there
+        for (j in i + 1 until levels.size) { if (store.done(levels[j].id)) return true; if (!added(j)) return false }
+        return false
     }
     fun indexOf(id: String): Int = levels.indexOfFirst { it.id == id }
 

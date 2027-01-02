@@ -7,6 +7,10 @@ import com.pugroups.charara.logic.J
 import com.pugroups.charara.logic.BandCfg
 import com.pugroups.charara.logic.BusCfg
 import com.pugroups.charara.logic.CanalCfg
+import com.pugroups.charara.logic.CogCfg
+import com.pugroups.charara.logic.FloorCfg
+import com.pugroups.charara.logic.LockCfg
+import com.pugroups.charara.logic.LoomCfg
 import com.pugroups.charara.logic.GoodsCfg
 import com.pugroups.charara.logic.LightCfg
 import com.pugroups.charara.logic.CubeCfg
@@ -151,6 +155,10 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.GOODS -> GoodsView(api, GoodsCfg.of(level.ref))
     LevelType.LIGHT -> LightView(api, LightCfg.of(level.ref))
     LevelType.CANAL -> CanalView(api, CanalCfg.of(level.ref))
+    LevelType.LOOM -> LoomView(api, LoomCfg.of(level.ref))
+    LevelType.LOCK -> LockView(api, LockCfg.of(level.ref))
+    LevelType.COGS -> CogsView(api, CogCfg.of(level.ref))
+    LevelType.FLOOR -> FloorView(api, FloorCfg.of(level.ref))
 }
 
 /** One kind of level. Draws itself below the header and handles its own taps. */

@@ -407,6 +407,15 @@ class RewardsTest {
         val next = c.current(s)
         assertTrue(next >= c.indexOf(old[99].id), "next is ${levels[next].id}")
         assertTrue(c.unlocked(s, next))
+        // and one who had played every level in turn goes on where he was when the second journey came
+        val before = levels.filter { !it.id.startsWith("XG-") }
+        for (n in listOf(1, 5, 90, 700, 1500)) {
+            val p = Store()
+            for (l in before.take(n)) p.record(l.id, 2)
+            val at = c.current(p)
+            assertTrue(at > c.indexOf(before[n - 1].id) && c.unlocked(p, at), "after $n: ${levels[at].id}")
+            for (ch in 0..levels[at].ch) assertTrue(c.roomOpen(p, ch))
+        }
         // when everything else is done, the ones left behind are next
         for (l in old) s.record(l.id, 3)
         assertEquals(levels.indexOfFirst { !s.done(it.id) }, c.current(s))

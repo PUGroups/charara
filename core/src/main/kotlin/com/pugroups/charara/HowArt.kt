@@ -40,6 +40,10 @@ internal object HowArt {
         LevelType.TILES -> "المس البلاطات المكشوفة، وثلاث متشابهات تختفي." to "لا تدع الشريط يمتلئ."
         LevelType.GOODS -> "انقل البضائع بين الرفوف، وثلاث متشابهات على رف واحد تُباع." to "عدد الحركات محدود، فلا تملأ كل الأماكن."
         LevelType.LIGHT -> "المس مرآة لتديرها، وأوصل الضوء إلى الفوانيس بألوانها." to "لونان معًا يصنعان لونًا جديدًا، وعدد التدويرات محدود."
+        LevelType.LOOM -> "المس البكرات لتنسج السجادة كما في النموذج." to "كل خيط جديد يمر فوق ما سبقه، فالترتيب هو السر."
+        LevelType.LOCK -> "أدر الحلقات حتى تصطف الفتحات في الأعلى ويمر المفتاح." to "جواهر الحلقة تدل على الحلقات التي تدور معها، وما على يسار الفتحة يدور بالعكس."
+        LevelType.COGS -> "ركّب التروس على الأوتاد حتى تدور كل عجلات النجوم." to "ترسان متلامسان يدوران في اتجاهين متعاكسين، وعدد التركيبات محدود."
+        LevelType.FLOOR -> "اسحب بإصبعك لتتدحرج الكرة حتى الجدار وتلوّن طريقها." to "لوّن كل البلاط قبل أن تنتهي الدحرجات."
         LevelType.CANAL -> "المس الحجر ليدور، وأوصل ماء النبع إلى كل الأزهار." to "كل زهرة تريد ماء لونها، وعدد التدويرات محدود."
     }
 
@@ -280,6 +284,48 @@ internal object HowArt {
                 p.rrect(x(40f) - 26f, y(-120f), 52f, 62f, 16f, Pal.hex("#8a6a2c")); p.rrect(x(40f) - 18f, y(-112f), 36f, 46f, 12f, if (on > 0.9f) YEL else Pal.hex("#5c5230"))
                 val f = mv(u, 0.08f, 0.28f)
                 finger(Kit.lerp(200f, 46f, f), Kit.lerp(-20f, 98f, f), press(u, 0.34f))
+            }
+            LevelType.LOOM -> {
+                val c = listOf(RED, YEL, BLUE)
+                for (i in 0..2) { p.rrect(x(-60f + i * 70f) - 24f, y(96f), 48f, 34f, 8f, dark(c[i], 0.8f)); p.rrect(x(-60f + i * 70f) - 18f, y(96f), 36f, 34f, 4f, c[i]) }
+                for (i in 0..1) { p.rrect(x(-150f), y(-60f + i * 70f) - 24f, 34f, 48f, 8f, dark(c[2 - i * 2], 0.8f)); p.rrect(x(-150f), y(-60f + i * 70f) - 18f, 34f, 36f, 4f, c[2 - i * 2]) }
+                val a = mv(u, 0.16f, 0.32f); val b = mv(u, 0.5f, 0.68f)
+                for (i in 0..2) { val l = if (i == 0) 1f else mv(u, 0.02f, 0.1f); p.rrect(x(-60f + i * 70f) - 30f, y(70f) - 170f * l, 60f, 170f * l, 4f, c[i]) }
+                if (a > 0f) p.rrect(x(-98f), y(-60f) - 30f, 216f * a, 60f, 4f, BLUE)
+                if (b > 0f) p.rrect(x(10f) - 30f, y(70f) - 170f * b, 60f, 170f * b, 4f, YEL)
+                finger(if (u < 0.4f) -133f else 10f, if (u < 0.4f) -52f else 118f, if (u < 0.4f) press(u, 0.14f) else press(u, 0.48f))
+            }
+            LevelType.LOCK -> {
+                val k = mv(u, 0.24f, 0.62f); val drop = mv(u, 0.68f, 0.84f)
+                val rings = listOf(104f to Pal.hex("#7f93ad"), 70f to Pal.hex("#c9a25a"))
+                for ((i, r) in rings.withIndex()) {
+                    p.circle(x(0f), y(0f), r.first, dark(r.second, 0.6f)); p.circle(x(0f), y(0f), r.first - 3f, r.second)
+                    val a = -PI / 2 + (if (i == 0) 1.5 * (1 - k) else 0.0)
+                    p.line(x(0f) + cos(a).toFloat() * (r.first - 32f), y(0f) + sin(a).toFloat() * (r.first - 32f), x(0f) + cos(a).toFloat() * (r.first + 1f), y(0f) + sin(a).toFloat() * (r.first + 1f), 24f, Pal.hex("#20242f"))
+                }
+                p.circle(x(0f), y(0f), 37f, Pal.hex("#20242f")); p.circle(x(0f), y(0f), 33f, if (drop > 0.95f) YEL else Pal.hex("#8a6425"))
+                p.circle(x(0f), Kit.lerp(y(-126f), y(-4f), drop), 12f, YEL); p.rrect(x(0f) - 4f, Kit.lerp(y(-126f), y(-4f), drop), 8f, 30f, 3f, YEL)
+                glow(0f, 0f, 120f, mv(u, 0.84f, 0.95f))
+                val a = -PI / 2 + 1.5 * (1 - k) + 0.25
+                finger(cos(a).toFloat() * 88f, sin(a).toFloat() * 88f, if (u in 0.18f..0.66f) 1f else 0f)
+            }
+            LevelType.COGS -> {
+                val k = mv(u, 0.24f, 0.48f); val on = u > 0.5f
+                fun gear(gx: Float, gy: Float, r: Float, a: Float, c: Color) { val n = (r / 5f).toInt(); for (i in 0 until n) { val w = a + i * 2f * PI.toFloat() / n; p.line(x(gx), y(gy), x(gx) + cos(w) * (r + 7f), y(gy) + sin(w) * (r + 7f), 9f, dark(c, 0.8f)) }; p.circle(x(gx), y(gy), r, c); p.circle(x(gx), y(gy), r * 0.3f, dark(c, 0.55f)) }
+                val w = u * 9f
+                gear(-130f, 0f, 50f, w, Pal.hex("#f0552f")); p.circle(x(-34f), y(0f), 9f, Pal.hex("#f2d79a"))
+                gear(62f, 0f, 50f, if (on) w else 4.5f, if (on) GREEN else Pal.hex("#4d6b86"))
+                gear(Kit.lerp(120f, -34f, k), Kit.lerp(100f, 0f, k), 38f, if (on) -w * 1.3f + 0.35f else 0f, Pal.hex("#e6c05a"))
+                if (on) glow(62f, 0f, 100f, mv(u, 0.5f, 0.64f))
+                finger(Kit.lerp(120f, -34f, k), Kit.lerp(108f, 8f, k), if (u in 0.16f..0.5f) 1f else 0f)
+            }
+            LevelType.FLOOR -> {
+                val a = mv(u, 0.22f, 0.4f); val b = mv(u, 0.58f, 0.74f); val s = 62f
+                for (i in 0..3) { val on = a * 3f >= i - 0.1f; p.rrect(x(-124f + i * s) - 28f, y(-60f) - 28f, 56f, 56f, 6f, if (on) Pal.hex("#2fb9d6") else Pal.hex("#a89f92")) }
+                for (i in 1..2) { val on = b * 2f >= i - 0.1f; p.rrect(x(-124f + 3 * s) - 28f, y(-60f + i * s) - 28f, 56f, 56f, 6f, if (on) Pal.hex("#2fb9d6") else Pal.hex("#a89f92")) }
+                val cx = -124f + 3 * s * a; val cy = -60f + 2 * s * b
+                p.circle(x(cx) + 2f, y(cy) + 4f, 24f, Pal.hex("#14506e"), 0.5f); p.circle(x(cx), y(cy), 24f, Pal.hex("#7be0f2")); p.circle(x(cx) - 7f, y(cy) - 8f, 7f, Pal.WHITE, 0.8f)
+                if (u < 0.5f) { val f = mv(u, 0.1f, 0.24f); finger(Kit.lerp(-70f, 30f, f), 60f, if (u in 0.06f..0.26f) 1f else 0f) } else { val f = mv(u, 0.46f, 0.6f); finger(-40f, Kit.lerp(10f, 96f, f), if (u in 0.5f..0.62f) 1f else 0f) }
             }
             LevelType.CANAL -> {
                 val k = mv(u, 0.34f, 0.46f); val on = mv(u, 0.5f, 0.78f)
