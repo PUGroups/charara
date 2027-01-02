@@ -324,8 +324,8 @@ class PuzzlesTest {
 
     @Test fun theWholeCampaignIsInOrderAndUnlocksOneByOne() {
         val camp = Campaign(data.levels)
-        assertEquals(2000, data.levels.size)
-        for (ch in 0 until 24) assertEquals(if (ch < 22) 83 else 87, camp.chapterSize(ch))
+        assertEquals(2072, data.levels.size)
+        for (ch in 0 until 24) assertEquals(if (ch < 22) 86 else 90, camp.chapterSize(ch))
         val s = Store()
         assertTrue(camp.unlocked(s, 0))
         assertFalse(camp.unlocked(s, 1))
