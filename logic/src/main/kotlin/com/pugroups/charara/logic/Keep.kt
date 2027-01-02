@@ -78,6 +78,10 @@ object Keep {
             LevelType.TOWER -> TowerCfg.of(r).let { listOf(it.n, it.rows, it.colors, it.gaps, it.more, it.spare, it.seed) }
             LevelType.SAND -> SandCfg.of(r).let { listOf(it.colors, it.rocks, it.grey, it.cross, it.need, it.seed) }
             LevelType.PORT -> PortCfg.of(r).let { listOf(it.half, it.high, it.piles, it.boxes, it.heavy, it.lean, it.spare, it.seed) }
+            LevelType.HEAP -> HeapCfg.of(r).let { listOf(it.kinds, it.threes, it.mix, it.tray, it.seed) }
+            LevelType.TILT -> TiltCfg.of(r).let { listOf(it.w, it.h, it.walls, it.holes, it.keys, it.far, it.balls, it.seed) }
+            LevelType.BRIDGE -> BridgeCfg.of(r).let { listOf(it.gap, it.up, it.down, it.rock, it.load, it.spare, it.tries, it.seed) }
+            LevelType.SHADE -> ShadeCfg.of(r).let { listOf(it.w, it.d, it.h, it.shut, it.spare, it.seed) }
             else -> emptyList()
         }
         return (made.joinToString("|") + "#" + level.type.name + VERSION).hashCode()

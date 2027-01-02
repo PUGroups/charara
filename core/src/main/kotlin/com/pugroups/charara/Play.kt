@@ -10,6 +10,10 @@ import com.pugroups.charara.logic.CanalCfg
 import com.pugroups.charara.logic.CogCfg
 import com.pugroups.charara.logic.FloorCfg
 import com.pugroups.charara.logic.PortCfg
+import com.pugroups.charara.logic.HeapCfg
+import com.pugroups.charara.logic.TiltCfg
+import com.pugroups.charara.logic.BridgeCfg
+import com.pugroups.charara.logic.ShadeCfg
 import com.pugroups.charara.logic.PotCfg
 import com.pugroups.charara.logic.SandCfg
 import com.pugroups.charara.logic.TowerCfg
@@ -167,6 +171,10 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.TOWER -> TowerView(api, TowerCfg.of(level.ref))
     LevelType.SAND -> SandView(api, SandCfg.of(level.ref))
     LevelType.PORT -> PortView(api, PortCfg.of(level.ref))
+    LevelType.HEAP -> HeapView(api, HeapCfg.of(level.ref))
+    LevelType.TILT -> TiltView(api, TiltCfg.of(level.ref))
+    LevelType.BRIDGE -> BridgeView(api, BridgeCfg.of(level.ref))
+    LevelType.SHADE -> ShadeView(api, ShadeCfg.of(level.ref))
 }
 
 /** One kind of level. Draws itself below the header and handles its own taps. */
