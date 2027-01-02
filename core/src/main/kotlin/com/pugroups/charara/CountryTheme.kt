@@ -88,7 +88,7 @@ internal object Themes {
         c("#f2deac"), c("#2b98c4"), c("#38b9d0"), c("#9ae4e8"),
         c("#fdf0cb"), c("#d1b176"),
         RiverSpec(4, 14f, 42f, 4.0f, true, false), c("#52b6d6"), c("#cfe2a0"),
-        listOf(LmSpec("sham.sidon", 0f, -1, true), LmSpec("sham.krak", 0.24f, 1), LmSpec("sham.palmyra", 0.40f, -1), LmSpec("sham.aleppo", 0.68f, 1)),
+        listOf(LmSpec("sham.arwad", 0f, -1, true), LmSpec("sham.krak", 0.24f, 1), LmSpec("sham.palmyra", 0.40f, -1), LmSpec("sham.aleppo", 0.68f, 1)),
         "sham.umayyadTop",
         listOf(PropW(Props.CEDAR, 16), PropW(Props.OLIVE, 14), PropW(Props.PINE, 8), PropW(Props.ROUND, 6), PropW(Props.BUSH, 8),
             PropW(Props.ROCK, 8), PropW(Props.FLOWERS, 6), PropW(Props.CYPRESS, 6), PropW(Props.HOUSES, 6), PropW(Props.AGAVE, 3)),

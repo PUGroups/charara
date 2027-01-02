@@ -2,28 +2,23 @@ package com.pugroups.charara
 
 import com.badlogic.gdx.graphics.Color
 
-/** The landmarks of the Levant map: the sea castle of Sidon, the Krak, Palmyra, the Umayyad mosque, the Dome of the Rock. */
+/** The landmarks of the Levant map: the island of Arwad, the Krak, Palmyra, the Umayyad mosque, the Dome of the Rock. */
 internal object LandmarksSham {
     private val LS = Color.valueOf("#e4d9bd")
     private val LS_SH = Color.valueOf("#c3b595")
     private val PAL = Color.valueOf("#ecd3a8")
     private val PAL_SH = Color.valueOf("#cdb084")
 
-    /** The sea castle of Sidon: a fort on a rock in the harbour, joined to the shore by a causeway on arches. */
-    fun seaCastle(p: Painter, bx: Float, by: Float) {
-        // rocks and foam round the islet
-        p.ellipse(bx + 20f, by + 8f, 108f, 20f, K.SHALLOW_IN, 0.5f)
-        p.ellipse(bx + 20f, by + 6f, 96f, 14f, K.FOAM, 0.6f)
-        p.ellipse(bx + 20f, by + 3f, 84f, 10f, K.CLIFF_M)
-        // the causeway: a row of arches going to the left
-        val y0 = by - 8f
-        p.rect(bx - 182f, y0 - 14f, 120f, 14f, LS)
-        p.rect(bx - 182f, y0 - 14f, 120f, 4f, K.STONE)
-        for (i in 0..4) {
-            Arch.roundOpen(p, bx - 168f + i * 24f, y0, 16f, 15f, K.RIVER_D)
-            p.rect(bx - 176f + i * 24f - 3f, y0 - 3f, 22f, 3f, K.RIVER_D)
-        }
-        p.rect(bx - 182f, y0 - 20f, 120f, 5f, LS_SH)
+    /** Arwad, the island off Tartus: a fort over the white houses of fishermen, with boats lying round it. */
+    fun arwad(p: Painter, bx: Float, by: Float) {
+        // the island in its foam
+        p.ellipse(bx - 10f, by + 8f, 168f, 22f, K.SHALLOW_IN, 0.5f)
+        p.ellipse(bx - 10f, by + 6f, 152f, 16f, K.FOAM, 0.6f)
+        p.ellipse(bx - 10f, by + 3f, 140f, 12f, K.CLIFF_M)
+        // houses in two rows, the far ones higher
+        for (i in 0..8) { val x = bx - 138f + i * 29f; val h = 24f + (i * 7 % 4) * 5f
+            p.rect(x, by - 12f - h, 25f, h, LS); p.rect(x + 17f, by - 12f - h, 8f, h, LS_SH); p.rect(x - 1f, by - 14f - h, 27f, 3.5f, K.STONE)
+            Arch.window(p, x + 6f, by - h + 2f, 5f, 9f, K.DARK, false) }
         // the fort: two towers with a wall between them
         Arch.box(p, bx - 40f, by - 54f, 106f, 54f, LS, LS_SH, 26f)
         Arch.merlons(p, bx - 40f, by - 54f, 106f, 7, 9f, LS, LS_SH)
@@ -41,6 +36,15 @@ internal object LandmarksSham {
         // the flag of the harbour
         p.line(bx - 32f, by - 114f, bx - 32f, by - 148f, 2.4f, K.WOOD_D)
         p.quad(bx - 32f, by - 148f, bx - 8f, by - 142f, bx - 32f, by - 132f, bx - 32f, by - 132f, K.RED_ROOF, K.RED_ROOF_L, K.RED_ROOF, K.RED_ROOF)
+        for (i in 0..7) { val x = bx - 142f + i * 35f; if (i == 4) continue; val h = 15f + (i * 5 % 3) * 5f
+            p.rect(x, by - h, 30f, h, LS); p.rect(x + 21f, by - h, 9f, h, LS_SH); p.rect(x - 1f, by - h - 2f, 32f, 3.5f, K.STONE)
+            p.rect(x + 7f, by - h + 6f, 6f, h - 6f, K.WOOD_D) }
+        for ((dx, dy, d) in listOf(Triple(-150f, 15f, 1f), Triple(118f, 17f, -1f))) {
+            val x = bx + dx; val y = by + dy
+            p.quad(x - 20f, y - 7f, x + 20f, y - 7f, x + 12f, y + 3f, x - 12f, y + 3f, K.WOOD_D, K.WOOD_D, K.WOOD_D, K.WOOD_D)
+            p.line(x, y - 7f, x, y - 42f, 2.2f, K.WOOD_D)
+            p.quad(x + 2f * d, y - 41f, x + 20f * d, y - 13f, x + 2f * d, y - 11f, x + 2f * d, y - 11f, K.WHITE, K.STONE, K.WHITE, K.WHITE)
+        }
     }
 
     /** Krak des Chevaliers: the great crusader castle on its hill, two rings of walls and the round towers of the keep. */

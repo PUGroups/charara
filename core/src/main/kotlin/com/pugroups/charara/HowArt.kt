@@ -38,6 +38,9 @@ internal object HowArt {
         LevelType.CUBES -> "المس مكعبًا طريق سهمه خالٍ ليطير. اسحب لتدير الكتلة." to "خمس صدمات تُفقدك قلبًا."
         LevelType.WOOL -> "المس خيطًا لينتقل إلى صندوق لونه، ثلاثة خيوط لكل صندوق." to "الأوتاد قليلة، فابدأ بلون الصندوق المفتوح."
         LevelType.TILES -> "المس البلاطات المكشوفة، وثلاث متشابهات تختفي." to "لا تدع الشريط يمتلئ."
+        LevelType.GOODS -> "انقل البضائع بين الرفوف، وثلاث متشابهات على رف واحد تُباع." to "عدد الحركات محدود، فلا تملأ كل الأماكن."
+        LevelType.LIGHT -> "المس مرآة لتديرها، وأوصل الضوء إلى الفوانيس بألوانها." to "لونان معًا يصنعان لونًا جديدًا، وعدد التدويرات محدود."
+        LevelType.CANAL -> "المس الحجر ليدور، وأوصل ماء النبع إلى كل الأزهار." to "كل زهرة تريد ماء لونها، وعدد التدويرات محدود."
     }
 
     private val RED = Pal.hex("#e5533f"); private val BLUE = Pal.hex("#3f86ee"); private val GREEN = Pal.hex("#43b85c")
@@ -255,6 +258,45 @@ internal object HowArt {
                 rope(150f, -85f, 0f, 85f, GREEN); rope(-150f, -85f, ex, ey - 40f * sin(k * PI.toFloat()), RED)
                 glow(-150f, 0f, 150f, 0.5f * sin(mv(u, 0.6f, 0.9f) * PI.toFloat()))
                 finger(ex, ey - 40f * sin(k * PI.toFloat()), if (u in 0.2f..0.58f) 1f else 0f)
+            }
+            LevelType.GOODS -> {
+                val k = mv(u, 0.26f, 0.5f); val go = mv(u, 0.62f, 0.78f)
+                for (r in 0..1) { p.rrect(x(-210f), y(-20f + r * 132f), 420f, 16f, 6f, WOOD); p.rrect(x(-210f), y(-4f + r * 132f), 420f, 6f, 3f, dark(WOOD, 0.6f)) }
+                fun jar(jx: Float, jy: Float, c: Color, s: Float) { if (s <= 0.02f) return; p.rrect(x(jx) - 30f * s, y(jy) - 84f * s, 60f * s, 84f * s, 18f * s, dark(c, 0.7f)); p.rrect(x(jx) - 30f * s, y(jy) - 84f * s, 50f * s, 80f * s, 16f * s, c); p.rrect(x(jx) - 20f * s, y(jy) - 98f * s, 40f * s, 18f * s, 6f * s, CREAM) }
+                jar(-140f, -20f, GREEN, 1f - go); jar(-60f, -20f, GREEN, 1f - go); jar(60f, 112f, RED, 1f); jar(150f, -20f, BLUE, 1f)
+                jar(Kit.lerp(-100f, 20f, k), Kit.lerp(112f, -20f, k) - 30f * sin(k * PI.toFloat()), GREEN, 1f - go)
+                if (go > 0f && go < 1f) glow(-60f, -60f, 130f, sin(go * PI.toFloat()))
+                finger(Kit.lerp(-100f, 20f, k), Kit.lerp(70f, -62f, k), if (u in 0.18f..0.52f) 1f else 0f)
+            }
+            LevelType.LIGHT -> {
+                val k = mv(u, 0.36f, 0.48f); val on = mv(u, 0.5f, 0.66f)
+                p.rrect(x(-235f), y(66f), 50f, 50f, 12f, Pal.hex("#8a6a2c")); p.circle(x(-190f), y(91f), 14f, YEL)
+                p.line(x(-180f), y(91f), x(40f), y(91f), 9f, YEL, 0.95f)
+                if (on > 0f) p.line(x(40f), y(91f), x(40f), y(91f - 150f * on), 9f, YEL, 0.95f)
+                val a = Math.toRadians((-45.0 + 90.0 * (1 - k)))
+                val mx = cos(a).toFloat() * 42f; val my = sin(a).toFloat() * 42f
+                p.circle(x(40f), y(91f), 24f, Pal.hex("#8a6a2c")); p.line(x(40f) - mx, y(91f) - my, x(40f) + mx, y(91f) + my, 11f, Pal.hex("#dff3ff"))
+                glow(40f, -86f, 90f, on)
+                p.rrect(x(40f) - 26f, y(-120f), 52f, 62f, 16f, Pal.hex("#8a6a2c")); p.rrect(x(40f) - 18f, y(-112f), 36f, 46f, 12f, if (on > 0.9f) YEL else Pal.hex("#5c5230"))
+                val f = mv(u, 0.08f, 0.28f)
+                finger(Kit.lerp(200f, 46f, f), Kit.lerp(-20f, 98f, f), press(u, 0.34f))
+            }
+            LevelType.CANAL -> {
+                val k = mv(u, 0.34f, 0.46f); val on = mv(u, 0.5f, 0.78f)
+                val water = Pal.hex("#35c4e8"); val stone = Pal.hex("#b9a98a"); val bed = Pal.hex("#5d5340")
+                for (i in -1..1) p.rrect(x(i * 120f) - 57f, y(-57f), 114f, 114f, 14f, stone)
+                fun arm(ax: Float, ay: Float, bx: Float, by: Float, c: Color, w: Float) = Kit.capsule(p, x(ax), y(ay), x(bx), y(by), w, c)
+                arm(-120f, 0f, -66f, 0f, bed, 38f); arm(66f, 0f, 120f, 0f, bed, 38f)
+                val a = PI / 2 * (1 - k); val dx = cos(a).toFloat() * 54f; val dy = sin(a).toFloat() * 54f
+                arm(-dx, -dy, dx, dy, bed, 38f)
+                arm(-120f, 0f, -66f, 0f, water, 26f)
+                if (on > 0f) arm(-66f, 0f, Kit.lerp(-60f, 120f, on), 0f, water, 26f)
+                p.circle(x(-120f), y(0f), 30f, water); p.circle(x(-120f), y(0f), 12f, Pal.WHITE, 0.8f)
+                val s = 8f + 16f * mv(u, 0.76f, 0.88f)
+                for (i in 0..5) { val b = PI / 3 * i; p.circle(x(120f) + cos(b).toFloat() * s, y(0f) + sin(b).toFloat() * s, s * 0.7f, RED) }
+                p.circle(x(120f), y(0f), s * 0.6f, YEL)
+                val f = mv(u, 0.08f, 0.26f)
+                finger(Kit.lerp(190f, 0f, f), Kit.lerp(110f, 8f, f), press(u, 0.32f))
             }
             LevelType.BANDS, LevelType.WOOL, LevelType.TILES -> tray(p, type, u, ::x, ::y, ::finger, ::glow)
         }

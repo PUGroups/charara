@@ -18,7 +18,7 @@ internal object LandmarkBounds {
         "egypt.azhar" to floatArrayOf(-120f, 119f, -242f, -1f),
         "egypt.citadel" to floatArrayOf(-159f, 158f, -278f, -1f),
         "egypt.pyramids" to floatArrayOf(-230f, 229f, -144f, 25f),
-        "sham.sidon" to floatArrayOf(-182f, 127f, -148f, 27f),
+        "sham.arwad" to floatArrayOf(-182f, 127f, -148f, 27f),
         "sham.krak" to floatArrayOf(-162f, 175f, -276f, 21f),
         "sham.palmyra" to floatArrayOf(-179f, 234f, -130f, 10f),
         "sham.aleppo" to floatArrayOf(-232f, 231f, -251f, 20f),

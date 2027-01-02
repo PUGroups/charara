@@ -283,7 +283,8 @@ class Store {
             }
             for (k in o["own"].keys) {
                 val x = o["own"][k].raw
-                if (x is String) s.own[k] = x
+                // the map of Syria has Arwad where the sea castle of Sidon stood
+                if (x is String) s.own[k.replace("sham.sidon", "sham.arwad")] = x
             }
             for (a in o["areas"].list) (a.raw as? String)?.let { s.areas.add(it) }
             s.spent = maxOf(0, o["spent"].int(0))

@@ -18,7 +18,7 @@ internal object Landmarks {
         "egypt.azhar" to LandmarksEgypt::alAzhar,
         "egypt.citadel" to LandmarksEgypt::citadel,
         "egypt.pyramids" to LandmarksEgypt::pyramids,
-        "sham.sidon" to LandmarksSham::seaCastle,
+        "sham.arwad" to LandmarksSham::arwad,
         "sham.krak" to LandmarksSham::krak,
         "sham.palmyra" to LandmarksSham::palmyra,
         "sham.aleppo" to LandmarksSham::aleppo,
