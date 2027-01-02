@@ -3,8 +3,8 @@ package com.pugroups.charara.logic
 /** The size of a canal level: `springs` springs (each with water of its own colour), `holes` cells of grass, `fixed` stones that lie right and cannot be turned, and spare turns in hundredths. */
 class CanalCfg(val w: Int, val h: Int, val springs: Int, val holes: Int, val fixed: Int, val spare: Int, val seed: Int) {
     companion object {
-        const val COUNT = 48
-        fun of(ref: Int): CanalCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, 6100 + r * 97) }
+        const val COUNT = 69
+        fun of(ref: Int): CanalCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), 6100 + r * 97) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): CanalCfg {

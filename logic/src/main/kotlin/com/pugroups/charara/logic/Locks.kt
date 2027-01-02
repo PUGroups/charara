@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class LockCfg(val rings: Int, val steps: Int, val links: Int, val least: Int, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.LOCK.size
-        fun of(ref: Int): LockCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.LOCK[r]) }
+        fun of(ref: Int): LockCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.LOCK[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): LockCfg = LockCfg(if (k < 6) 3 else if (k < 26) 4 else 5, if (k < 14) 6 else 8,

@@ -11,3 +11,4 @@ android/libs/
 captures/
 *.apk
 *.aab
+assets/crash.txt

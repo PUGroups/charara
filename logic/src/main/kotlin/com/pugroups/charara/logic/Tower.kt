@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class TowerCfg(val n: Int, val rows: Int, val colors: Int, val gaps: Int, val more: Int, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.TOWER.size
-        fun of(ref: Int): TowerCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.TOWER[r]) }
+        fun of(ref: Int): TowerCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.TOWER[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): TowerCfg = TowerCfg(if (k < 6) 6 else if (k < 20) 7 else 8, if (k < 5) 3 else if (k < 26) 4 else 5, if (k < 12) 6 else if (k < 30) 5 else 4,

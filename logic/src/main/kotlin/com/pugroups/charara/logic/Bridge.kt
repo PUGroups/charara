@@ -7,7 +7,7 @@ import kotlin.math.hypot
 class BridgeCfg(val gap: Int, val up: Int, val down: Int, val rock: Boolean, val load: Int, val spare: Int, val tries: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.BRIDGE.size
-        fun of(ref: Int): BridgeCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.BRIDGE[r]) }
+        fun of(ref: Int): BridgeCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.BRIDGE[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): BridgeCfg {

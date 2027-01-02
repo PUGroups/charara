@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class LightCfg(val w: Int, val h: Int, val beams: Int, val mirrors: Int, val split: Int, val walls: Int, val turns: Int, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.LIGHT.size
-        fun of(ref: Int): LightCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.LIGHT[r]) }
+        fun of(ref: Int): LightCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.LIGHT[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): LightCfg = LightCfg(

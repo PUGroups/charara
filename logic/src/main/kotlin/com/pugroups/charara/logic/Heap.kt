@@ -6,7 +6,7 @@ class HeapCfg(val kinds: Int, val threes: Int, val mix: Int, val tray: Int, val 
         /** How many more places can be bought. */
         const val MORE = 2
         val COUNT = GameBoards.HEAP.size
-        fun of(ref: Int): HeapCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.HEAP[r]) }
+        fun of(ref: Int): HeapCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.HEAP[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): HeapCfg = HeapCfg(minOf(14, 4 + k * 11 / 47), 5 + k * 19 / 47, if (k < 6) 1 else if (k < 20) 2 else 3, if (k < 30) 6 else 5, seed)

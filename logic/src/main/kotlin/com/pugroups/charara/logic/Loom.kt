@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class LoomCfg(val w: Int, val h: Int, val colors: Int, val mirror: Boolean, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.LOOM.size
-        fun of(ref: Int): LoomCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.LOOM[r]) }
+        fun of(ref: Int): LoomCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.LOOM[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): LoomCfg = LoomCfg(if (k < 3) 3 else if (k < 9) 4 else if (k < 20) 5 else if (k < 34) 6 else 7, if (k < 2) 3 else if (k < 7) 4 else if (k < 14) 5 else if (k < 26) 6 else if (k < 40) 7 else 8,
