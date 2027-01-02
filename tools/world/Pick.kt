@@ -3,7 +3,7 @@ import com.pugroups.charara.logic.*
 /**
  * Chooses the seeds of GameBoards.kt: every board is laid at the first try (so a phone opens it at once), and a simple player loses it about as often as wanted.
  *
- *     Pick.kt goods|light|floor|lock|cogs|loom|tower|pot|port|sand
+ *     Pick.kt goods|light|floor|lock|cogs|loom|tower|pot|port|sand|shade|heap|tilt|bridge
  */
 private fun goods(p: GoodsPuzzle, plays: Int): Int {
     var lost = 0
@@ -141,6 +141,34 @@ private fun port(p: PortPuzzle, plays: Int): Int {
     return lost * 100 / plays
 }
 
+/** He builds where both walls still want it, one cube after the other. */
+private fun shade(p: ShadePuzzle, plays: Int): Int {
+    var lost = 0; val rng = Rng(5); val w = p.cfg.w
+    repeat(plays) {
+        val g = ShadeGame(p); var idle = 0
+        while (!g.won && !g.lost && idle < 60) {
+            fun want(c: Int) = minOf(p.back[c % w], p.side[c / w])
+            val can = g.tall.indices.filter { g.can(it) && g.tall[it] < want(it) }
+            if (can.isEmpty()) { idle++; val t = g.tall.indices.filter { g.tall[it] > 0 }; if (t.isEmpty()) break; val c = t[rng.int(t.size)]; while (g.take(c)) { }; continue }
+            val c = can.maxByOrNull { c -> (if (p.back[c % w] == p.side[c / w]) 2.0 else 0.0) + (if (g.back(c % w) < p.back[c % w]) 1.0 else 0.0) + (if (g.side(c / w) < p.side[c / w]) 1.0 else 0.0) + (if (g.tall[c] > 0) 3.0 else 0.0) + rng.next() * 3.2 }!!
+            while (g.tall[c] < want(c) && g.add(c)) { }
+        }
+        if (!g.won) lost++
+    }
+    return lost * 100 / plays
+}
+/** He takes what makes three with what lies open, and otherwise something that lies on top. */
+private fun heap(p: HeapPuzzle, plays: Int): Int {
+    var lost = 0; val rng = Rng(5)
+    repeat(plays) {
+        val g = HeapGame(p)
+        while (!g.won && !g.lost) { val open = p.things.indices.filter { g.free(it) }; if (open.isEmpty()) break
+            val i = open.maxByOrNull { i -> val k = p.things[i].kind; val n = g.tray.count { p.things[it].kind == k }; val see = open.count { p.things[it].kind == k }; (if (n + see >= 3) 4.0 + n * 2 else n * 1.0) + rng.next() * 5 }!!; g.take(i) }
+        if (!g.won) lost++
+    }
+    return lost * 100 / plays
+}
+
 /** Lays board k with this seed and lets the player try it: how often he loses, and a note; null when the seed is of no use. */
 private fun trial(game: String, k: Int, seed: Int): Pair<Int, String>? = when (game) {
     "goods" -> GoodsGen.attempt(GoodsCfg.plan(k, seed), Rng(seed))?.let { goods(it, 60) to "${it.solution.size}/${it.moves}" }
@@ -151,6 +179,11 @@ private fun trial(game: String, k: Int, seed: Int): Pair<Int, String>? = when (g
     "port" -> Ports.attempt(PortCfg.plan(k, seed), Rng(seed))?.let { port(it, 60) to "${it.tons.toList()} lean ${it.cfg.lean} moves ${it.moves}" }
     // the ways must work; digging straight down must not, except at the start. The winding of the ways tells how hard it is
     "sand" -> Sands.attempt(SandCfg.plan(k, seed), Rng(seed))?.let { p -> if (!Sands.proves(p) || (k > 4 && Sands.proves(p, true))) null else p.way.sumOf { w -> (1 until w.size).count { w[it] % SandGame.W != w[it - 1] % SandGame.W } } to "${p.way.size} ways" }
+    "shade" -> Shades.attempt(ShadeCfg.plan(k, seed), Rng(seed))?.let { shade(it, 100) to "${it.cubes}/${it.moves}" }
+    "heap" -> Heaps.attempt(HeapCfg.plan(k, seed), Rng(seed))?.let { heap(it, 60) to "${it.things.size} things" }
+    // how many holes lie beside the way, and how long it is
+    "tilt" -> Tilts.attempt(TiltCfg.plan(k, seed), Rng(seed))?.let { p -> val s = Tilts.drive(p); if (s < 0f) null else p.way.size + p.hole.count { it } to "${p.way.size} cells $s s" }
+    "bridge" -> Bridges.attempt(BridgeCfg.plan(k, seed), Rng(seed))?.let { p -> p.solution.size * 3 to "${p.solution.size} beams gap ${p.cfg.gap} load ${p.cfg.load}" }
     "lock" -> Locks.attempt(LockCfg.plan(k, seed), Rng(seed))?.let { lock(it, 200) to "${it.least}/${it.turns}" }
     "cogs" -> Cogs.attempt(CogCfg.plan(k, seed), Rng(seed))?.let { cogs(it, 100) to "${it.least}/${it.moves} tray ${it.tray.size} pegs ${it.pegs.size}" }
     else -> Loom.attempt(LoomCfg.plan(k, seed), Rng(seed))?.let { loom(it, 200) to "${it.solution.size}/${it.threads}" }
