@@ -298,7 +298,7 @@ internal class Solid(private val ui: Ui) : Disposable {
 
     private fun one(gl: GL20, s: ShaderProgram, c: Cmd) {
         s.setUniformMatrix("u_model", c.m)
-        s.setUniformMatrix("u_nor", n3.set(c.m).inv().transpose())
+        s.setUniformMatrix("u_nor", n3.set(c.m).let { if (it.det() == 0f) it.idt() else it.inv().transpose() }) // a thing of no size has no normals
         s.setUniformf("u_tint", c.tint.r, c.tint.g, c.tint.b, c.alpha)
         s.setUniformf("u_fx", c.glow, if (c.glass) 1f else 0f, if (c.clip) 1f else 0f, 0f)
         if (c.clip) {

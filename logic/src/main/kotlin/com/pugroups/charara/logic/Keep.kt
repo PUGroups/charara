@@ -82,7 +82,7 @@ object Keep {
             LevelType.TILT -> TiltCfg.of(r).let { listOf(it.w, it.h, it.walls, it.holes, it.keys, it.far, it.balls, it.seed) }
             LevelType.BRIDGE -> BridgeCfg.of(r).let { listOf(it.gap, it.up, it.down, it.rock, it.load, it.spare, it.tries, it.seed) }
             LevelType.SHADE -> ShadeCfg.of(r).let { listOf(it.w, it.d, it.h, it.shut, it.spare, it.seed) }
-            else -> emptyList()
+            else -> if (Lands.has(level.type)) Lands.of(level.type, r).let { it.start.toList() + it.way + it.budget } else if (Live.has(level.type)) listOf(r) else emptyList()
         }
         return (made.joinToString("|") + "#" + level.type.name + VERSION).hashCode()
     }

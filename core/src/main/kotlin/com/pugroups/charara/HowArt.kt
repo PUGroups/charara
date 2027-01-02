@@ -53,6 +53,7 @@ internal object HowArt {
         LevelType.SHADE -> "ابنِ أبراجًا يملأ ظلها الرسم على الجدارين معًا." to "كل برج يُلقي ظله على الجدارين، والمكعبات معدودة. اسحب لتدير الساحة."
         LevelType.FLOOR -> "اسحب بإصبعك لتتدحرج الكرة حتى الجدار وتلوّن طريقها." to "لوّن كل البلاط قبل أن تنتهي الدحرجات."
         LevelType.CANAL -> "المس الحجر ليدور، وأوصل ماء النبع إلى كل الأزهار." to "كل زهرة تريد ماء لونها، وعدد التدويرات محدود."
+        else -> LandHow.of(t).let { it.words to it.rule }
     }
 
     private val RED = Pal.hex("#e5533f"); private val BLUE = Pal.hex("#3f86ee"); private val GREEN = Pal.hex("#43b85c")
@@ -441,6 +442,7 @@ internal object HowArt {
                 finger(Kit.lerp(190f, 0f, f), Kit.lerp(110f, 8f, f), press(u, 0.32f))
             }
             LevelType.BANDS, LevelType.WOOL, LevelType.TILES -> tray(p, type, u, ::x, ::y, ::finger, ::glow)
+            else -> How(p, cx, cy, u).let { h -> LandHow.of(type).how(h) }
         }
     }
 
