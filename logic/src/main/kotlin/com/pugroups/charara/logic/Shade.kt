@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class ShadeCfg(val w: Int, val d: Int, val h: Int, val shut: Int, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.SHADE.size
-        fun of(ref: Int): ShadeCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.SHADE[r]) }
+        fun of(ref: Int): ShadeCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.SHADE[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): ShadeCfg = ShadeCfg(if (k < 5) 3 else if (k < 20) 4 else if (k < 38) 5 else 6, if (k < 9) 3 else if (k < 28) 4 else 5, if (k < 4) 2 else if (k < 16) 3 else if (k < 34) 4 else 5,

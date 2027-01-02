@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class CogCfg(val w: Int, val h: Int, val chain: Int, val ends: Int, val more: Int, val pegs: Int, val turning: Boolean, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.COGS.size
-        fun of(ref: Int): CogCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.COGS[r]) }
+        fun of(ref: Int): CogCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.COGS[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): CogCfg = CogCfg(if (k < 6) 10 else if (k < 20) 12 else 14, if (k < 6) 10 else if (k < 20) 13 else 15,

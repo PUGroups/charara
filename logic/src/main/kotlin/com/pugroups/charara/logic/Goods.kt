@@ -9,7 +9,7 @@ class GoodsCfg(val cols: Int, val shelves: Int, val kinds: Int, val threes: Int,
         /** How many more shelves can be bought. */
         const val MORE = 1
         val COUNT = GameBoards.GOODS.size
-        fun of(ref: Int): GoodsCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.GOODS[r]) }
+        fun of(ref: Int): GoodsCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.GOODS[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): GoodsCfg {

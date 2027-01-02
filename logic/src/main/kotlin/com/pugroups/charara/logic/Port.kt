@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class PortCfg(val half: Int, val high: Int, val piles: Int, val boxes: Int, val heavy: Int, val lean: Int, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.PORT.size
-        fun of(ref: Int): PortCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.PORT[r]) }
+        fun of(ref: Int): PortCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.PORT[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): PortCfg { val boxes = 3 + k * 7 / 47; val heavy = 3 + k * 6 / 47

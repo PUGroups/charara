@@ -7,7 +7,7 @@ import kotlin.math.sqrt
 class TiltCfg(val w: Int, val h: Int, val walls: Int, val holes: Int, val keys: Int, val far: Int, val balls: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.TILT.size
-        fun of(ref: Int): TiltCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.TILT[r]) }
+        fun of(ref: Int): TiltCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.TILT[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): TiltCfg = TiltCfg(if (k < 6) 5 else if (k < 20) 6 else 7, if (k < 6) 7 else if (k < 20) 8 else 10, 26 + k * 14 / 47, 2 + k * 14 / 47, if (k < 8) 0 else if (k < 20) 1 else if (k < 36) 2 else 3,

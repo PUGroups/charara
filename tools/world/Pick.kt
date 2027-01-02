@@ -192,18 +192,21 @@ private fun trial(game: String, k: Int, seed: Int): Pair<Int, String>? = when (g
 fun main(a: Array<String>) {
     val seeds = ArrayList<Int>()
     val game = a[0]
-    for (k in 0 until 48) {
+    // the second argument: the first board to choose (48 and up: those of the last seven countries)
+    val from = a.getOrNull(1)?.toInt() ?: 0
+    for (ref in from until (if (from < 48) 48 else 69)) {
+        val k = GameBoards.hard(ref)
         val want = if (game == "sand") 6 + k * 34 / 47 else (if (game == "goods") 5 else 8) + k * (if (game == "goods" || game == "light") 75 else 60) / 47
         var best = 0; var miss = 999; var note = ""
-        var found = 0; var seed = 1000 + k * 1000
-        while (found < (if (game == "goods") 10 else if (game == "sand") 7 else 24) && seed < 2000000) {
+        var found = 0; var seed = 1000 + ref * 1000 + (if (ref < 48) 0 else 3000000)
+        while (found < (if (game == "goods") 10 else if (game == "sand") 7 else 24) && seed < 5000000) {
             seed += 7
             val r = trial(game, k, seed) ?: continue
             found++
             val d = kotlin.math.abs(r.first - want)
             if (d < miss) { miss = d; best = seed; note = "lost ${r.first} (want $want) ${r.second}" }
         }
-        seeds.add(best); println("$k $best $note")
+        seeds.add(best); println("$ref $best $note")
     }
     println(seeds.joinToString(", "))
 }

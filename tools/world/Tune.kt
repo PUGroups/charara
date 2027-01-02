@@ -187,6 +187,8 @@ private fun blocks(i: Int, t: Int): String {
 fun main(a: Array<String>) {
     val plan = File(a[0]).readLines().filter { it.isNotBlank() }.associate { l -> l.split(" ").let { it[0] to it.drop(1).map { x -> x.toInt() } } }
     val only = a.getOrNull(3)?.split(",")
+    // boards that come later start at another number, so that none is dealt twice
+    val off = a.getOrNull(4)?.toInt() ?: 0
     val out = File(a[1])
     // a second run may do some kinds only: the others stay as they were
     val had = HashMap<String, String>()
@@ -195,7 +197,7 @@ fun main(a: Array<String>) {
         if (only != null && kind !in only) return
         val began = System.nanoTime()
         val tiers = plan.getValue(kind)
-        had[kind] = each(tiers.size) { f(it, tiers[it]) }.joinToString(",", "[", "]")
+        had[kind] = each(tiers.size) { f(it + off, tiers[it]) }.joinToString(",", "[", "]")
         out.writeText(had.toSortedMap().entries.joinToString(",\n", "{\n", "\n}\n") { " \"${it.key}\": ${it.value}" })
         println("$kind ${tiers.size} in ${(System.nanoTime() - began) / 1000000000} s")
     }

@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class FloorCfg(val w: Int, val h: Int, val rolls: Int, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.FLOOR.size
-        fun of(ref: Int): FloorCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.FLOOR[r]) }
+        fun of(ref: Int): FloorCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.FLOOR[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): FloorCfg = FloorCfg(if (k < 3) 5 else if (k < 12) 6 else if (k < 26) 7 else if (k < 38) 8 else 9, if (k < 3) 6 else if (k < 12) 7 else if (k < 26) 9 else if (k < 38) 10 else 12,

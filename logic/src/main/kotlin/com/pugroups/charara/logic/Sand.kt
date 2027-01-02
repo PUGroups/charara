@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class SandCfg(val colors: Int, val rocks: Int, val grey: Int, val cross: Boolean, val need: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.SAND.size
-        fun of(ref: Int): SandCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.SAND[r]) }
+        fun of(ref: Int): SandCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.SAND[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): SandCfg = SandCfg(if (k < 2) 1 else if (k < 14) 2 else if (k < 38) 3 else 4, 1 + k / 12, if (k in 20..37) 1 else 0, k >= 6, 50 + k * 25 / 47, seed)

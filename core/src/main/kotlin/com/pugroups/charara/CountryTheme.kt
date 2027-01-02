@@ -383,9 +383,107 @@ internal object Themes {
         intArrayOf(4, 0, 3, 1, 2, 4, 0), 0
     )
 
+    val turkey = Theme(
+        "turkey", 9201, 3.1f,
+        c("#70c0ec"), c("#eef4ee"),
+        c("#a9b8c4"), c("#8da07e"), c("#ffffff"), 170f,
+        c("#c9d47a"), c("#9fca5e"), c("#7cba52"), c("#8fb856"), c("#d8cf86"),
+        c("#f5e6ba"), c("#2590c4"), c("#37b4d2"), c("#9ce4ea"),
+        c("#fdf0cb"), c("#cfae70"),
+        RiverSpec(4, 12f, 40f, 1.6f, true, false), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("turkey.galata", 0f, -1, true), LmSpec("turkey.cappadocia", 0.44f, 1)),
+        "turkey.blueMosque",
+        listOf(PropW(Props.CYPRESS, 14), PropW(Props.ROUND, 12), PropW(Props.OLIVE, 10), PropW(Props.PINE, 8), PropW(Props.BUSH, 10), PropW(Props.FLOWERS, 14), PropW(Props.HOUSES, 10), PropW(Props.ROCK, 5)),
+        intArrayOf(3, 3, 0, 1, 2, 4, 6), 0
+    )
+
+    val uzbekistan = Theme(
+        "uzbekistan", 9212, 1.2f,
+        c("#78c6ee"), c("#f6eed8"),
+        c("#c9b49a"), c("#a98f6c"), c("#ffffff"), 160f,
+        c("#ecd9a0"), c("#cfcf7c"), c("#a2c562"), c("#c9b76e"), c("#e6d294"),
+        c("#f3e4b4"), c("#3a9cc4"), c("#52bcd2"), c("#a8e6ea"),
+        c("#fdf0cb"), c("#c9a262"),
+        RiverSpec(5, 11f, 38f, 3.4f, true, false), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("uzbekistan.kalyan", 0f, -1, true), LmSpec("uzbekistan.khiva", 0.44f, 1)),
+        "uzbekistan.registan",
+        listOf(PropW(Props.ROUND, 18), PropW(Props.BUSH, 12), PropW(Props.FLOWERS, 12), PropW(Props.MUD, 12), PropW(Props.ROCK, 8), PropW(Props.AGAVE, 3), PropW(Props.ORANGE, 10), PropW(Props.REEDS, 5)),
+        intArrayOf(7, 7, 3, 0, 1, 6, 2), 1
+    )
+
+    val pakistan = Theme(
+        "pakistan", 9223, 5.0f,
+        c("#74c0ea"), c("#eef2ea"),
+        c("#b4bdc8"), c("#8b9c84"), c("#ffffff"), 250f,
+        c("#dbd48c"), c("#b0cc66"), c("#86be54"), c("#a4b860"), c("#dccb88"),
+        c("#f4e4b6"), c("#1f94c0"), c("#36b6cc"), c("#9ee6e6"),
+        c("#fdf0cb"), c("#c8a064"),
+        RiverSpec(3, 14f, 54f, 0.9f, false, true), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("pakistan.mohenjo", 0f, -1, true), LmSpec("pakistan.minar", 0.44f, 1)),
+        "pakistan.faisal",
+        listOf(PropW(Props.ROUND, 16), PropW(Props.PALM, 10), PropW(Props.BUSH, 12), PropW(Props.FLOWERS, 12), PropW(Props.ROCK, 10), PropW(Props.MUD, 8), PropW(Props.ORANGE, 10), PropW(Props.CYPRESS, 5)),
+        intArrayOf(7, 6, 0, 3, 5, 1, 2), 1
+    )
+
+    val indonesia = Theme(
+        "indonesia", 9234, 1.2f,
+        c("#68c0ee"), c("#e8f6f0"),
+        c("#86a894"), c("#5f8f68"), null, 190f,
+        c("#a6d070"), c("#80c256"), c("#5cae48"), c("#58a244"), c("#94cc64"),
+        c("#f8ecc6"), c("#1098c4"), c("#2cbcd2"), c("#a2eeec"),
+        c("#fdf0cb"), c("#c9a868"),
+        RiverSpec(4, 13f, 44f, 2.7f, false, true), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("indonesia.rumahGadang", 0f, -1, true, 0.78f), LmSpec("indonesia.terraces", 0.44f, 1)),
+        "indonesia.baiturrahman",
+        listOf(PropW(Props.PALM, 30), PropW(Props.ROUND, 16), PropW(Props.FLOWERS, 14), PropW(Props.BUSH, 12), PropW(Props.REEDS, 8), PropW(Props.HOUSES, 6), PropW(Props.ORANGE, 4), PropW(Props.ROCK, 4)),
+        intArrayOf(4, 0, 3, 1, 2, 5, 0), 1
+    )
+
+    val malaysia = Theme(
+        "malaysia", 9245, 4.7f,
+        c("#6ac0ee"), c("#e6f5f4"),
+        c("#8ab0a4"), c("#64966e"), null, 150f,
+        c("#a2ce6c"), c("#7cc054"), c("#58ac48"), c("#54a046"), c("#90c862"),
+        c("#f8ecc6"), c("#149cc6"), c("#30bed4"), c("#a4eeee"),
+        c("#fdf0cb"), c("#c8a666"),
+        RiverSpec(5, 12f, 40f, 4.0f, true, false), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("malaysia.putra", 0f, -1, true), LmSpec("malaysia.melaka", 0.44f, 1)),
+        "malaysia.petronas",
+        listOf(PropW(Props.PALM, 26), PropW(Props.ROUND, 22), PropW(Props.FLOWERS, 16), PropW(Props.BUSH, 12), PropW(Props.HOUSES, 8), PropW(Props.ORANGE, 5), PropW(Props.REEDS, 5), PropW(Props.ROCK, 3)),
+        intArrayOf(4, 3, 0, 2, 1, 0, 5), 1
+    )
+
+    val mali = Theme(
+        "mali", 9256, 2.0f,
+        c("#7cc4ea"), c("#faeccc"),
+        c("#dcb88a"), c("#c29a68"), null, 80f,
+        c("#f0d498"), c("#e6c884"), c("#b6c466"), c("#dcb46e"), c("#f4dca6"),
+        c("#f6e2ae"), c("#3a94b8"), c("#4cb0c8"), c("#a4dfe4"),
+        c("#fff0cc"), c("#c8985a"),
+        RiverSpec(4, 13f, 56f, 5.2f, false, true), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("mali.askia", 0f, -1, true), LmSpec("mali.sankore", 0.44f, 1)),
+        "mali.djenne",
+        listOf(PropW(Props.MUD, 22), PropW(Props.ROUND, 14), PropW(Props.AGAVE, 12), PropW(Props.BUSH, 12), PropW(Props.ROCK, 8), PropW(Props.PALM, 10), PropW(Props.REEDS, 6), PropW(Props.FLOWERS, 3)),
+        intArrayOf(5, 5, 7, 0, 1, 3, 5), 2
+    )
+
+    val senegal = Theme(
+        "senegal", 9267, 4.7f,
+        c("#70c2ee"), c("#f6f0d8"),
+        c("#c9b890"), c("#a4a068"), null, 70f,
+        c("#ead494"), c("#cfcc76"), c("#96c45c"), c("#c6b468"), c("#e6d08a"),
+        c("#f8e8ba"), c("#168fc2"), c("#30b4d0"), c("#9ee8ea"),
+        c("#fdf0cb"), c("#cc9f5c"),
+        RiverSpec(3, 12f, 42f, 1.1f, true, false), c("#4fb8de"), c("#cfe6a0"),
+        listOf(LmSpec("senegal.goree", 0f, -1, true, 0.84f), LmSpec("senegal.circles", 0.44f, 1)),
+        "senegal.touba",
+        listOf(PropW(Props.ROUND, 20), PropW(Props.PALM, 20), PropW(Props.BUSH, 14), PropW(Props.MUD, 8), PropW(Props.AGAVE, 8), PropW(Props.FLOWERS, 10), PropW(Props.HOUSES, 6), PropW(Props.REEDS, 8)),
+        intArrayOf(5, 4, 0, 3, 7, 5, 1), 2
+    )
+
     /** In the order of the journey. Saudi Arabia (the Kaaba) and Palestine (al-Aqsa) are always the two last. */
     val all = listOf(andalus, algeria, egypt, sham, gaza, iraq, yemen, morocco, tunisia, libya, sudan, mauritania, lebanon, jordan, kuwait, bahrain, qatar, uae, oman,
-        somalia, djibouti, comoros, palestine, saudi)
+        somalia, djibouti, comoros, turkey, uzbekistan, pakistan, indonesia, malaysia, mali, senegal, palestine, saudi)
 
     fun of(id: String): Theme = all.firstOrNull { it.id == id } ?: all[0]
 }

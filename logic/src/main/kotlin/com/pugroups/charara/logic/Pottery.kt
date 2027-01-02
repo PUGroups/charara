@@ -4,7 +4,7 @@ package com.pugroups.charara.logic
 class PotCfg(val n: Int, val rows: Int, val big: Int, val fast: Int, val bands: Int, val spare: Int, val seed: Int) {
     companion object {
         val COUNT = GameBoards.POT.size
-        fun of(ref: Int): PotCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(r, GameBoards.POT[r]) }
+        fun of(ref: Int): PotCfg { val r = ref.coerceIn(0, COUNT - 1); return plan(GameBoards.hard(r), GameBoards.POT[r]) }
 
         /** `k` is how hard, 0 to 47. */
         fun plan(k: Int, seed: Int): PotCfg {
