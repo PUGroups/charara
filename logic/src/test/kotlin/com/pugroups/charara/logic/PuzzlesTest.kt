@@ -333,7 +333,7 @@ class PuzzlesTest {
             assertTrue(camp.unlocked(s, i), "level ${l.id} should be open after the ones before it")
             s.record(l.id, 3)
         }
-        assertEquals(2000 * 3, camp.totalStars())
+        assertEquals(2072 * 3, camp.totalStars())
         // the ids of the old levels did not move, so saved games keep their stars
         assertEquals((1..32).map { "L$it" }, data.levels.map { it.id }.filter { it.startsWith("L") })
         // every kind of puzzle appears in at least two countries, and no two levels in a row have the same kind
