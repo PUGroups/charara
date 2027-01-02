@@ -1,0 +1,13 @@
+com.badlogic.gdx.utils.GdxRuntimeException: No buffer allocated!
+	at com.badlogic.gdx.graphics.glutils.IndexBufferObject.bind(IndexBufferObject.java:187)
+	at com.badlogic.gdx.graphics.Mesh.bind(Mesh.java:521)
+	at com.badlogic.gdx.graphics.Mesh.bind(Mesh.java:509)
+	at com.pugroups.charara.Solid.shadows(Solid.kt:351)
+	at com.pugroups.charara.Solid.flush(Solid.kt:182)
+	at com.pugroups.charara.PortView.draw(PortView.kt:160)
+	at com.pugroups.charara.PlayScreen.draw(Play.kt:316)
+	at com.pugroups.charara.CharaApp.drawFrame(CharaApp.kt:182)
+	at com.pugroups.charara.CharaApp.render(CharaApp.kt:170)
+	at H.run(H.kt:64)
+	at TouchKt.main(Touch.kt:15)
+	at TouchKt.main(Touch.kt)

@@ -124,6 +124,56 @@ class JourneyGamesTest {
         }
     }
 
+    @Test fun everyTowerCanBeTiled() {
+        for (r in 0 until TowerCfg.COUNT) {
+            val cfg = TowerCfg.of(r)
+            val p = assertNotNull(Towers.attempt(cfg, Rng(cfg.seed)), "board $r is not laid at the first try")
+            val g = TowerGame(p)
+            for (i in p.tray.indices) if (p.right[i] >= 0) { assertTrue(g.can(i, p.right[i])); assertTrue(g.put(i, p.right[i]), "board $r"); g.keep()?.let { k -> assertTrue(g.good(k)); assertEquals(g.empty, TowerGame(p).also { it.resume(back(k)) }.empty) } }
+            assertTrue(g.won && g.left == cfg.spare, "board $r")
+            // whatever was laid before, the hints finish the tower
+            val h = TowerGame(p); val rng = Rng(r)
+            repeat(6) { val i = rng.int(p.tray.size); (0 until p.wall.size).filter { h.can(i, it) }.let { if (it.isNotEmpty() && h.left > 1) h.put(i, it[rng.int(it.size)]) } }
+            var n = 0; while (!h.won && n++ < 40) assertTrue(h.help() >= 0, "board $r")
+            assertTrue(h.won, "board $r")
+        }
+    }
+
+    @Test fun everyJarCanBeMended() {
+        for (r in 0 until PotCfg.COUNT) {
+            val cfg = PotCfg.of(r)
+            val p = assertNotNull(Pots.attempt(cfg, Rng(cfg.seed)), "board $r is not laid at the first try")
+            val g = PotGame(p)
+            assertFalse(g.won)
+            for (i in p.shards.indices) if (!p.fast[i]) { assertTrue(g.put(i, p.homeY[i] * cfg.n + p.homeX[i]), "board $r"); g.keep()?.let { k -> assertTrue(g.good(k)); assertEquals(g.empty, PotGame(p).also { it.resume(back(k)) }.empty) } }
+            assertTrue(g.won && g.left == cfg.spare, "board $r")
+            val h = PotGame(p); var n = 0
+            while (!h.won && n++ < 20) assertTrue(h.help() >= 0)
+            assertTrue(h.won && h.moved == 0)
+        }
+    }
+
+    @Test fun everyShipSails() {
+        for (r in 0 until PortCfg.COUNT) {
+            val cfg = PortCfg.of(r)
+            val p = assertNotNull(Ports.attempt(cfg, Rng(cfg.seed)), "board $r is not laid at the first try")
+            val g = PortGame(p)
+            for (m in p.solution) { assertFalse(g.won); assertTrue(g.load(m / 100, m % 100), "board $r"); g.keep()?.let { k -> assertTrue(g.good(k)); assertEquals(g.pull, PortGame(p).also { it.resume(back(k)) }.pull) } }
+            assertTrue(g.won && g.left == cfg.spare, "board $r")
+        }
+    }
+
+    @Test fun everyBottleCanBeFilled() {
+        for (r in 0 until SandCfg.COUNT) {
+            val cfg = SandCfg.of(r)
+            val p = assertNotNull(Sands.attempt(cfg, Rng(cfg.seed)), "board $r is not laid at the first try")
+            val g = SandGame(p)
+            repeat(50) { g.step() }
+            assertFalse(g.won); assertTrue(g.short() < 0)
+            assertTrue(Sands.proves(p), "board $r")
+        }
+    }
+
     @Test fun theyGrowHarder() {
         fun grows(f: (Int) -> Double) { val a = (0 until 48).map(f); for (i in 0..2) assertTrue(a.subList(i * 12, i * 12 + 12).average() < a.subList(i * 12 + 12, i * 12 + 24).average()) }
         grows { GoodsGen.make(GoodsCfg.of(it)).solution.size.toDouble() }
@@ -132,6 +182,9 @@ class JourneyGamesTest {
         grows { Locks.make(LockCfg.of(it)).least.toDouble() }
         grows { Cogs.make(CogCfg.of(it)).let { p -> p.least + p.pegs.size * 0.5 } }
         grows { Floors.make(FloorCfg.of(it)).solution.size.toDouble() }
+        grows { Towers.make(TowerCfg.of(it)).gaps.toDouble() }
+        grows { Ports.make(PortCfg.of(it)).tons.sum().toDouble() }
+        grows { PotCfg.of(it).let { c -> c.n * c.rows - c.bands * 2.0 } }
         grows { Canals.make(CanalCfg.of(it)).least.toDouble() }
     }
 }
