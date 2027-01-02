@@ -1,8 +1,8 @@
 # قصر شرارة
 
-لعبة ألغاز عربية لأندرويد **بلا أي شخصيات** (جواهر وحروف وأشياء فقط)، مكتوبة بـ **كوتلن وlibGDX**. تلعب **2168 مرحلة** في 24 دولة ومحطة (الأندلس والجزائر ومصر وسوريا وغزة والعراق واليمن والمغرب وتونس وليبيا والسودان وموريتانيا ولبنان والأردن والكويت والبحرين وقطر والإمارات وعُمان والصومال وجيبوتي وجزر القمر وفلسطين والسعودية)، لكل دولة خريطة بمعالمها وسحبها تتبع ساعة الهاتف ليلًا ونهارًا. تجمع **النجوم** لترمّم معالم الدول وتكشف قصصها (89 معلمًا؛ المساجد لا تُرمَّم بل لها قصص).
+لعبة ألغاز عربية لأندرويد **بلا أي شخصيات** (جواهر وحروف وأشياء فقط)، مكتوبة بـ **كوتلن وlibGDX**. تلعب **2264 مرحلة** في 24 دولة ومحطة (الأندلس والجزائر ومصر وسوريا وغزة والعراق واليمن والمغرب وتونس وليبيا والسودان وموريتانيا ولبنان والأردن والكويت والبحرين وقطر والإمارات وعُمان والصومال وجيبوتي وجزر القمر وفلسطين والسعودية)، لكل دولة خريطة بمعالمها وسحبها تتبع ساعة الهاتف ليلًا ونهارًا. تجمع **النجوم** لترمّم معالم الدول وتكشف قصصها (89 معلمًا؛ المساجد لا تُرمَّم بل لها قصص).
 
-> English: an Arabic puzzle campaign for Android (Kotlin + libGDX, no characters). 2168 levels in twenty-four countries with a map each (Palestine and Saudi Arabia are always the last two summits), twenty-two kinds of mini-game including Islamic quizzes, hearts and a lucky wheel. Stars restore the buildings of every map; mosques are never shown damaged and have story cards instead.
+> English: an Arabic puzzle campaign for Android (Kotlin + libGDX, no characters). 2264 levels in twenty-four countries with a map each (Palestine and Saudi Arabia are always the last two summits), twenty-two kinds of mini-game including Islamic quizzes, hearts and a lucky wheel. Stars restore the buildings of every map; mosques are never shown damaged and have story cards instead.
 
 ## الحصول على التطبيق
 

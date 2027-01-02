@@ -54,6 +54,10 @@ internal object MapNodes {
         LevelType.LOCK -> K.LOCK_T
         LevelType.COGS -> K.COGS_T
         LevelType.FLOOR -> K.FLOOR_T
+        LevelType.POT -> K.POT_T
+        LevelType.TOWER -> K.TOWER_T
+        LevelType.SAND -> K.SAND_T
+        LevelType.PORT -> K.PORT_T
     }
 
     fun cup(p: Painter, cx: Float, cy: Float, s: Float, body: Color, rim: Color, a: Float) {

@@ -9,6 +9,10 @@ import com.pugroups.charara.logic.BusCfg
 import com.pugroups.charara.logic.CanalCfg
 import com.pugroups.charara.logic.CogCfg
 import com.pugroups.charara.logic.FloorCfg
+import com.pugroups.charara.logic.PortCfg
+import com.pugroups.charara.logic.PotCfg
+import com.pugroups.charara.logic.SandCfg
+import com.pugroups.charara.logic.TowerCfg
 import com.pugroups.charara.logic.LockCfg
 import com.pugroups.charara.logic.LoomCfg
 import com.pugroups.charara.logic.GoodsCfg
@@ -159,6 +163,10 @@ internal fun makeGameView(api: GameApi, level: Level, d: GameData): GameView? = 
     LevelType.LOCK -> LockView(api, LockCfg.of(level.ref))
     LevelType.COGS -> CogsView(api, CogCfg.of(level.ref))
     LevelType.FLOOR -> FloorView(api, FloorCfg.of(level.ref))
+    LevelType.POT -> PotView(api, PotCfg.of(level.ref))
+    LevelType.TOWER -> TowerView(api, TowerCfg.of(level.ref))
+    LevelType.SAND -> SandView(api, SandCfg.of(level.ref))
+    LevelType.PORT -> PortView(api, PortCfg.of(level.ref))
 }
 
 /** One kind of level. Draws itself below the header and handles its own taps. */
@@ -247,7 +255,7 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
     override fun changeTitle(t: String) { title = t }
     override fun changePill(t: String) { pill = t }
     override fun changeHint(on: Boolean) { hintOn = on }
-    override val hintPrice: Int get() = CoinRules.HINT
+    override val hintPrice: Int get() = if (app.freeRun != null) 0 else CoinRules.HINT
     override val placePrice: Int get() = CoinRules.PLACE
     override fun spentCoins(n: Int) { spentT = 2.6f; spentN = n }
 
@@ -339,7 +347,9 @@ class PlayScreen(private val app: CharaApp, val index: Int, val challenge: Chall
         ui.circle(bx, y, 50f, Pal.hex("#8a5a0d"), a)
         ui.circle(bx, y, 45f, Pal.hex("#fff6d6"), a)
         ui.circle(bx, y, 38f, Pal.hex("#f4b520"), a)
-        if (challenge != null) Kit.heart(UiPainter(ui), bx, y - 2f, 44f, Pal.WHITE, a)
+        val free = app.freeRun
+        if (free != null) ui.text((free.second + 1).toString(), bx, y, 44f, Pal.WHITE, Al.C, Fonts.BOLD, a)
+        else if (challenge != null) Kit.heart(UiPainter(ui), bx, y - 2f, 44f, Pal.WHITE, a)
         else ui.text(number.toString(), bx, y, 44f, Pal.WHITE, Al.C, Fonts.BOLD, a)
         ui.text(app.typeLabel(level.type), bx, y + 84f, 46f, Pal.hex("#4a2c0f"), Al.C, Fonts.BOLD, a)
     }

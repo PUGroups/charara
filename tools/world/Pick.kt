@@ -3,7 +3,7 @@ import com.pugroups.charara.logic.*
 /**
  * Chooses the seeds of GameBoards.kt: every board is laid at the first try (so a phone opens it at once), and a simple player loses it about as often as wanted.
  *
- *     Pick.kt goods|light|floor|lock|cogs|loom
+ *     Pick.kt goods|light|floor|lock|cogs|loom|tower|pot|port|sand
  */
 private fun goods(p: GoodsPuzzle, plays: Int): Int {
     var lost = 0
@@ -89,11 +89,68 @@ private fun loom(p: LoomPuzzle, plays: Int): Int {
     return lost * 100 / plays
 }
 
+/** He sets what fits, rather where much is decided already, and takes some out again when he is stuck. */
+private fun tower(p: TowerPuzzle, plays: Int): Int {
+    var lost = 0; val rng = Rng(5); val n = p.cfg.n
+    repeat(plays) {
+        val g = TowerGame(p); var idle = 0
+        while (!g.won && !g.lost && idle < 60) {
+            val gaps = p.wall.indices.filter { g.tile(it) == null }
+            val c = gaps.filter { c -> g.on.indices.any { g.on[it] < 0 && g.can(it, c) } }.maxByOrNull { c -> listOf(c / n * n + (c + 1) % n, c / n * n + (c % n + n - 1) % n, c - n, c + n).count { it < 0 || it >= p.wall.size || g.tile(it) != null } + rng.next() * 0.9 }
+            val dead = gaps.any { c2 -> g.on.indices.none { g.on[it] < 0 && g.can(it, c2) } }
+            if (c == null || dead && rng.next() < 0.6) { idle++; val out = g.on.indices.filter { g.on[it] >= 0 }; if (out.isNotEmpty()) g.put(out[rng.int(out.size)], -1); continue }
+            val t = g.on.indices.filter { g.on[it] < 0 && g.can(it, c) }; g.put(t[rng.int(t.size)], c)
+        }
+        if (!g.won) lost++
+    }
+    return lost * 100 / plays
+}
+private fun pot(p: PotPuzzle, plays: Int): Int {
+    var lost = 0; val rng = Rng(5); val n = p.cfg.n; val all = n * p.cfg.rows
+    repeat(plays) {
+        val g = PotGame(p); var idle = 0
+        // a hole that no shard fills shows him that something is wrong
+        fun hole(): Boolean { val seen = BooleanArray(all); for (c in 0 until all) { if (g.at(c) >= 0 || seen[c]) continue; var size = 0; val q = ArrayDeque<Int>(); q.add(c); seen[c] = true
+            while (q.isNotEmpty()) { val a = q.removeFirst(); size++; for (b in listOf(a - n, a + n, a / n * n + (a + 1) % n, a / n * n + (a % n + n - 1) % n)) if (b in 0 until all && !seen[b] && g.at(b) < 0) { seen[b] = true; q.add(b) } }
+            if (size < g.on.indices.filter { g.on[it] < 0 }.minOf { p.shards[it].size }) return true }; return false }
+        while (!g.won && !g.lost && idle < 80) {
+            val can = g.on.indices.filter { g.on[it] < 0 }.flatMap { i -> (0 until all).filter { g.can(i, it) }.map { i to it } }
+            if (can.isEmpty()) { idle++; val out = g.on.indices.filter { g.on[it] >= 0 && !g.pinned[it] }; if (out.isNotEmpty()) g.put(out[rng.int(out.size)], -1); continue }
+            var best: Pair<Int, Int>? = null; var top = -1e9
+            for (m in can) { val v = g.cells(m.first, m.second)!!.sumOf { a -> listOf(a - n, a + n, a / n * n + (a + 1) % n, a / n * n + (a % n + n - 1) % n).count { it < 0 || it >= all || g.at(it) >= 0 } } / p.shards[m.first].size.toDouble() + p.shards[m.first].size * 0.25 + rng.next() * 1.6; if (v > top) { top = v; best = m } }
+            g.put(best!!.first, best.second)
+            if (!g.won && rng.next() < 0.5 && hole()) { idle++; g.put(best.first, -1) }
+        }
+        if (!g.won) lost++
+    }
+    return lost * 100 / plays
+}
+private fun port(p: PortPuzzle, plays: Int): Int {
+    var lost = 0; val rng = Rng(5)
+    repeat(plays) {
+        val g = PortGame(p); var idle = 0
+        while (!g.won && !g.lost && idle < 50) {
+            val can = g.quay.indices.flatMap { q -> g.deck.indices.filter { g.can(q, it) }.map { q to it } }
+            if (can.isEmpty()) { idle++; val s = g.deck.indices.filter { g.canBack(it) }; if (s.isNotEmpty()) g.back(s[rng.int(s.size)]); continue }
+            val m = if (rng.next() < 0.35) g.rest()?.first()?.let { it / 100 to it % 100 } else null
+            val t = m ?: can.minByOrNull { (q, s) -> kotlin.math.abs(g.pull + p.tons[g.quay[q].last()] * g.arm(s)) + rng.next() * p.cfg.heavy }!!
+            g.load(t.first, t.second)
+        }
+        if (!g.won) lost++
+    }
+    return lost * 100 / plays
+}
+
 /** Lays board k with this seed and lets the player try it: how often he loses, and a note; null when the seed is of no use. */
 private fun trial(game: String, k: Int, seed: Int): Pair<Int, String>? = when (game) {
     "goods" -> GoodsGen.attempt(GoodsCfg.plan(k, seed), Rng(seed))?.let { goods(it, 60) to "${it.solution.size}/${it.moves}" }
     "light" -> LightGen.attempt(LightCfg.plan(k, seed), Rng(seed))?.let { light(it, 100) to "${it.least}/${it.turns} lamps ${it.lamps.size}" }
     "floor" -> Floors.attempt(FloorCfg.plan(k, seed), Rng(seed))?.let { floor(it, 60) to "${it.solution.size}/${it.rolls} cells ${it.cells}" }
+    "tower" -> Towers.attempt(TowerCfg.plan(k, seed), Rng(seed))?.let { tower(it, 100) to "${it.gaps}/${it.moves}" }
+    "pot" -> Pots.attempt(PotCfg.plan(k, seed), Rng(seed))?.let { pot(it, 60) to "${it.shards.size} shards, ${it.moves} moves" }
+    "port" -> Ports.attempt(PortCfg.plan(k, seed), Rng(seed))?.let { port(it, 60) to "${it.tons.toList()} lean ${it.cfg.lean} moves ${it.moves}" }
+    // the ways must work; digging straight down must not, except at the start. The winding of the ways tells how hard it is
+    "sand" -> Sands.attempt(SandCfg.plan(k, seed), Rng(seed))?.let { p -> if (!Sands.proves(p) || (k > 4 && Sands.proves(p, true))) null else p.way.sumOf { w -> (1 until w.size).count { w[it] % SandGame.W != w[it - 1] % SandGame.W } } to "${p.way.size} ways" }
     "lock" -> Locks.attempt(LockCfg.plan(k, seed), Rng(seed))?.let { lock(it, 200) to "${it.least}/${it.turns}" }
     "cogs" -> Cogs.attempt(CogCfg.plan(k, seed), Rng(seed))?.let { cogs(it, 100) to "${it.least}/${it.moves} tray ${it.tray.size} pegs ${it.pegs.size}" }
     else -> Loom.attempt(LoomCfg.plan(k, seed), Rng(seed))?.let { loom(it, 200) to "${it.solution.size}/${it.threads}" }
@@ -103,10 +160,10 @@ fun main(a: Array<String>) {
     val seeds = ArrayList<Int>()
     val game = a[0]
     for (k in 0 until 48) {
-        val want = (if (game == "goods") 5 else 8) + k * (if (game == "goods" || game == "light") 75 else 60) / 47
+        val want = if (game == "sand") 6 + k * 34 / 47 else (if (game == "goods") 5 else 8) + k * (if (game == "goods" || game == "light") 75 else 60) / 47
         var best = 0; var miss = 999; var note = ""
         var found = 0; var seed = 1000 + k * 1000
-        while (found < (if (game == "goods") 10 else 24) && seed < 2000000) {
+        while (found < (if (game == "goods") 10 else if (game == "sand") 7 else 24) && seed < 2000000) {
             seed += 7
             val r = trial(game, k, seed) ?: continue
             found++

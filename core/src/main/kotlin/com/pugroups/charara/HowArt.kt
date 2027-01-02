@@ -43,6 +43,10 @@ internal object HowArt {
         LevelType.LOOM -> "المس البكرات لتنسج السجادة كما في النموذج." to "كل خيط جديد يمر فوق ما سبقه، فالترتيب هو السر."
         LevelType.LOCK -> "أدر الحلقات حتى تصطف الفتحات في الأعلى ويمر المفتاح." to "جواهر الحلقة تدل على الحلقات التي تدور معها، وما على يسار الفتحة يدور بالعكس."
         LevelType.COGS -> "ركّب التروس على الأوتاد حتى تدور كل عجلات النجوم." to "ترسان متلامسان يدوران في اتجاهين متعاكسين، وعدد التركيبات محدود."
+        LevelType.POT -> "اسحب قطع الجرّة إلى أماكنها حتى تكتمل." to "أدر الجرّة بإصبعك، وتتبّع خطوط الزخرفة. لإخراج قطعة اسحبها إلى الأسفل."
+        LevelType.TOWER -> "ركّب البلاطات الناقصة بحيث تتطابق الألوان المتجاورة." to "أدر البرج لترى كل الجهات. لإخراج بلاطة اسحبها إلى الأسفل."
+        LevelType.SAND -> "احفر في التراب طريقًا ينزل منه الرمل إلى زجاجته." to "لكل زجاجة لون عنقها، فلا تدع الألوان تختلط."
+        LevelType.PORT -> "حمّل كل الصناديق على السفينة، ثم اجعلها متوازنة." to "الأثقل والأبعد عن الصاري يميل بها أكثر. المس صندوقًا على السفينة لتعيده."
         LevelType.FLOOR -> "اسحب بإصبعك لتتدحرج الكرة حتى الجدار وتلوّن طريقها." to "لوّن كل البلاط قبل أن تنتهي الدحرجات."
         LevelType.CANAL -> "المس الحجر ليدور، وأوصل ماء النبع إلى كل الأزهار." to "كل زهرة تريد ماء لونها، وعدد التدويرات محدود."
     }
@@ -318,6 +322,45 @@ internal object HowArt {
                 gear(Kit.lerp(120f, -34f, k), Kit.lerp(100f, 0f, k), 38f, if (on) -w * 1.3f + 0.35f else 0f, Pal.hex("#e6c05a"))
                 if (on) glow(62f, 0f, 100f, mv(u, 0.5f, 0.64f))
                 finger(Kit.lerp(120f, -34f, k), Kit.lerp(108f, 8f, k), if (u in 0.16f..0.5f) 1f else 0f)
+            }
+            LevelType.POT, LevelType.TOWER -> {
+                val k = mv(u, 0.24f, 0.5f); val pot = type == LevelType.POT
+                val c = if (pot) listOf(Pal.hex("#f3e2bf"), Pal.hex("#e39a56"), Pal.hex("#8fd0c4")) else listOf(BLUE, YEL, RED)
+                fun cell(ax: Float, ay: Float, s: Float, i: Int) {
+                    val e = 32f * s
+                    if (pot) { p.rrect(x(ax) - e, y(ay) - e, 2 * e, 2 * e, 5f, c[i % 3]); p.rect(x(ax) - e, y(ay) - e * 0.8f, 2 * e, e * 0.16f, dark(c[i % 3], 0.5f)); p.rect(x(ax) - e, y(ay) + e * 0.64f, 2 * e, e * 0.16f, dark(c[i % 3], 0.5f)); p.circle(x(ax), y(ay), e * 0.36f, dark(c[i % 3], 0.55f)) }
+                    else { val q = c; p.quad(x(ax) - e, y(ay) - e, x(ax) + e, y(ay) - e, x(ax), y(ay), x(ax), y(ay), q[i % 3], q[i % 3], q[i % 3], q[i % 3]); p.quad(x(ax) - e, y(ay) + e, x(ax) + e, y(ay) + e, x(ax), y(ay), x(ax), y(ay), q[(i + 1) % 3], q[(i + 1) % 3], q[(i + 1) % 3], q[(i + 1) % 3])
+                        p.quad(x(ax) - e, y(ay) - e, x(ax), y(ay), x(ax) - e, y(ay) + e, x(ax) - e, y(ay) + e, GREEN, GREEN, GREEN, GREEN); p.quad(x(ax) + e, y(ay) - e, x(ax), y(ay), x(ax) + e, y(ay) + e, x(ax) + e, y(ay) + e, GREEN, GREEN, GREEN, GREEN); p.circle(x(ax), y(ay), e * 0.24f, CREAM) }
+                }
+                p.rrect(x(-110f), y(-128f), 220f, 210f, 14f, Pal.hex("#3a2a20"))
+                for (r in 0..2) for (q in 0..2) if (!(r == 1 && q == 1)) cell(-68f + q * 68f, -90f + r * 68f, 1f, r)
+                cell(Kit.lerp(130f, 0f, k), Kit.lerp(110f, -22f, k), Kit.lerp(0.8f, 1f, k), 1)
+                if (k >= 1f) glow(0f, -22f, 90f, mv(u, 0.5f, 0.62f) * (1f - mv(u, 0.8f, 0.95f)))
+                finger(Kit.lerp(130f, 0f, k), Kit.lerp(122f, -8f, k), if (u in 0.16f..0.52f) 1f else 0f)
+            }
+            LevelType.SAND -> {
+                val k = mv(u, 0.16f, 0.5f); val f = mv(u, 0.4f, 0.85f)
+                p.rrect(x(-130f), y(-130f), 260f, 180f, 10f, Pal.hex("#b07a4c"))
+                fun pt(a: Float): Pair<Float, Float> = if (a < 0.5f) Kit.lerp(-60f, 20f, a * 2f) to Kit.lerp(-80f, -20f, a * 2f) else Kit.lerp(20f, 20f, a * 2f - 1f) to Kit.lerp(-20f, 52f, a * 2f - 1f)
+                for (i in 0..20) { val a = i / 20f; if (a > k) break; val (ax, ay) = pt(a); p.circle(x(ax), y(ay), 17f, Pal.hex("#3a2316")) }
+                p.ellipse(x(-62f), y(-90f), 42f, 28f * (1f - 0.5f * f), Pal.hex("#ff4d5e"))
+                for (i in 0..14) { val a = (i / 14f + u * 3f) % 1f; if (a < f * 1.5f && a < k) { val (ax, ay) = pt(a); p.circle(x(ax) + (i % 3 - 1) * 5f, y(ay), 6f, Pal.hex("#ff4d5e")) } }
+                p.rrect(x(-14f), y(60f), 68f, 78f, 12f, Pal.hex("#dff3ff"), 0.35f); val h = 62f * f; p.rrect(x(-8f), y(132f) - h, 56f, h, 6f, Pal.hex("#ff4d5e")); p.rrect(x(0f), y(50f), 40f, 14f, 5f, Pal.hex("#ff4d5e"))
+                val (ax, ay) = pt(k); finger(ax, ay + 6f, if (u in 0.12f..0.52f) 1f else 0f)
+            }
+            LevelType.PORT -> {
+                val k = mv(u, 0.24f, 0.5f); val tilt = 12f * (1f - k)
+                val a = Math.toRadians(tilt.toDouble()); val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+                fun sx(ax: Float, ay: Float) = x(ax * ca - ay * sa)
+                fun sy(ax: Float, ay: Float) = y(10f + ax * sa + ay * ca)
+                fun q(x0: Float, y0: Float, x1: Float, y1: Float, x2: Float, x3: Float, c: Color) = p.quad(sx(x0, y0), sy(x0, y0), sx(x1, y0), sy(x1, y0), sx(x2, y1), sy(x2, y1), sx(x3, y1), sy(x3, y1), c, c, c, c)
+                q(-150f, 0f, 165f, 56f, 125f, -130f, Pal.hex("#b5322e")); q(-150f, 0f, 165f, 14f, 156f, -146f, CREAM)
+                q(50f, -44f, 110f, 0f, 110f, 50f, GREEN); q(-6f, -96f, 6f, 0f, 6f, -6f, WOOD)
+                val bx = Kit.lerp(-150f, -80f, k); val by = Kit.lerp(104f, -22f, k) - 60f * sin(k * PI.toFloat())
+                p.rect(x(-210f), y(44f), 420f, 30f, Pal.hex("#2b8db8"), 0.85f)
+                if (k >= 1f) q(-110f, -44f, -50f, 0f, -50f, -110f, BLUE) else p.rrect(x(bx) - 30f, y(by) - 22f + 10f, 60f, 44f, 5f, BLUE)
+                p.rrect(x(-210f), y(128f), 130f, 14f, 3f, Pal.hex("#b9ad98"))
+                finger(bx, by + 20f, if (u in 0.16f..0.52f) 1f else 0f)
             }
             LevelType.FLOOR -> {
                 val a = mv(u, 0.22f, 0.4f); val b = mv(u, 0.58f, 0.74f); val s = 62f

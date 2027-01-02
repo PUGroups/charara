@@ -7,7 +7,8 @@ enum class LevelType(val key: String) {
     TRIVIA("trivia"), BUS("bus"), RINGS("rings"), PLANKS("planks"), PATH("path"), ROPES("ropes"),
     BANDS("bands"), CUBES("cubes"), WOOL("wool"), TILES("tiles"),
     GOODS("goods"), LIGHT("light"), CANAL("canal"),
-    LOOM("loom"), LOCK("lock"), COGS("cogs"), FLOOR("floor");
+    LOOM("loom"), LOCK("lock"), COGS("cogs"), FLOOR("floor"),
+    POT("pot"), TOWER("tower"), SAND("sand"), PORT("port");
 
     companion object {
         fun of(key: String): LevelType = values().first { it.key == key }

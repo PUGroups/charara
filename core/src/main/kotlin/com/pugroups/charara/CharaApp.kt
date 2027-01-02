@@ -168,12 +168,16 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         ui.begin(dt)
         try {
             drawFrame(dt)
+            later?.let { later = null; it() }
         } catch (e: Exception) {
             frameFailed(e)
         }
         ui.end()
         shotRunner?.frame()
     }
+
+    /** Done when the frame is drawn: a game tells that it is won while it is being drawn, and must not be thrown away before it is through. */
+    private var later: (() -> Unit)? = null
 
     private fun drawFrame(dt: Float) {
         val m = modal
@@ -258,6 +262,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         if ((screen as? PlayScreen)?.keep() == true) save()
         screen?.hide()
         modal = null
+        freeRun = null
         toastLeft = 0f
         screen = s
         s.show()
@@ -265,7 +270,24 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
 
     /** The welcome card is shown once per run, to a player who has not played yet. */
     var welcomed = false
-    fun goMap() = go(MapScreen(this))
+    fun goMap() {
+        go(MapScreen(this))
+        // the hall of games opens when the journey is done
+        if (campaign.current(store) < 0 && !scripted && store.seen.add("games")) { save(); openModal(GamesOpenModal()) }
+    }
+
+    /** Every game at any level: for a player who has finished the journey, and always in a build made for trying the game out. */
+    val hallOpen: Boolean get() = trial || campaign.current(store) < 0
+    /** The level that is being played from the hall of games; nothing is won or lost there. */
+    var freeRun: Pair<LevelType, Int>? = null
+        private set
+    fun startFree(t: LevelType, k: Int) {
+        val l = data.levels.filter { it.type == t }.getOrNull(k) ?: return
+        if (!hallOpen) return
+        dailyRun = false; seasonRun = null
+        go(PlayScreen(this, -1, Challenge(Level("C", l.ch, l.type, l.ref, l.name)) { a -> makeGameView(a, l, data)!! }))
+        freeRun = t to k
+    }
     fun goAlbum() = go(AlbumScreen(this, maxOf(0, mapCountry)))
 
     fun playCurrent() {
@@ -317,7 +339,14 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         go(PlayScreen(this, -1, SeasonLevels.make(this, s, k)))
     }
 
-    fun challengeWon(note: String?) {
+    fun challengeWon(note: String?) { later = { challengeWonNow(note) } }
+    private fun challengeWonNow(note: String?) {
+        freeRun?.let { (t, k) ->
+            sfx.win()
+            go(GamesScreen(this))
+            openModal(GameModal(t, k + 1, "أحسنت!"))
+            return
+        }
         seasonRun?.let { (s, k) ->
             val stars = store.winSeason(s, k)
             save()
@@ -342,8 +371,10 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
         openModal(ChallengeModal(true, note ?: ""))
     }
 
-    fun challengeLost(note: String?) {
+    fun challengeLost(note: String?) { later = { challengeLostNow(note) } }
+    private fun challengeLostNow(note: String?) {
         sfx.lose()
+        freeRun?.let { (t, k) -> go(GamesScreen(this)); openModal(GameModal(t, k, note ?: "حاول مرة أخرى.")); return }
         seasonRun?.let { (s, _) -> goMap(); openModal(SeasonModal(s)); toast("لم تنجح هذه المرة، ولم تخسر قلبًا. حاول مجددًا.", 3.4f); return }
         if (dailyRun) {
             goMap()
@@ -359,6 +390,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
     }
 
     fun challengeMenu() {
+        freeRun?.let { (t, k) -> openModal(MenuModal("صالة الألعاب", { go(GamesScreen(this)) }, "إعادة المرحلة", { startFree(t, k) }, false, lesson())); return }
         val run = seasonRun
         if (run != null) { openModal(MenuModal("العودة إلى الخريطة", { goMap() }, "إعادة المرحلة", { startSeason(run.first, run.second) }, false, lesson())); return }
         openModal(MenuModal("العودة إلى الخريطة", { goMap() }, if (dailyRun) "إعادة لغز اليوم" else "تحدٍّ جديد", { if (dailyRun) startDailyPuzzle() else startChallenge() }, false, lesson()))
@@ -458,6 +490,7 @@ class CharaApp(private val shots: ShotPlan? = null, val platform: Platform = Pla
             MenuItem("عجلة الحظ", "wheel", "#c98a1c") { openModal(WheelModal()) },
             MenuItem("القلوب وتحدّي القلب", "heart", "#d94a5e") { openModal(HeartsModal("قلوبك")) },
             MenuItem("ألبوم المعالم", "book", "#8a6a2a") { goAlbum() },
+            if (!hallOpen) null else MenuItem("صالة الألعاب", "play", "#8b4fd0") { go(GamesScreen(this)) },
             MenuItem("الإحصاءات", "podium", "#4f6fc0") { go(StatsScreen(this)) },
             MenuItem("النسخ الاحتياطي", "save", "#3a9d78") { openModal(BackupModal()) },
             MenuItem("نوتش الكاميرا", "notch", "#5a7d8c") { openModal(NotchModal()) },

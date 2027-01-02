@@ -74,6 +74,10 @@ object Keep {
             LevelType.LOCK -> LockCfg.of(r).let { listOf(it.rings, it.steps, it.links, it.least, it.spare, it.seed) }
             LevelType.COGS -> CogCfg.of(r).let { listOf(it.w, it.h, it.chain, it.ends, it.more, it.pegs, it.turning, it.spare, it.seed) }
             LevelType.FLOOR -> FloorCfg.of(r).let { listOf(it.w, it.h, it.rolls, it.spare, it.seed) }
+            LevelType.POT -> PotCfg.of(r).let { listOf(it.n, it.rows, it.big, it.fast, it.bands, it.spare, it.seed) }
+            LevelType.TOWER -> TowerCfg.of(r).let { listOf(it.n, it.rows, it.colors, it.gaps, it.more, it.spare, it.seed) }
+            LevelType.SAND -> SandCfg.of(r).let { listOf(it.colors, it.rocks, it.grey, it.cross, it.need, it.seed) }
+            LevelType.PORT -> PortCfg.of(r).let { listOf(it.half, it.high, it.piles, it.boxes, it.heavy, it.lean, it.spare, it.seed) }
             else -> emptyList()
         }
         return (made.joinToString("|") + "#" + level.type.name + VERSION).hashCode()

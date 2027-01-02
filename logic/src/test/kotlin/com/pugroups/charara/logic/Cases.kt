@@ -456,7 +456,7 @@ object Cases {
     fun dataFiles(): List<String> {
         val d = Diffs()
         val g = data
-        d.eq("levels count", g.levels.size, 2168)
+        d.eq("levels count", g.levels.size, 2264)
         d.eq("chapters", g.chapters, 24)
         d.eq("countries", g.countries.map { it.id }, listOf("andalus", "algeria", "egypt", "sham", "gaza", "iraq", "yemen", "morocco", "tunisia",
             "libya", "sudan", "mauritania", "lebanon", "jordan", "kuwait", "bahrain", "qatar", "uae", "oman", "somalia", "djibouti", "comoros", "palestine", "saudi"))
@@ -504,6 +504,10 @@ object Cases {
                 LevelType.LOCK -> l.ref in 0 until LockCfg.COUNT
                 LevelType.COGS -> l.ref in 0 until CogCfg.COUNT
                 LevelType.FLOOR -> l.ref in 0 until FloorCfg.COUNT
+                LevelType.POT -> l.ref in 0 until PotCfg.COUNT
+                LevelType.TOWER -> l.ref in 0 until TowerCfg.COUNT
+                LevelType.SAND -> l.ref in 0 until SandCfg.COUNT
+                LevelType.PORT -> l.ref in 0 until PortCfg.COUNT
             }
             if (!ok) d.note("level $i (${l.id}) points at missing data ${l.type.key}[${l.ref}]")
         }
